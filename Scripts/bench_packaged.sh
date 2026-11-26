@@ -51,6 +51,7 @@ fi
 
 python3 - "$CSV_FOUND" "$P/Saved/bench_packaged.json" << 'PY'
 import csv, json, os, sys
+csv.field_size_limit(10**8)
 
 csv_path, out_json = sys.argv[1], sys.argv[2]
 rows = list(csv.DictReader(open(csv_path, newline="")))

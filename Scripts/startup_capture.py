@@ -29,11 +29,12 @@ def _wait(_dt):
         ue_capture.run()
 
 
-if os.environ.get("CEDAR_CAPTURE"):
-    unreal.log_warning("CEDAR: startup capture hook active")
-    _state["mode"] = "capture"
-    _state["handle"] = unreal.register_slate_post_tick_callback(_wait)
-elif os.environ.get("CEDAR_PLAYTEST"):
-    unreal.log_warning("CEDAR: startup playtest hook active")
-    _state["mode"] = "playtest"
+if os.environ.get("CEDAR_CAPTURE") or os.environ.get("CEDAR_PLAYTEST"):
+    scripts_dir = os.path.join(os.path.abspath(unreal.Paths.project_dir()), "Scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import ue_offscreen
+    ue_offscreen.disable_background_throttling()
+    _state["mode"] = "capture" if os.environ.get("CEDAR_CAPTURE") else "playtest"
+    unreal.log_warning(f"CEDAR: startup {_state['mode']} hook active")
     _state["handle"] = unreal.register_slate_post_tick_callback(_wait)
