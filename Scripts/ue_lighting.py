@@ -1,0 +1,180 @@
+"""Water, atmosphere, bounded interior lighting/exposure, and far-shore trees for Cedar Lodge."""
+import math
+import unreal
+import ue_common as uc
+
+
+def spawn_water(actor_sub, water_cfg, water_mi):
+    plane_mesh = unreal.EditorAssetLibrary.load_asset("/Engine/BasicShapes/Plane")
+    wy = float(water_cfg["y"])
+    x0 = float(water_cfg["x0"])
+    x1 = float(water_cfg["x1"])
+    z0 = min(float(water_cfg["z0"]), -215.0)
+    z1 = float(water_cfg["z1"])
+    cx, cz = (x0 + x1) * 0.5, (z0 + z1) * 0.5
+    act = actor_sub.spawn_actor_from_class(unreal.StaticMeshActor, uc.game_to_ue_pos(cx, wy, cz), unreal.Rotator(0, 0, 0))
+    act.set_actor_label("LakeWater")
+    act.set_folder_path("Environment")
+    act.set_actor_scale3d(uc.game_to_ue_scale(abs(x1 - x0), 1.0, abs(z1 - z0)))
+    smc = act.static_mesh_component
+    smc.set_mobility(unreal.ComponentMobility.STATIC)
+    smc.set_static_mesh(plane_mesh)
+    smc.set_material(0, water_mi)
+    smc.set_cast_shadow(False)
+    smc.set_collision_profile_name("NoCollision")
+
+
+def _spawn_lodge_interior(actor_sub):
+    tb = actor_sub.spawn_actor_from_class(unreal.TriggerBox, uc.game_to_ue_pos(0.0, 4.2, 0.0), unreal.Rotator(0, 0, 0))
+    tb.set_actor_label("PPV_LodgeInterior")
+    tb.set_folder_path("Lighting/Interior")
+    bc = tb.collision_component
+    bc.set_box_extent(unreal.Vector(980.0, 580.0, 440.0), True)
+    bc.set_collision_profile_name("NoCollision")
+    bc.set_hidden_in_game(True)
+
+    sds = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)
+    handles = sds.k2_gather_subobject_data_for_instance(tb)
+    params = unreal.AddNewSubobjectParams()
+    params.set_editor_property("parent_handle", handles[0])
+    params.set_editor_property("new_class", unreal.PostProcessComponent)
+    sub_h, fail_r = sds.add_new_subobject(params)
+    data = unreal.SubobjectDataBlueprintFunctionLibrary.get_data(sub_h)
+    ppc = unreal.SubobjectDataBlueprintFunctionLibrary.get_associated_object(data)
+    if ppc is None:
+        raise RuntimeError(f"PostProcessComponent attach failed: {fail_r}")
+    ppc.set_editor_property("unbound", False)
+    ppc.set_editor_property("priority", 5.0)
+    ppc.set_editor_property("blend_radius", 120.0)
+    ppc.set_editor_property("enabled", True)
+    s = ppc.get_editor_property("settings")
+    s.set_editor_property("override_auto_exposure_method", True)
+    s.set_editor_property("auto_exposure_method", unreal.AutoExposureMethod.AEM_HISTOGRAM)
+    s.set_editor_property("override_auto_exposure_min_brightness", True)
+    s.set_editor_property("auto_exposure_min_brightness", 2.6)
+    s.set_editor_property("override_auto_exposure_max_brightness", True)
+    s.set_editor_property("auto_exposure_max_brightness", 9.0)
+    s.set_editor_property("override_auto_exposure_bias", True)
+    s.set_editor_property("auto_exposure_bias", 1.8)
+    ppc.set_editor_property("settings", s)
+
+    warm = (1.0, 0.82, 0.58)
+    amber = (1.0, 0.78, 0.52)
+    fire = (1.0, 0.50, 0.16)
+    sky_fill = (0.76, 0.88, 1.0)
+    lights = [
+        ("Chandelier", 0.0, 4.4, 0.5, 32000.0, 1500.0, 65.0, 2.2, warm),
+        ("LoungeWest", -5.2, 2.5, 0.0, 22000.0, 1200.0, 45.0, 2.0, amber),
+        ("FireplaceHearth", -7.6, 0.75, 0.0, 18000.0, 850.0, 35.0, 2.5, fire),
+        ("DiningEast", 5.2, 2.5, -0.5, 22000.0, 1200.0, 45.0, 2.0, warm),
+        ("NorthGallery", -1.0, 2.5, -3.5, 18000.0, 1100.0, 40.0, 1.8, warm),
+        ("UpperLoftNorth", 0.0, 5.4, -3.6, 18000.0, 1100.0, 40.0, 1.8, warm),
+        ("UpperLoftEast", 6.5, 5.0, 1.0, 18000.0, 1100.0, 40.0, 1.8, warm),
+        ("SouthWindowFill", 0.0, 2.4, 4.2, 12000.0, 1100.0, 120.0, 1.8, sky_fill),
+    ]
+    for nm, x, y, z, inten, rad, srad, ind, col in lights:
+        pl = actor_sub.spawn_actor_from_class(unreal.PointLight, uc.game_to_ue_pos(x, y, z), unreal.Rotator(0, 0, 0))
+        pl.set_actor_label(f"LodgeInterior_{nm}")
+        pl.set_folder_path("Lighting/Interior")
+        plc = pl.light_component
+        plc.set_intensity_units(unreal.LightUnits.LUMENS)
+        plc.set_intensity(inten)
+        plc.set_attenuation_radius(rad)
+        plc.set_source_radius(srad)
+        plc.set_indirect_lighting_intensity(ind)
+        plc.set_light_color(unreal.LinearColor(col[0], col[1], col[2], 1.0))
+        plc.set_cast_shadows(False)
+
+
+def spawn_atmosphere_and_interior(actor_sub, sun_dir):
+    sun_rot = uc.game_to_ue_look_rotator(sun_dir, [0.0, 0.0, 0.0])
+    sun = actor_sub.spawn_actor_from_class(unreal.DirectionalLight, unreal.Vector(0, 0, 2000), sun_rot)
+    sun.set_actor_label("SunLight")
+    sun.set_folder_path("Lighting")
+    dl = sun.light_component
+    dl.set_mobility(unreal.ComponentMobility.MOVABLE)
+    dl.set_intensity(4500.0)
+    dl.set_indirect_lighting_intensity(2.5)
+    dl.set_light_color(unreal.LinearColor(1.0, 0.93, 0.82, 1.0))
+    dl.set_atmosphere_sun_light(True)
+
+    sky_atm = actor_sub.spawn_actor_from_class(unreal.SkyAtmosphere, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
+    sky_atm.set_folder_path("Lighting")
+    sac = sky_atm.sky_atmosphere_component
+    sac.set_editor_property("mie_scattering_scale", 0.009)
+    sac.set_editor_property("rayleigh_scattering_scale", 0.0331)
+    sac.set_editor_property("sky_luminance_factor", unreal.LinearColor(1.2, 1.3, 1.45, 1.0))
+
+    sky_light = actor_sub.spawn_actor_from_class(unreal.SkyLight, unreal.Vector(0, 0, 1500), unreal.Rotator(0, 0, 0))
+    sky_light.set_folder_path("Lighting")
+    slc = sky_light.light_component
+    slc.set_mobility(unreal.ComponentMobility.MOVABLE)
+    slc.set_editor_property("real_time_capture", True)
+    slc.set_editor_property("lower_hemisphere_is_black", False)
+    slc.set_lower_hemisphere_color(unreal.LinearColor(0.28, 0.32, 0.22, 1.0))
+    slc.set_intensity(2.6)
+    slc.recapture_sky()
+
+    fog = actor_sub.spawn_actor_from_class(unreal.ExponentialHeightFog, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
+    fog.set_folder_path("Lighting")
+    fc = fog.component
+    fc.set_editor_property("enable_volumetric_fog", False)
+    fc.set_fog_density(0.0024)
+    fc.set_fog_height_falloff(0.07)
+    fc.set_start_distance(5500.0)
+    fc.set_fog_max_opacity(0.36)
+    fc.set_fog_inscattering_color(unreal.LinearColor(0.46, 0.62, 0.86, 1.0))
+    fc.set_directional_inscattering_color(unreal.LinearColor(0.95, 0.88, 0.74, 1.0))
+
+    ppv = actor_sub.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
+    ppv.set_actor_label("PPV_CedarLodge")
+    ppv.set_folder_path("Lighting")
+    ppv.set_editor_property("unbound", True)
+    s = ppv.settings
+    s.set_editor_property("override_auto_exposure_method", True)
+    s.set_editor_property("auto_exposure_method", unreal.AutoExposureMethod.AEM_HISTOGRAM)
+    s.set_editor_property("override_auto_exposure_min_brightness", True)
+    s.set_editor_property("auto_exposure_min_brightness", 8.2)
+    s.set_editor_property("override_auto_exposure_max_brightness", True)
+    s.set_editor_property("auto_exposure_max_brightness", 11.5)
+    s.set_editor_property("override_auto_exposure_bias", True)
+    s.set_editor_property("auto_exposure_bias", 0.35)
+    ppv.set_editor_property("settings", s)
+
+    _spawn_lodge_interior(actor_sub)
+
+
+def _hash01(ix, iz, seed):
+    h = ((ix * 374761393) ^ (iz * 668265263) ^ (seed * 1013904223)) & 0xFFFFFFFF
+    h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
+    return ((h ^ (h >> 16)) & 0xFFFFFFFF) / 4294967296.0
+
+
+def add_far_shore_trees(world, hism_map, unpack_hit_fn):
+    models = [m for m in ("spruce0", "pine0", "pine1") if m in hism_map]
+    if not models:
+        unreal.log_warning("CEDAR: far_shore_trees skipped (no conifer HISMs)")
+        return 0
+    added = 0
+    for row_i, gz_base in enumerate((-166.0, -176.0, -187.0, -198.0, -208.0)):
+        for col_i in range(44):
+            gx = -104.0 + col_i * 4.8 + (_hash01(col_i, row_i, 1) - 0.5) * 3.6
+            gz = gz_base + (_hash01(col_i, row_i, 2) - 0.5) * 6.0
+            start = uc.game_to_ue_pos(gx, 32.0, gz)
+            end = uc.game_to_ue_pos(gx, -5.0, gz)
+            hit = unreal.SystemLibrary.line_trace_single(
+                world, start, end, unreal.TraceTypeQuery.ECC_VISIBILITY, False, [], unreal.DrawDebugTrace.NONE, True
+            )
+            if hit is None:
+                continue
+            blocking, _, pt = unpack_hit_fn(hit)
+            if not blocking or not (-135.0 <= pt.z <= 2200.0):
+                continue
+            mname = models[int(_hash01(col_i, row_i, 3) * len(models)) % len(models)]
+            sc = 1.65 + _hash01(col_i, row_i, 4) * 1.15
+            rot = unreal.Rotator(0.0, _hash01(col_i, row_i, 5) * 360.0, 0.0)
+            scl = uc.game_to_ue_scale(sc, sc, sc)
+            hism_map[mname].add_instance(unreal.Transform(unreal.Vector(pt.x, pt.y, pt.z - 25.0), rot, scl), True)
+            added += 1
+    unreal.log_warning(f"CEDAR: far_shore_trees added={added}")
+    return added

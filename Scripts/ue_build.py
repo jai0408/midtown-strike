@@ -7,6 +7,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import unreal
 import ue_common as uc
+import ue_lighting as ul
 import ue_materials as um
 
 SCENERY_DIR = "/Game/CedarLodge/Scenery"
@@ -132,6 +133,7 @@ def _spawn_foliage(actor_sub, lodge_data, fol_meshes):
     for item in lodge_data["foliage"]["trees"] + lodge_data["foliage"]["bushes"]:
         grouped.setdefault(item["model"], []).append(item)
     sds = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)
+    hism_map = {}
     total = 0
     for mname, items in sorted(grouped.items()):
         sm = fol_meshes.get(mname)
@@ -168,7 +170,7 @@ def _spawn_foliage(actor_sub, lodge_data, fol_meshes):
         hism.set_editor_property("cast_contact_shadow", False)
         hism.set_editor_property("cast_shadow_as_two_sided", False)
         if cls == "tree":
-            hism.set_cull_distances(14000, 19000)
+            hism.set_cull_distances(24000, 32000)
         else:
             hism.set_cull_distances(3200, 4800)
         for it in items:
@@ -176,94 +178,9 @@ def _spawn_foliage(actor_sub, lodge_data, fol_meshes):
             rot = unreal.Rotator(pitch=0.0, yaw=uc.game_to_ue_yaw_deg(it["rotY"]), roll=0.0)
             scl = uc.game_to_ue_scale(it["sx"], it["sy"], it["sz"])
             hism.add_instance(unreal.Transform(pos, rot, scl), True)
+        hism_map[mname] = hism
         total += len(items)
-    return len(grouped), total
-
-
-def _spawn_water(actor_sub, water_cfg, water_mi):
-    plane_mesh = unreal.EditorAssetLibrary.load_asset("/Engine/BasicShapes/Plane")
-    wy = float(water_cfg["y"])
-    x0, z0 = float(water_cfg["x0"]), float(water_cfg["z0"])
-    x1, z1 = float(water_cfg["x1"]), float(water_cfg["z1"])
-    cx, cz = (x0 + x1) * 0.5, (z0 + z1) * 0.5
-    act = actor_sub.spawn_actor_from_class(unreal.StaticMeshActor, uc.game_to_ue_pos(cx, wy, cz), unreal.Rotator(0, 0, 0))
-    act.set_actor_label("LakeWater")
-    act.set_folder_path("Environment")
-    act.set_actor_scale3d(uc.game_to_ue_scale(abs(x1 - x0), 1.0, abs(z1 - z0)))
-    smc = act.static_mesh_component
-    smc.set_mobility(unreal.ComponentMobility.STATIC)
-    smc.set_static_mesh(plane_mesh)
-    smc.set_material(0, water_mi)
-    smc.set_cast_shadow(False)
-    smc.set_collision_profile_name("NoCollision")
-
-
-def _spawn_atmosphere(actor_sub, sun_dir):
-    sun_rot = uc.game_to_ue_look_rotator(sun_dir, [0.0, 0.0, 0.0])
-    sun = actor_sub.spawn_actor_from_class(unreal.DirectionalLight, unreal.Vector(0, 0, 2000), sun_rot)
-    sun.set_actor_label("SunLight")
-    sun.set_folder_path("Lighting")
-    dl = sun.light_component
-    dl.set_mobility(unreal.ComponentMobility.MOVABLE)
-    dl.set_intensity(4500.0)
-    dl.set_indirect_lighting_intensity(2.5)
-    dl.set_light_color(unreal.LinearColor(1.0, 0.93, 0.82, 1.0))
-    dl.set_atmosphere_sun_light(True)
-
-    sky_atm = actor_sub.spawn_actor_from_class(unreal.SkyAtmosphere, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
-    sky_atm.set_folder_path("Lighting")
-    sac = sky_atm.sky_atmosphere_component
-    sac.set_editor_property("mie_scattering_scale", 0.009)
-    sac.set_editor_property("rayleigh_scattering_scale", 0.0331)
-    sac.set_editor_property("sky_luminance_factor", unreal.LinearColor(1.2, 1.3, 1.45, 1.0))
-
-    sky_light = actor_sub.spawn_actor_from_class(unreal.SkyLight, unreal.Vector(0, 0, 1500), unreal.Rotator(0, 0, 0))
-    sky_light.set_folder_path("Lighting")
-    slc = sky_light.light_component
-    slc.set_mobility(unreal.ComponentMobility.MOVABLE)
-    slc.set_editor_property("real_time_capture", True)
-    slc.set_editor_property("lower_hemisphere_is_black", False)
-    slc.set_lower_hemisphere_color(unreal.LinearColor(0.28, 0.32, 0.22, 1.0))
-    slc.set_intensity(2.6)
-    slc.recapture_sky()
-
-    fog = actor_sub.spawn_actor_from_class(unreal.ExponentialHeightFog, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
-    fog.set_folder_path("Lighting")
-    fc = fog.component
-    fc.set_editor_property("enable_volumetric_fog", False)
-    fc.set_fog_density(0.0055)
-    fc.set_fog_height_falloff(0.07)
-    fc.set_start_distance(2800.0)
-    fc.set_fog_max_opacity(0.55)
-    fc.set_fog_inscattering_color(unreal.LinearColor(0.46, 0.62, 0.86, 1.0))
-    fc.set_directional_inscattering_color(unreal.LinearColor(0.95, 0.88, 0.74, 1.0))
-
-    ppv = actor_sub.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
-    ppv.set_actor_label("PPV_CedarLodge")
-    ppv.set_folder_path("Lighting")
-    ppv.set_editor_property("unbound", True)
-    s = ppv.settings
-    s.set_editor_property("override_auto_exposure_method", True)
-    s.set_editor_property("auto_exposure_method", unreal.AutoExposureMethod.AEM_HISTOGRAM)
-    s.set_editor_property("override_auto_exposure_min_brightness", True)
-    s.set_editor_property("auto_exposure_min_brightness", 8.2)
-    s.set_editor_property("override_auto_exposure_max_brightness", True)
-    s.set_editor_property("auto_exposure_max_brightness", 11.5)
-    s.set_editor_property("override_auto_exposure_bias", True)
-    s.set_editor_property("auto_exposure_bias", 0.35)
-    ppv.set_editor_property("settings", s)
-
-    pts = [(0.0, 2.6, 0.0, 5500.0), (-6.0, 2.6, 0.0, 4500.0), (6.0, 2.6, -2.0, 4500.0), (0.0, 5.2, -3.5, 4000.0), (8.0, 4.6, 0.0, 3000.0)]
-    for idx, (x, y, z, inten) in enumerate(pts):
-        pl = actor_sub.spawn_actor_from_class(unreal.PointLight, uc.game_to_ue_pos(x, y, z), unreal.Rotator(0, 0, 0))
-        pl.set_actor_label(f"LodgeInteriorLight_{idx}")
-        pl.set_folder_path("Lighting/Interior")
-        plc = pl.light_component
-        plc.set_intensity_units(unreal.LightUnits.LUMENS)
-        plc.set_intensity(inten)
-        plc.set_attenuation_radius(900.0)
-        plc.set_light_color(unreal.LinearColor(1.0, 0.80, 0.54, 1.0))
-        plc.set_cast_shadows(False)
+    return len(grouped), total, hism_map
 
 
 def _spawn_gameplay_and_colliders(actor_sub, lodge_data):
@@ -381,14 +298,15 @@ def run():
             raise RuntimeError(f"Failed to create level {uc.MAP_PATH}")
 
     n_scenery = _spawn_scenery(actor_sub, scenery_manifest, scenery_meshes)
-    n_hism, n_inst = _spawn_foliage(actor_sub, lodge_data, fol_meshes)
-    _spawn_water(actor_sub, lodge_data["water"], mat_insts["water"])
-    _spawn_atmosphere(actor_sub, lodge_data["sun"]["dir"])
+    n_hism, n_inst, hism_map = _spawn_foliage(actor_sub, lodge_data, fol_meshes)
+    ul.spawn_water(actor_sub, lodge_data["water"], mat_insts["water"])
+    ul.spawn_atmosphere_and_interior(actor_sub, lodge_data["sun"]["dir"])
     n_cols = _spawn_gameplay_and_colliders(actor_sub, lodge_data)
 
     ue_sub = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
     world = ue_sub.get_editor_world() if ue_sub is not None else unreal.EditorLevelLibrary.get_editor_world()
     _verify_ground_traces(world, lodge_data)
+    n_inst += ul.add_far_shore_trees(world, hism_map, _unpack_hit)
 
     unreal.EditorAssetLibrary.save_directory("/Game/CedarLodge", only_if_is_dirty=False, recursive=True)
     lvl_sub.save_current_level()
