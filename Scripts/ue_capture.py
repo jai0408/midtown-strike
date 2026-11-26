@@ -11,10 +11,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import unreal
 import ue_common as uc
 
-SETTLE_TICKS = 35
-COOLDOWN_TICKS = 12
-MAX_WAIT_TICKS = 240
-MAX_ATTEMPTS = 3
+SETTLE_TICKS = 45
+COOLDOWN_TICKS = 15
+MAX_WAIT_TICKS = 320
+MAX_ATTEMPTS = 4
 RES_X, RES_Y = 1600, 900
 
 _STATE = {}
@@ -66,6 +66,8 @@ def _tick(delta_seconds):
         except TypeError:
             st["lvl_sub"].set_level_viewport_camera_info(pos, rot)
         st["lvl_sub"].set_level_viewport_fov(cam_cfg["hfov"], vp_key)
+        st["lvl_sub"].editor_set_viewport_realtime(True, vp_key)
+        st["lvl_sub"].editor_invalidate_viewports()
         st["dts"] = []
         st["phase"] = "settle"
         st["phase_tick"] = 0
@@ -73,6 +75,7 @@ def _tick(delta_seconds):
 
     if st["phase"] == "settle":
         st["dts"].append(delta_seconds * 1000.0)
+        st["lvl_sub"].editor_invalidate_viewports()
         if st["phase_tick"] < SETTLE_TICKS:
             return
         out_path = os.path.join(st["out_dir"], f"{cam_cfg['name']}.png")
@@ -87,12 +90,15 @@ def _tick(delta_seconds):
         if st["attempt"] < MAX_ATTEMPTS:
             unreal.SystemLibrary.execute_console_command(st["world"], f"HighResShot {RES_X}x{RES_Y}")
         else:
-            unreal.AutomationLibrary.take_high_res_screenshot(RES_X, RES_Y, out_path, camera=None, force_game_view=True)
+            unreal.AutomationLibrary.take_high_res_screenshot(
+                RES_X, RES_Y, f"{cam_cfg['name']}.png", camera=st["cam_actor"], force_game_view=True
+            )
         st["phase"] = "wait_file"
         st["phase_tick"] = 0
         return
 
     if st["phase"] == "wait_file":
+        st["lvl_sub"].editor_invalidate_viewports()
         out_path = st["out_path"]
         ready = False
         if os.path.exists(out_path) and os.path.getsize(out_path) > 4096:
@@ -158,11 +164,13 @@ def _finish():
         st["actor_sub"].destroy_actor(st["cam_actor"])
         st["cam_actor"] = None
     rss_mb = round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (1024.0 * 1024.0), 1)
-    st["report"]["_meta"] = {"peak_rss_mb": rss_mb, "map": uc.MAP_PATH}
+    ok_cnt = sum(1 for c in st["cameras"] if st["report"].get(c["name"], {}).get("ok"))
+    st["report"]["_meta"] = {"peak_rss_mb": rss_mb, "map": uc.MAP_PATH, "ok_shots": ok_cnt, "total_shots": len(st["cameras"])}
     rep_path = os.path.join(st["out_dir"], "report.json")
     with open(rep_path, "w") as f:
         json.dump(st["report"], f, indent=2)
-    unreal.log_warning(f"CAPTURE_OK dir={st['out_dir']} peak_rss_mb={rss_mb}")
+    tag = "CAPTURE_OK" if ok_cnt == len(st["cameras"]) else "CAPTURE_PARTIAL"
+    unreal.log_warning(f"{tag} ok={ok_cnt}/{len(st['cameras'])} dir={st['out_dir']} peak_rss_mb={rss_mb}")
     unreal.SystemLibrary.quit_editor()
 
 
@@ -177,11 +185,15 @@ def run():
 
     lvl_sub = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     actor_sub = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
-    world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+    ue_sub = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
+    world = ue_sub.get_editor_world() if ue_sub is not None else unreal.EditorLevelLibrary.get_editor_world()
     if world is None or uc.MAP_PATH.rsplit("/", 1)[-1] not in world.get_name():
         lvl_sub.load_level(uc.MAP_PATH)
-        world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
-    lvl_sub.editor_set_game_view(True)
+        world = ue_sub.get_editor_world() if ue_sub is not None else unreal.EditorLevelLibrary.get_editor_world()
+    vp_key = lvl_sub.get_active_viewport_config_key()
+    lvl_sub.editor_set_game_view(True, vp_key)
+    lvl_sub.editor_set_viewport_realtime(True, vp_key)
+    lvl_sub.editor_invalidate_viewports()
 
     cam_actor = actor_sub.spawn_actor_from_class(unreal.CameraActor, unreal.Vector(0, 0, 500), unreal.Rotator(0, 0, 0))
     cam_actor.set_actor_label("TempCaptureCam")

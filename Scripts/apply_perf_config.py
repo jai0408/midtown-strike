@@ -8,6 +8,7 @@ import os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ENGINE_INI = os.path.join(ROOT, "Config", "DefaultEngine.ini")
 GUS_INI = os.path.join(ROOT, "Config", "DefaultGameUserSettings.ini")
+INPUT_INI = os.path.join(ROOT, "Config", "DefaultInput.ini")
 
 CVARS = [
     "r.ScreenPercentage=75",
@@ -49,6 +50,35 @@ def main():
     for req in ("ResolutionSizeX=1280", "ResolutionSizeY=720", "sg.GlobalIlluminationQuality=1", "sg.ShadowQuality=1"):
         assert req in gus, f"Missing {req} in DefaultGameUserSettings.ini"
     print("PERF_CONFIG_OK")
+
+    in_lines = open(INPUT_INI, "r").read().splitlines()
+    desired = {
+        "bCaptureMouseOnLaunch": "False",
+        "DefaultViewportMouseCaptureMode": "CapturePermanently",
+    }
+    seen = set()
+    new_in = []
+    for l in in_lines:
+        s = l.strip()
+        replaced = False
+        for k, v in desired.items():
+            if s.startswith(f"{k}="):
+                new_in.append(f"{k}={v}")
+                seen.add(k)
+                replaced = True
+                break
+        if not replaced:
+            new_in.append(l)
+    for k, v in desired.items():
+        if k not in seen:
+            new_in.append(f"{k}={v}")
+    if new_in != in_lines:
+        with open(INPUT_INI, "w") as f:
+            f.write("\n".join(new_in) + "\n")
+        print("INPUT_CONFIG updated:", desired)
+    else:
+        print("INPUT_CONFIG already set")
+    print("INPUT_CONFIG_OK")
 
 
 if __name__ == "__main__":

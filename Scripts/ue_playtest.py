@@ -68,6 +68,9 @@ def _tick(_dt):
         pw = st["pie_world"]
         char = unreal.GameplayStatics.get_player_character(pw, 0)
         pawn = char if char is not None else unreal.GameplayStatics.get_player_pawn(pw, 0)
+        pc = unreal.GameplayStatics.get_player_controller(pw, 0)
+        crot = pc.get_control_rotation() if pc is not None else unreal.Rotator(0.0, 0.0, 0.0)
+        cpitch, cyaw = round(float(crot.pitch), 1), round(float(crot.yaw), 1)
         if pawn is not None:
             loc = pawn.get_actor_location()
             pawn_cls = pawn.get_class().get_name()
@@ -88,10 +91,12 @@ def _tick(_dt):
             "z_cm": lz,
             "falling": falling,
             "movement_mode": mode,
+            "ctrl_pitch": cpitch,
+            "ctrl_yaw": cyaw,
             "sim_sec": round(time.time() - st["t_sim_start"], 2),
         }
         unreal.log_warning(
-            f"CEDAR_PLAYTEST pawn={pawn_cls} z={lz:.1f} falling={falling} pos=({lx:.1f},{ly:.1f},{lz:.1f}) mode={mode}"
+            f"CEDAR_PLAYTEST pawn={pawn_cls} z={lz:.1f} falling={falling} pos=({lx:.1f},{ly:.1f},{lz:.1f}) mode={mode} ctrl_pitch={cpitch:.1f} ctrl_yaw={cyaw:.1f}"
         )
         out_path = os.path.join(st["out_dir"], "playtest.png")
         if os.path.exists(out_path):

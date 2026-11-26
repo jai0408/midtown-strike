@@ -140,6 +140,8 @@ def get_capture_cameras(lodge_data):
                 eye[1] = floor
         target = [eye[0] + dx * 20.0, eye[1] + dy * 20.0, eye[2] + dz * 20.0]
         cameras.append({"name": name, "eye_game": eye, "target_game": target, "hfov": hfov})
+    cameras.append({"name": "lodge_dock_lake", "eye_game": [-19.5, 1.0, -49.0], "target_game": [-8.0, 0.2, -95.0], "hfov": hfov})
+    cameras.append({"name": "lodge_interior", "eye_game": [5.5, 1.75, 2.2], "target_game": [-8.1, 1.5, -0.4], "hfov": hfov})
     return cameras
 
 

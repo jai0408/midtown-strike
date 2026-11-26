@@ -285,11 +285,12 @@ def _spawn_gameplay_and_colliders(actor_sub, lodge_data):
         for c in lodge_data["colliders"]
     )
     ps_pos = uc.game_to_ue_pos(px, py, pz)
-    ps_rot = uc.game_to_ue_look_rotator([px, py, pz], [px, py, pz - 10.0])
+    look_rot = uc.game_to_ue_look_rotator([px, py, pz], [0.0, py, 0.0])
+    ps_rot = unreal.Rotator(pitch=-10.0, yaw=look_rot.yaw, roll=0.0)
     ps = actor_sub.spawn_actor_from_class(unreal.PlayerStart, ps_pos, ps_rot)
     ps.set_actor_label("TeamA_PlayerStart")
     ps.set_folder_path("Gameplay")
-    unreal.log_warning(f"CEDAR: player_start pos_ue=({ps_pos.x:.1f},{ps_pos.y:.1f},{ps_pos.z:.1f}) collider_clear={clear}")
+    unreal.log_warning(f"CEDAR: player_start pos_ue=({ps_pos.x:.1f},{ps_pos.y:.1f},{ps_pos.z:.1f}) rot_ue=({ps_rot.pitch:.1f},{ps_rot.yaw:.1f}) collider_clear={clear}")
 
     b_count = 0
     for idx, c in enumerate(lodge_data["colliders"]):
@@ -314,9 +315,8 @@ def _unpack_hit(hit):
     d = hit.to_dict() if hasattr(hit, "to_dict") else None
     if isinstance(d, dict) and "impact_point" in d:
         return bool(d.get("blocking_hit", True)), d.get("hit_actor"), d["impact_point"]
-    tup = hit.to_tuple()
-    return bool(tup[0]), tup[9], tup[5]
-
+    t = hit.to_tuple()
+    return bool(t[0]), t[9], t[5]
 
 def _verify_ground_traces(world, lodge_data):
     sp = lodge_data["spawns"][0][0]

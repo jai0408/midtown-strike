@@ -191,7 +191,7 @@ def export_scenery(lodge_glb_b64, tmp_dir):
         mats_meta[mname] = meta
 
     gb, manifest_meshes = GltfBuilder(), []
-    pal_colors, pal_map, pal_w = [], {}, 32
+    pal_colors, pal_map, pal_w = [], {}, 64
     for mesh in j["meshes"]:
         mname, extras = mesh["name"], mesh.get("extras", {})
         ps, ns, uvs, cs, tris, voff, has_color = [], [], [], [], [], 0, False
@@ -232,7 +232,7 @@ def export_scenery(lodge_glb_b64, tmp_dir):
             suv = UV[uverts].copy()
             if mname in CAR_PALETTE_MATS:
                 for vi, rgb in enumerate(sc_f32[:, :3]):
-                    key = _lin_to_srgb_u8(rgb)
+                    key = tuple(v & 0xF8 for v in _lin_to_srgb_u8(rgb))
                     if key not in pal_map:
                         pal_map[key] = len(pal_colors)
                         pal_colors.append(key)
@@ -249,7 +249,8 @@ def export_scenery(lodge_glb_b64, tmp_dir):
             gb.add_mesh_node(chunk_name, [{"attributes": aout, "indices": ia, "material": mi, "mode": 4}], cex)
             manifest_meshes.append({"name": chunk_name, **cex, "center_game": [float(v) for v in center], "bounds_min": [float(v) for v in (pmin - center)], "bounds_max": [float(v) for v in (pmax - center)], "tris": int(len(tri_ids)), "verts": int(len(sp_local))})
 
-    pal_blk = 8
+    assert len(pal_colors) <= pal_w * pal_w, f"Car palette overflow: {len(pal_colors)} > {pal_w * pal_w}"
+    pal_blk = 4
     pal_img = np.full((pal_w * pal_blk, pal_w * pal_blk, 3), 255, dtype=np.uint8)
     for pi, rgb in enumerate(pal_colors[:pal_w * pal_w]):
         pr, pc = pi // pal_w, pi % pal_w
@@ -259,7 +260,7 @@ def export_scenery(lodge_glb_b64, tmp_dir):
     gb.write(os.path.join(OUT_DIR, "lodge_scenery.gltf"), "lodge_scenery.bin")
     with open(os.path.join(OUT_DIR, "scenery_manifest.json"), "w") as f:
         json.dump({"meshes": manifest_meshes, "materials": mats_meta}, f, indent=2)
-    return len(manifest_meshes), len(exported_tex) + 1
+    return len(manifest_meshes), len(exported_tex) + 1, len(pal_colors)
 
 
 def decode_foliage_mesh(m):
@@ -292,6 +293,13 @@ def export_foliage(fol_tex, fol_models, tmp_dir):
             if not blob or blob.get("v", 0) == 0 or blob.get("t", 0) == 0:
                 continue
             pos, nor, uv, col, idx = decode_foliage_mesh(blob)
+            if part == "leaf" and entry["cls"] in ("bush", "tree") and len(pos) > 0:
+                pmin_y, pmax_y = float(pos[:, 1].min()), float(pos[:, 1].max())
+                h = max(pmax_y - pmin_y, 0.1)
+                ctr = np.array([0.0, pmin_y + 0.35 * h, 0.0], dtype=np.float32)
+                sph = normalize_vecs((pos - ctr) + np.array([0.0, 0.35 * h, 0.0], dtype=np.float32))
+                w = 0.75 if entry["cls"] == "bush" else 0.45
+                nor = normalize_vecs(sph * w + nor * (1.0 - w))
             mat_name = "fol_bark" if part == "bark" else ("fol_rock" if entry["cls"] == "rock" else ("fol_pl" if entry["atlas"] == "pl" else "fol_leaf"))
             mi = gb.get_material(mat_name, alpha_mode="MASK" if mat_name in ("fol_leaf", "fol_pl") else None)
             attrs = {"POSITION": gb.add_acc(pos, 5126, "VEC3", minmax=True), "NORMAL": gb.add_acc(nor, 5126, "VEC3"), "TEXCOORD_0": gb.add_acc(uv, 5126, "VEC2"), "COLOR_0": gb.add_acc(col, 5126, "VEC4", normalized=False)}
@@ -351,11 +359,11 @@ def main():
         fol_txt = open(FOLIAGE_JS, "r").read()
         fol_tex = json.loads(re.search(r"FOLIAGE_TEX\s*=\s*(\{.*?\});\n", fol_txt, re.S).group(1))
         fol_models = json.loads(re.search(r"FOLIAGE_MODELS\s*=\s*(\{.*\});", fol_txt, re.S).group(1))
-        sc_cnt, tex_cnt = export_scenery(re.search(r"LODGE_GLB\s*=\s*'([^']+)'", lodge_txt).group(1), tmp_dir)
+        sc_cnt, tex_cnt, pal_cnt = export_scenery(re.search(r"LODGE_GLB\s*=\s*'([^']+)'", lodge_txt).group(1), tmp_dir)
         fol_cnt = export_foliage(fol_tex, fol_models, tmp_dir)
         env_cnt = export_environment_maps(lodge_data, decode_image_bytes, save_png, TEX_DIR, tmp_dir)
         ntrees, nbushes = export_lodge_data(lodge_data, fol_models)
-        print(f"EXPORT_OK scenery_chunks={sc_cnt} scenery_pngs={tex_cnt} env_pngs={env_cnt} foliage_models={fol_cnt} trees={ntrees} bushes={nbushes}", flush=True)
+        print(f"EXPORT_OK scenery_chunks={sc_cnt} scenery_pngs={tex_cnt} car_palette_colors={pal_cnt} env_pngs={env_cnt} foliage_models={fol_cnt} trees={ntrees} bushes={nbushes}", flush=True)
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 

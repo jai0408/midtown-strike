@@ -152,21 +152,30 @@ def _build_foliage_master(def_leaf, def_nrm):
     mat.set_editor_property("used_with_instanced_static_meshes", True)
     mat.set_editor_property("automatically_set_usage_in_editor", True)
 
-    tex = _tex_param(mat, "BaseColorTex", def_leaf, unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, -900, -200)
-    vc = _expr(mat, unreal.MaterialExpressionVertexColor, -900, 40)
-    tint = _vector(mat, "Tint", (1.0, 1.0, 1.0, 1.0), -900, 200)
-    bc = _mul(mat, (_mul(mat, (tex, "RGB"), (vc, ""), -600, -100), ""), (tint, "RGB"), -350, 0)
+    tex = _tex_param(mat, "BaseColorTex", def_leaf, unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, -950, -220)
+    vc = _expr(mat, unreal.MaterialExpressionVertexColor, -950, 20)
+    tint = _vector(mat, "Tint", (1.0, 1.0, 1.0, 1.0), -950, 180)
+    rnd = _expr(mat, unreal.MaterialExpressionPerInstanceRandom, -950, 320)
+    var_a = _vector(mat, "VarColorA", (0.78, 0.85, 0.70, 1.0), -950, 420)
+    var_b = _vector(mat, "VarColorB", (1.06, 1.04, 0.88, 1.0), -950, 560)
+    var_str = _scalar(mat, "VarStrength", 0.85, -720, 560)
+    inst_tint = _lerp(mat, (_const3(mat, (1.0, 1.0, 1.0), -720, 420), ""), (_lerp(mat, (var_a, "RGB"), (var_b, "RGB"), (rnd, ""), -700, 300), ""), (var_str, ""), -520, 320)
+    bc_base = _mul(mat, (_mul(mat, (tex, "RGB"), (vc, ""), -620, -100), ""), (tint, "RGB"), -420, 20)
+    bc = _mul(mat, (bc_base, ""), (inst_tint, ""), -240, 80)
     _connect_prop(bc, "", unreal.MaterialProperty.MP_BASE_COLOR)
     _connect_prop(tex, "A", unreal.MaterialProperty.MP_OPACITY_MASK)
 
-    ss_tint = _vector(mat, "SubsurfaceTint", (0.75, 0.90, 0.45, 1.0), -600, 220)
-    _connect_prop(_mul(mat, (bc, ""), (ss_tint, "RGB"), -300, 200), "", unreal.MaterialProperty.MP_SUBSURFACE_COLOR)
-    _connect_prop(_scalar(mat, "Roughness", 0.72, -350, 360), "", unreal.MaterialProperty.MP_ROUGHNESS)
+    ss_tint = _vector(mat, "SubsurfaceTint", (0.75, 0.90, 0.45, 1.0), -520, 180)
+    _connect_prop(_mul(mat, (bc, ""), (ss_tint, "RGB"), -220, 220), "", unreal.MaterialProperty.MP_SUBSURFACE_COLOR)
+    _connect_prop(_scalar(mat, "Roughness", 0.72, -240, 360), "", unreal.MaterialProperty.MP_ROUGHNESS)
 
-    nrm = _tex_param(mat, "NormalTex", def_nrm, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, -900, 450)
-    use_nrm = _scalar(mat, "UseNormal", 1.0, -900, 620)
-    c_up = _const3(mat, (0.0, 0.0, 1.0), -900, 740)
-    _connect_prop(_lerp(mat, (c_up, ""), (nrm, "RGB"), (use_nrm, ""), -400, 520), "", unreal.MaterialProperty.MP_NORMAL)
+    nrm = _tex_param(mat, "NormalTex", def_nrm, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, -950, 720)
+    use_nrm = _scalar(mat, "UseNormal", 1.0, -950, 880)
+    c_up = _const3(mat, (0.0, 0.0, 1.0), -950, 980)
+    _connect_prop(_lerp(mat, (c_up, ""), (nrm, "RGB"), (use_nrm, ""), -400, 780), "", unreal.MaterialProperty.MP_NORMAL)
+
+    wpo_res = uem.build_foliage_wind_wpo(mat, rnd, _scalar(mat, "WindStrength", 2.0, -460, 1220))
+    _connect_prop(wpo_res, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
 
     MEL.recompile_material(mat)
     unreal.EditorAssetLibrary.save_asset(f"{MAT_DIR}/M_LodgeFoliage", only_if_is_dirty=False)
@@ -229,7 +238,7 @@ def build_all_materials(scenery_manifest):
     instances = {}
     for mname, meta in scenery_manifest["materials"].items():
         if mname == "mountain":
-            instances[mname] = _make_mi("MI_mountain", m_mountain, textures={"RockTex": tex_map["rock_albedo.png"], "RockStrataTex": tex_map["rock_albedo.png"], "RockNormal": tex_map["rock_normal.png"]})
+            instances[mname] = _make_mi("MI_mountain", m_mountain, textures={"RockTex": tex_map["rock_albedo.png"], "RockTex2": tex_map["rock_albedo.png"], "RockStrataTex": tex_map["rock_albedo.png"], "RockStreakTex": tex_map["rock_albedo.png"], "RockNormal": tex_map["rock_normal.png"]})
         elif mname == "terrain":
             instances[mname] = _make_mi("MI_terrain", m_terrain)
         elif mname in ("glass", "glass_dark"):
@@ -237,7 +246,7 @@ def build_all_materials(scenery_manifest):
             tint = (0.06, 0.11, 0.16, 1.0) if is_dark else (0.72, 0.84, 0.90, 1.0)
             instances[mname] = _make_mi(f"MI_{mname}", m_glass, scalars={"MinOpacity": 0.62 if is_dark else 0.22, "MaxOpacity": 0.96 if is_dark else 0.92, "Roughness": 0.10}, vectors={"Tint": tint})
         elif mname == "litter":
-            instances[mname] = _make_mi("MI_litter", m_fol, textures={"BaseColorTex": tex_map["litter_albedo.png"]}, scalars={"UseNormal": 0.0, "Roughness": 0.92}, vectors={"SubsurfaceTint": (0.05, 0.05, 0.05, 1.0)})
+            instances[mname] = _make_mi("MI_litter", m_fol, textures={"BaseColorTex": tex_map["litter_albedo.png"]}, scalars={"UseNormal": 0.0, "Roughness": 0.92, "VarStrength": 0.0, "WindStrength": 0.0}, vectors={"SubsurfaceTint": (0.05, 0.05, 0.05, 1.0)})
         elif "palette" in meta:
             instances[mname] = _make_mi(f"MI_{mname}", m_opaque, textures={"BaseColorTex": tex_map["car_palette_albedo.png"]}, scalars={"UseBaseColorTex": 1.0, "UseORM": 0.0, "UseNormal": 0.0, "UseVertexColor": 0.0, "Roughness": meta.get("roughnessFactor", 0.5), "Metallic": meta.get("metallicFactor", 0.0)})
         else:
@@ -250,8 +259,8 @@ def build_all_materials(scenery_manifest):
             instances[mname] = _make_mi(f"MI_{mname}", m_opaque, textures={"BaseColorTex": alb, "ORMTex": orm, "NormalTex": nrm}, scalars=scalars, vectors={"Tint": tuple(meta.get("baseColorFactor", [1, 1, 1, 1])[:3]) + (1.0,), "EmissiveColor": (em[0], em[1], em[2], 1.0)})
 
     instances["fol_bark"] = _make_mi("MI_fol_bark", m_opaque, textures={"BaseColorTex": tex_map["fol_bark_albedo.png"], "NormalTex": tex_map["fol_bark_normal.png"]}, scalars={"UseBaseColorTex": 1.0, "UseORM": 0.0, "UseNormal": 1.0, "UseVertexColor": 1.0, "Roughness": 0.88, "Metallic": 0.0}, vectors={"Tint": _hex_lin("#c4beb4")})
-    instances["fol_leaf"] = _make_mi("MI_fol_leaf", m_fol, textures={"BaseColorTex": tex_map["fol_leaf_albedo.png"], "NormalTex": tex_map["fol_leaf_normal.png"]}, scalars={"UseNormal": 1.0, "Roughness": 0.68}, vectors={"Tint": (1.05, 1.10, 0.98, 1.0), "SubsurfaceTint": (0.78, 0.92, 0.48, 1.0)})
-    instances["fol_pl"] = _make_mi("MI_fol_pl", m_fol, textures={"BaseColorTex": tex_map["fol_pl_albedo.png"], "NormalTex": tex_map["fol_pl_normal.png"]}, scalars={"UseNormal": 1.0, "Roughness": 0.70}, vectors={"Tint": (1.05, 1.10, 0.98, 1.0), "SubsurfaceTint": (0.78, 0.92, 0.48, 1.0)})
+    instances["fol_leaf"] = _make_mi("MI_fol_leaf", m_fol, textures={"BaseColorTex": tex_map["fol_leaf_albedo.png"], "NormalTex": tex_map["fol_leaf_normal.png"]}, scalars={"UseNormal": 1.0, "Roughness": 0.68, "VarStrength": 0.85, "WindStrength": 3.0}, vectors={"Tint": (0.86, 0.92, 0.80, 1.0), "SubsurfaceTint": (0.62, 0.80, 0.36, 1.0)})
+    instances["fol_pl"] = _make_mi("MI_fol_pl", m_fol, textures={"BaseColorTex": tex_map["fol_pl_albedo.png"], "NormalTex": tex_map["fol_pl_normal.png"]}, scalars={"UseNormal": 1.0, "Roughness": 0.70, "VarStrength": 0.90, "WindStrength": 1.8}, vectors={"Tint": (0.76, 0.84, 0.70, 1.0), "SubsurfaceTint": (0.56, 0.74, 0.32, 1.0)})
     instances["fol_rock"] = _make_mi("MI_fol_rock", m_opaque, textures={"BaseColorTex": tex_map["fol_pl_albedo.png"], "NormalTex": tex_map["fol_pl_normal.png"]}, scalars={"UseBaseColorTex": 1.0, "UseORM": 0.0, "UseNormal": 1.0, "UseVertexColor": 1.0, "Roughness": 0.94, "Metallic": 0.0})
     instances["water"] = _make_mi("MI_water", m_water, textures={"WaterDepthTex": tex_map["water_depth.png"], "WaterNormalTex": tex_map["water_ripple_normal.png"], "WaterNormalTex2": tex_map["water_ripple_normal.png"]})
     unreal.log_warning(f"CEDAR: built {len(tex_map)} textures and {len(instances)} material instances.")
