@@ -249,9 +249,11 @@ def export_scenery(lodge_glb_b64, tmp_dir):
             gb.add_mesh_node(chunk_name, [{"attributes": aout, "indices": ia, "material": mi, "mode": 4}], cex)
             manifest_meshes.append({"name": chunk_name, **cex, "center_game": [float(v) for v in center], "bounds_min": [float(v) for v in (pmin - center)], "bounds_max": [float(v) for v in (pmax - center)], "tris": int(len(tri_ids)), "verts": int(len(sp_local))})
 
-    pal_img = np.full((pal_w, pal_w, 3), 255, dtype=np.uint8)
+    pal_blk = 8
+    pal_img = np.full((pal_w * pal_blk, pal_w * pal_blk, 3), 255, dtype=np.uint8)
     for pi, rgb in enumerate(pal_colors[:pal_w * pal_w]):
-        pal_img[pi // pal_w, pi % pal_w] = rgb
+        pr, pc = pi // pal_w, pi % pal_w
+        pal_img[pr * pal_blk:(pr + 1) * pal_blk, pc * pal_blk:(pc + 1) * pal_blk] = rgb
     save_png(os.path.join(TEX_DIR, "car_palette_albedo.png"), pal_img)
 
     gb.write(os.path.join(OUT_DIR, "lodge_scenery.gltf"), "lodge_scenery.bin")

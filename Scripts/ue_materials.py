@@ -148,7 +148,7 @@ def _build_foliage_master(def_leaf, def_nrm):
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
     mat.set_editor_property("two_sided", True)
-    mat.set_editor_property("opacity_mask_clip_value", 0.45)
+    mat.set_editor_property("opacity_mask_clip_value", 0.52)
     mat.set_editor_property("used_with_instanced_static_meshes", True)
     mat.set_editor_property("automatically_set_usage_in_editor", True)
 
@@ -159,7 +159,7 @@ def _build_foliage_master(def_leaf, def_nrm):
     _connect_prop(bc, "", unreal.MaterialProperty.MP_BASE_COLOR)
     _connect_prop(tex, "A", unreal.MaterialProperty.MP_OPACITY_MASK)
 
-    ss_tint = _vector(mat, "SubsurfaceTint", (0.28, 0.38, 0.14, 1.0), -600, 220)
+    ss_tint = _vector(mat, "SubsurfaceTint", (0.75, 0.90, 0.45, 1.0), -600, 220)
     _connect_prop(_mul(mat, (bc, ""), (ss_tint, "RGB"), -300, 200), "", unreal.MaterialProperty.MP_SUBSURFACE_COLOR)
     _connect_prop(_scalar(mat, "Roughness", 0.72, -350, 360), "", unreal.MaterialProperty.MP_ROUGHNESS)
 
@@ -207,6 +207,9 @@ def build_all_materials(scenery_manifest):
         is_lin = fn.endswith("_orm.png") or fn in ("terrain_splat.png", "water_depth.png")
         tex = uc.import_texture(os.path.join(uc.TEX_DIR, fn), TEX_GAME_DIR, aname, is_normal=is_nrm, is_linear=is_lin)
         if fn == "car_palette_albedo.png":
+            tex.set_editor_property("srgb", True)
+            tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_EDITOR_ICON)
+            tex.set_editor_property("mip_gen_settings", unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS)
             tex.set_editor_property("filter", unreal.TextureFilter.TF_NEAREST)
             tex.modify(); unreal.EditorAssetLibrary.save_asset(tex.get_path_name(), only_if_is_dirty=False)
         elif fn in ("terrain_splat.png", "water_depth.png"):
@@ -226,7 +229,7 @@ def build_all_materials(scenery_manifest):
     instances = {}
     for mname, meta in scenery_manifest["materials"].items():
         if mname == "mountain":
-            instances[mname] = _make_mi("MI_mountain", m_mountain, textures={"RockTex": tex_map["rock_albedo.png"], "RockNormal": tex_map["rock_normal.png"]})
+            instances[mname] = _make_mi("MI_mountain", m_mountain, textures={"RockTex": tex_map["rock_albedo.png"], "RockStrataTex": tex_map["rock_albedo.png"], "RockNormal": tex_map["rock_normal.png"]})
         elif mname == "terrain":
             instances[mname] = _make_mi("MI_terrain", m_terrain)
         elif mname in ("glass", "glass_dark"):
@@ -246,9 +249,9 @@ def build_all_materials(scenery_manifest):
             scalars = {"UseBaseColorTex": 1.0 if alb else 0.0, "UseORM": 1.0 if orm else 0.0, "UseNormal": 1.0 if nrm else 0.0, "UseVertexColor": 0.0 if mname == "glow" else 1.0, "Roughness": meta.get("roughnessFactor", 0.8), "Metallic": meta.get("metallicFactor", 0.0), "EmissiveStrength": 320.0 if mname == "glow" else 0.0}
             instances[mname] = _make_mi(f"MI_{mname}", m_opaque, textures={"BaseColorTex": alb, "ORMTex": orm, "NormalTex": nrm}, scalars=scalars, vectors={"Tint": tuple(meta.get("baseColorFactor", [1, 1, 1, 1])[:3]) + (1.0,), "EmissiveColor": (em[0], em[1], em[2], 1.0)})
 
-    instances["fol_bark"] = _make_mi("MI_fol_bark", m_opaque, textures={"BaseColorTex": tex_map["fol_bark_albedo.png"], "NormalTex": tex_map["fol_bark_normal.png"]}, scalars={"UseBaseColorTex": 1.0, "UseORM": 0.0, "UseNormal": 1.0, "UseVertexColor": 1.0, "Roughness": 0.88, "Metallic": 0.0}, vectors={"Tint": _hex_lin("#b2ada4")})
-    instances["fol_leaf"] = _make_mi("MI_fol_leaf", m_fol, textures={"BaseColorTex": tex_map["fol_leaf_albedo.png"], "NormalTex": tex_map["fol_leaf_normal.png"]}, scalars={"UseNormal": 1.0, "Roughness": 0.70}, vectors={"Tint": (0.94, 0.96, 0.90, 1.0)})
-    instances["fol_pl"] = _make_mi("MI_fol_pl", m_fol, textures={"BaseColorTex": tex_map["fol_pl_albedo.png"], "NormalTex": tex_map["fol_pl_normal.png"]}, scalars={"UseNormal": 1.0, "Roughness": 0.72}, vectors={"Tint": (0.94, 0.96, 0.90, 1.0)})
+    instances["fol_bark"] = _make_mi("MI_fol_bark", m_opaque, textures={"BaseColorTex": tex_map["fol_bark_albedo.png"], "NormalTex": tex_map["fol_bark_normal.png"]}, scalars={"UseBaseColorTex": 1.0, "UseORM": 0.0, "UseNormal": 1.0, "UseVertexColor": 1.0, "Roughness": 0.88, "Metallic": 0.0}, vectors={"Tint": _hex_lin("#c4beb4")})
+    instances["fol_leaf"] = _make_mi("MI_fol_leaf", m_fol, textures={"BaseColorTex": tex_map["fol_leaf_albedo.png"], "NormalTex": tex_map["fol_leaf_normal.png"]}, scalars={"UseNormal": 1.0, "Roughness": 0.68}, vectors={"Tint": (1.05, 1.10, 0.98, 1.0), "SubsurfaceTint": (0.78, 0.92, 0.48, 1.0)})
+    instances["fol_pl"] = _make_mi("MI_fol_pl", m_fol, textures={"BaseColorTex": tex_map["fol_pl_albedo.png"], "NormalTex": tex_map["fol_pl_normal.png"]}, scalars={"UseNormal": 1.0, "Roughness": 0.70}, vectors={"Tint": (1.05, 1.10, 0.98, 1.0), "SubsurfaceTint": (0.78, 0.92, 0.48, 1.0)})
     instances["fol_rock"] = _make_mi("MI_fol_rock", m_opaque, textures={"BaseColorTex": tex_map["fol_pl_albedo.png"], "NormalTex": tex_map["fol_pl_normal.png"]}, scalars={"UseBaseColorTex": 1.0, "UseORM": 0.0, "UseNormal": 1.0, "UseVertexColor": 1.0, "Roughness": 0.94, "Metallic": 0.0})
     instances["water"] = _make_mi("MI_water", m_water, textures={"WaterDepthTex": tex_map["water_depth.png"], "WaterNormalTex": tex_map["water_ripple_normal.png"], "WaterNormalTex2": tex_map["water_ripple_normal.png"]})
     unreal.log_warning(f"CEDAR: built {len(tex_map)} textures and {len(instances)} material instances.")

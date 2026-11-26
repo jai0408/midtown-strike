@@ -88,35 +88,54 @@ def _clamp(mat, src, mn=0.0, mx=1.0, x=0, y=0):
     return n
 
 
+def _rot90_uv(mat, wpos, tile_cm, off_x, off_y, x, y):
+    wx = _mask(mat, (wpos, ""), r=True, x=x - 360, y=y)
+    wy = _mask(mat, (wpos, ""), g=True, x=x - 360, y=y + 90)
+    neg_wx = _op(mat, unreal.MaterialExpressionMultiply, (wx, ""), (_c1(mat, -1.0, x - 240, y), ""), x - 140, y)
+    swapped = _op(mat, unreal.MaterialExpressionAppendVector, (wy, ""), (neg_wx, ""), x, y + 40)
+    scaled = _op(mat, unreal.MaterialExpressionDivide, (swapped, ""), (_c1(mat, tile_cm, x + 120, y + 120), ""), x + 180, y + 40)
+    return _op(mat, unreal.MaterialExpressionAdd, (scaled, ""), (_c2(mat, off_x, off_y, x + 280, y + 120), ""), x + 360, y + 40)
+
+
 def build_mountain_master(rock_alb, rock_nrm):
     mat = _get_or_create_mat("M_LodgeMountain")
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_OPAQUE)
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
     mat.set_editor_property("two_sided", False)
 
-    wpos = _expr(mat, unreal.MaterialExpressionWorldPosition, -1400, -200)
-    wnrm = _expr(mat, unreal.MaterialExpressionVertexNormalWS, -1400, 200)
-    uv_xy = _op(mat, unreal.MaterialExpressionDivide, (_mask(mat, (wpos, ""), r=True, g=True, x=-1180, y=-300), ""), (_c1(mat, 2200.0, -1180, -180), ""), -980, -260)
-    r_alb = _tex(mat, "RockTex", rock_alb, unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, -760, -340)
-    r_nrm = _tex(mat, "RockNormal", rock_nrm, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, -760, -120)
-    _connect(uv_xy, "", r_alb, "UVs"); _connect(uv_xy, "", r_nrm, "UVs")
+    wpos = _expr(mat, unreal.MaterialExpressionWorldPosition, -1600, -200)
+    wnrm = _expr(mat, unreal.MaterialExpressionVertexNormalWS, -1600, 200)
+    pos_x = _mask(mat, (wpos, ""), r=True, x=-1380, y=-460)
+    pos_z = _mask(mat, (wpos, ""), b=True, x=-1380, y=20)
+    nrm_z = _mask(mat, (wnrm, ""), b=True, x=-1380, y=200)
 
-    pos_z = _mask(mat, (wpos, ""), b=True, x=-1180, y=20)
-    nrm_z = _mask(mat, (wnrm, ""), b=True, x=-1180, y=200)
-    for_h = _clamp(mat, (_op(mat, unreal.MaterialExpressionDivide, (_op(mat, unreal.MaterialExpressionSubtract, (_c1(mat, 10500.0, -980, -20), ""), (pos_z, ""), -800, 0), ""), (_c1(mat, 5500.0, -800, 90), ""), -620, 20), ""), 0, 1, -460, 20)
-    for_s = _clamp(mat, (_op(mat, unreal.MaterialExpressionDivide, (_op(mat, unreal.MaterialExpressionSubtract, (nrm_z, ""), (_c1(mat, 0.55, -980, 160), ""), -800, 140), ""), (_c1(mat, 0.25, -800, 240), ""), -620, 160), ""), 0, 1, -460, 160)
-    forest_m = _op(mat, unreal.MaterialExpressionMultiply, (for_h, ""), (for_s, ""), -300, 90)
+    uv_xy = _op(mat, unreal.MaterialExpressionDivide, (_mask(mat, (wpos, ""), r=True, g=True, x=-1380, y=-300), ""), (_c1(mat, 4500.0, -1380, -180), ""), -1150, -260)
+    uv_st = _op(mat, unreal.MaterialExpressionAppendVector, (_op(mat, unreal.MaterialExpressionDivide, (pos_x, ""), (_c1(mat, 18000.0, -1180, -520), ""), -980, -480), ""), (_op(mat, unreal.MaterialExpressionDivide, (pos_z, ""), (_c1(mat, 4200.0, -1180, -420), ""), -980, -380), ""), -820, -430)
 
-    snw_h = _clamp(mat, (_op(mat, unreal.MaterialExpressionDivide, (_op(mat, unreal.MaterialExpressionSubtract, (pos_z, ""), (_c1(mat, 14500.0, -980, 320), ""), -800, 300), ""), (_c1(mat, 7000.0, -800, 390), ""), -620, 320), ""), 0, 1, -460, 320)
-    snw_s = _clamp(mat, (_op(mat, unreal.MaterialExpressionDivide, (_op(mat, unreal.MaterialExpressionSubtract, (nrm_z, ""), (_c1(mat, 0.42, -980, 460), ""), -800, 440), ""), (_c1(mat, 0.28, -800, 520), ""), -620, 460), ""), 0, 1, -460, 460)
-    snow_m = _op(mat, unreal.MaterialExpressionMultiply, (snw_h, ""), (snw_s, ""), -300, 390)
+    r_alb = _tex(mat, "RockTex", rock_alb, unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, -660, -280)
+    r_str = _tex(mat, "RockStrataTex", rock_alb, unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, -660, -480)
+    r_nrm = _tex(mat, "RockNormal", rock_nrm, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, -660, -80)
+    _connect(uv_xy, "", r_alb, "UVs"); _connect(uv_st, "", r_str, "UVs"); _connect(uv_xy, "", r_nrm, "UVs")
 
-    rock_col = _op(mat, unreal.MaterialExpressionMultiply, (r_alb, "RGB"), (_vec(mat, "RockTint", (0.42, 0.44, 0.47, 1.0), -520, -440), "RGB"), -320, -340)
-    c_rf = _lerp(mat, (rock_col, ""), (_vec(mat, "ForestTint", (0.05, 0.11, 0.05, 1.0), -320, -180), "RGB"), (forest_m, ""), -140, -180)
-    c_out = _lerp(mat, (c_rf, ""), (_vec(mat, "SnowTint", (0.76, 0.80, 0.86, 1.0), -320, -40), "RGB"), (snow_m, ""), 20, -100)
+    strata_mod = _lerp(mat, (_c1(mat, 0.60, -440, -520), ""), (_c1(mat, 1.45, -440, -440), ""), (r_str, "R"), -280, -480)
+    rock_raw = _op(mat, unreal.MaterialExpressionMultiply, (r_alb, "RGB"), (strata_mod, ""), -120, -360)
+    rock_col = _op(mat, unreal.MaterialExpressionMultiply, (rock_raw, ""), (_vec(mat, "RockTint", (0.40, 0.43, 0.48, 1.0), -300, -240), "RGB"), 40, -320)
+
+    for_h = _clamp(mat, (_op(mat, unreal.MaterialExpressionDivide, (_op(mat, unreal.MaterialExpressionSubtract, (_c1(mat, 5500.0, -1100, -20), ""), (pos_z, ""), -900, 0), ""), (_c1(mat, 3500.0, -900, 90), ""), -700, 20), ""), 0, 1, -520, 20)
+    for_s = _clamp(mat, (_op(mat, unreal.MaterialExpressionDivide, (_op(mat, unreal.MaterialExpressionSubtract, (nrm_z, ""), (_c1(mat, 0.62, -1100, 160), ""), -900, 140), ""), (_c1(mat, 0.22, -900, 240), ""), -700, 160), ""), 0, 1, -520, 160)
+    forest_m = _op(mat, unreal.MaterialExpressionMultiply, (for_h, ""), (for_s, ""), -340, 90)
+    for_var = _lerp(mat, (_c1(mat, 0.75, -340, -100), ""), (_c1(mat, 1.25, -340, -20), ""), (r_str, "G"), -180, -60)
+    forest_col = _op(mat, unreal.MaterialExpressionMultiply, (_vec(mat, "ForestTint", (0.06, 0.08, 0.065, 1.0), -340, -180), "RGB"), (for_var, ""), -20, -120)
+
+    snw_h = _clamp(mat, (_op(mat, unreal.MaterialExpressionDivide, (_op(mat, unreal.MaterialExpressionSubtract, (pos_z, ""), (_c1(mat, 14000.0, -1100, 320), ""), -900, 300), ""), (_c1(mat, 6500.0, -900, 390), ""), -700, 320), ""), 0, 1, -520, 320)
+    snw_s = _clamp(mat, (_op(mat, unreal.MaterialExpressionDivide, (_op(mat, unreal.MaterialExpressionSubtract, (nrm_z, ""), (_c1(mat, 0.42, -1100, 460), ""), -900, 440), ""), (_c1(mat, 0.28, -900, 520), ""), -700, 460), ""), 0, 1, -520, 460)
+    snow_m = _op(mat, unreal.MaterialExpressionMultiply, (snw_h, ""), (snw_s, ""), -340, 390)
+
+    c_rf = _lerp(mat, (rock_col, ""), (forest_col, ""), (forest_m, ""), 160, -180)
+    c_out = _lerp(mat, (c_rf, ""), (_vec(mat, "SnowTint", (0.80, 0.84, 0.90, 1.0), 0, 40), "RGB"), (snow_m, ""), 320, -80)
     _connect_prop(c_out, "", unreal.MaterialProperty.MP_BASE_COLOR)
-    _connect_prop(_lerp(mat, (_c1(mat, 0.92, -160, 340), ""), (_c1(mat, 0.65, -160, 420), ""), (snow_m, ""), 20, 360), "", unreal.MaterialProperty.MP_ROUGHNESS)
-    _connect_prop(_c1(mat, 0.0, 20, 460), "", unreal.MaterialProperty.MP_METALLIC)
+    _connect_prop(_lerp(mat, (_c1(mat, 0.92, 160, 340), ""), (_c1(mat, 0.65, 160, 420), ""), (snow_m, ""), 320, 360), "", unreal.MaterialProperty.MP_ROUGHNESS)
+    _connect_prop(_c1(mat, 0.0, 320, 460), "", unreal.MaterialProperty.MP_METALLIC)
     _connect_prop(r_nrm, "RGB", unreal.MaterialProperty.MP_NORMAL)
     MEL.recompile_material(mat)
     unreal.EditorAssetLibrary.save_asset(f"{MAT_DIR}/M_LodgeMountain", only_if_is_dirty=False)
@@ -129,47 +148,76 @@ def build_terrain_master(splat_tex, macro_tex, macro_orm, layers):
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
     mat.set_editor_property("two_sided", False)
 
-    wpos_xy = _mask(mat, (_expr(mat, unreal.MaterialExpressionWorldPosition, -1600, 0), ""), r=True, g=True, x=-1400, y=0)
-    splat_uv = _clamp(mat, (_op(mat, unreal.MaterialExpressionDivide, (_op(mat, unreal.MaterialExpressionAdd, (wpos_xy, ""), (_c2(mat, 8800.0, 8800.0, -1350, -300), ""), -1150, -250), ""), (_c1(mat, 17600.0, -1150, -140), ""), -950, -220), ""), 0, 1, -780, -220)
-    splat = _tex(mat, "SplatTex", splat_tex, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, -600, -260)
+    wpos = _expr(mat, unreal.MaterialExpressionWorldPosition, -1800, 0)
+    wpos_xy = _mask(mat, (wpos, ""), r=True, g=True, x=-1600, y=0)
+    splat_uv = _clamp(mat, (_op(mat, unreal.MaterialExpressionDivide, (_op(mat, unreal.MaterialExpressionAdd, (wpos_xy, ""), (_c2(mat, 8800.0, 8800.0, -1550, -300), ""), -1350, -250), ""), (_c1(mat, 17600.0, -1350, -140), ""), -1150, -220), ""), 0, 1, -980, -220)
+    splat = _tex(mat, "SplatTex", splat_tex, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, -800, -260)
     _connect(splat_uv, "", splat, "UVs")
 
-    # Normalize RGBA weights (sum clamped >= 0.001)
-    rg = _op(mat, unreal.MaterialExpressionAdd, (splat, "R"), (splat, "G"), -380, -340)
-    ba = _op(mat, unreal.MaterialExpressionAdd, (splat, "B"), (splat, "A"), -380, -220)
-    w_sum = _clamp(mat, (_op(mat, unreal.MaterialExpressionAdd, (rg, ""), (ba, ""), -220, -280), ""), 0.001, 4.0, -80, -280)
-    weights = [(ch, _op(mat, unreal.MaterialExpressionDivide, (splat, ch), (w_sum, ""), 80, -340 + idx * 70)) for idx, ch in enumerate(("R", "G", "B", "A"))]
+    # Dusty soil shoulder along gravel-to-grass border: G' = G + B * (1 - B) * 1.4
+    one_m_b = _op(mat, unreal.MaterialExpressionSubtract, (_c1(mat, 1.0, -640, -420), ""), (splat, "B"), -520, -400)
+    shoulder = _op(mat, unreal.MaterialExpressionMultiply, (_op(mat, unreal.MaterialExpressionMultiply, (splat, "B"), (one_m_b, ""), -380, -400), ""), (_c1(mat, 1.4, -380, -320), ""), -260, -380)
+    g_boost = _op(mat, unreal.MaterialExpressionAdd, (splat, "G"), (shoulder, ""), -140, -340)
+    w_sum = _clamp(mat, (_op(mat, unreal.MaterialExpressionAdd, (_op(mat, unreal.MaterialExpressionAdd, (splat, "R"), (g_boost, ""), -40, -360), ""), (_op(mat, unreal.MaterialExpressionAdd, (splat, "B"), (splat, "A"), -40, -240), ""), 80, -300), ""), 0.001, 6.0, 200, -300)
+    weights = [
+        _op(mat, unreal.MaterialExpressionDivide, (splat, "R"), (w_sum, ""), 340, -400),
+        _op(mat, unreal.MaterialExpressionDivide, (g_boost, ""), (w_sum, ""), 340, -320),
+        _op(mat, unreal.MaterialExpressionDivide, (splat, "B"), (w_sum, ""), 340, -240),
+        _op(mat, unreal.MaterialExpressionDivide, (splat, "A"), (w_sum, ""), 340, -160),
+    ]
 
-    tiles = [("grass", 240.0, 0.94), ("soil", 200.0, 0.90), ("gravel", 85.0, 0.86), ("rock", 300.0, 0.78)]
-    albs, nrms, roughs = [], [], []
-    for idx, (nm, tile_cm, rval) in enumerate(tiles):
-        y = 40 + idx * 280
-        uv = _op(mat, unreal.MaterialExpressionDivide, (wpos_xy, ""), (_c1(mat, tile_cm, -1100, y), ""), -920, y)
-        ta = _tex(mat, f"{nm.title()}Alb", layers[nm][0], unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, -700, y)
-        tn = _tex(mat, f"{nm.title()}Nrm", layers[nm][1], unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, -700, y + 140)
-        _connect(uv, "", ta, "UVs"); _connect(uv, "", tn, "UVs")
-        alb_node = (ta, "RGB")
-        nrm_node = (tn, "RGB")
-        if nm == "gravel":
-            alb_node = (_lerp(mat, (_c3(mat, (0.205, 0.188, 0.162), -480, y - 60), ""), alb_node, (_c1(mat, 0.45, -480, y + 20), ""), -340, y), "")
-            nrm_node = (_lerp(mat, (_c3(mat, (0.0, 0.0, 1.0), -480, y + 110), ""), nrm_node, (_c1(mat, 0.30, -480, y + 190), ""), -340, y + 140), "")
-        w = weights[idx][1]
-        albs.append(_op(mat, unreal.MaterialExpressionMultiply, alb_node, (w, ""), -120, y))
-        nrms.append(_op(mat, unreal.MaterialExpressionMultiply, nrm_node, (w, ""), -120, y + 140))
-        roughs.append(_op(mat, unreal.MaterialExpressionMultiply, (_c1(mat, rval, -340, y + 230), ""), (w, ""), -120, y + 230))
+    uv_gr1 = _op(mat, unreal.MaterialExpressionDivide, (wpos_xy, ""), (_c1(mat, 230.0, -1300, 40), ""), -1120, 40)
+    uv_gr2 = _rot90_uv(mat, wpos, 580.0, 0.29, 0.63, -1480, 160)
+    gr_a1 = _tex(mat, "GrassAlb", layers["grass"][0], unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, -900, 20)
+    gr_a2 = _tex(mat, "GrassAlb2", layers["grass"][0], unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, -900, 160)
+    gr_n1 = _tex(mat, "GrassNrm", layers["grass"][1], unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, -900, 300)
+    _connect(uv_gr1, "", gr_a1, "UVs"); _connect(uv_gr2, "", gr_a2, "UVs"); _connect(uv_gr1, "", gr_n1, "UVs")
+    grass_alb = _op(mat, unreal.MaterialExpressionMultiply, (_lerp(mat, (gr_a1, "RGB"), (gr_a2, "RGB"), (_c1(mat, 0.45, -680, 140), ""), -540, 80), ""), (_c3(mat, (0.85, 0.92, 0.78), -540, 200), ""), -360, 80)
 
-    sum_alb = _op(mat, unreal.MaterialExpressionAdd, (_op(mat, unreal.MaterialExpressionAdd, (albs[0], ""), (albs[1], ""), 80, 120), ""), (_op(mat, unreal.MaterialExpressionAdd, (albs[2], ""), (albs[3], ""), 80, 360), ""), 260, 220)
-    sum_nrm = _op(mat, unreal.MaterialExpressionAdd, (_op(mat, unreal.MaterialExpressionAdd, (nrms[0], ""), (nrms[1], ""), 80, 560), ""), (_op(mat, unreal.MaterialExpressionAdd, (nrms[2], ""), (nrms[3], ""), 80, 800), ""), 260, 660)
-    sum_rgh = _op(mat, unreal.MaterialExpressionAdd, (_op(mat, unreal.MaterialExpressionAdd, (roughs[0], ""), (roughs[1], ""), 80, 960), ""), (_op(mat, unreal.MaterialExpressionAdd, (roughs[2], ""), (roughs[3], ""), 80, 1120), ""), 260, 1040)
+    uv_so = _op(mat, unreal.MaterialExpressionDivide, (wpos_xy, ""), (_c1(mat, 200.0, -1300, 440), ""), -1120, 440)
+    so_a = _tex(mat, "SoilAlb", layers["soil"][0], unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, -900, 440)
+    so_n = _tex(mat, "SoilNrm", layers["soil"][1], unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, -900, 580)
+    _connect(uv_so, "", so_a, "UVs"); _connect(uv_so, "", so_n, "UVs")
+    soil_alb = _op(mat, unreal.MaterialExpressionMultiply, (so_a, "RGB"), (_c3(mat, (0.85, 0.78, 0.68), -680, 520), ""), -480, 460)
 
-    macro = _tex(mat, "MacroTex", macro_tex, unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, -120, -60)
-    macro_s = _clamp(mat, (_op(mat, unreal.MaterialExpressionMultiply, (macro, "RGB"), (_c1(mat, 2.1, 40, -60), ""), 180, -60), ""), 0.55, 1.30, 320, -60)
-    macro_m = _lerp(mat, (_c3(mat, (1.0, 1.0, 1.0), 320, 60), ""), (macro_s, ""), (_c1(mat, 0.48, 320, 150), ""), 460, 40)
-    _connect_prop(_op(mat, unreal.MaterialExpressionMultiply, (sum_alb, ""), (macro_m, ""), 620, 120), "", unreal.MaterialProperty.MP_BASE_COLOR)
+    uv_gv1 = _op(mat, unreal.MaterialExpressionDivide, (wpos_xy, ""), (_c1(mat, 90.0, -1300, 720), ""), -1120, 720)
+    uv_gv2 = _rot90_uv(mat, wpos, 245.0, 0.37, 0.71, -1480, 840)
+    gv_a1 = _tex(mat, "GravelAlb", layers["gravel"][0], unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, -900, 700)
+    gv_a2 = _tex(mat, "GravelAlb2", layers["gravel"][0], unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, -900, 840)
+    gv_n1 = _tex(mat, "GravelNrm", layers["gravel"][1], unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, -900, 980)
+    _connect(uv_gv1, "", gv_a1, "UVs"); _connect(uv_gv2, "", gv_a2, "UVs"); _connect(uv_gv1, "", gv_n1, "UVs")
+    uv_rk = _op(mat, unreal.MaterialExpressionDivide, (wpos_xy, ""), (_c1(mat, 300.0, -1300, 1140), ""), -1120, 1140)
+    uv_gmac = _op(mat, unreal.MaterialExpressionDivide, (wpos_xy, ""), (_c1(mat, 1800.0, -1300, 1260), ""), -1120, 1260)
+    rk_a = _tex(mat, "RockAlb", layers["rock"][0], unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, -900, 1140)
+    rk_mac = _tex(mat, "RockAlbMacro", layers["rock"][0], unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, -900, 1280)
+    rk_n = _tex(mat, "RockNrm", layers["rock"][1], unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, -900, 1420)
+    _connect(uv_rk, "", rk_a, "UVs"); _connect(uv_gmac, "", rk_mac, "UVs"); _connect(uv_rk, "", rk_n, "UVs")
+
+    gv_mix = _lerp(mat, (gv_a1, "RGB"), (gv_a2, "RGB"), (_c1(mat, 0.48, -680, 820), ""), -540, 760)
+    gv_cool = _lerp(mat, (_c3(mat, (0.088, 0.086, 0.082), -540, 680), ""), (gv_mix, ""), (_c1(mat, 0.38, -540, 860), ""), -360, 760)
+    gv_macro = _lerp(mat, (_c1(mat, 0.80, -540, 960), ""), (_c1(mat, 1.16, -540, 1040), ""), (rk_mac, "R"), -360, 960)
+    gravel_alb = _op(mat, unreal.MaterialExpressionMultiply, (gv_cool, ""), (gv_macro, ""), -180, 820)
+    gravel_nrm = _lerp(mat, (_c3(mat, (0.0, 0.0, 1.0), -540, 1120), ""), (gv_n1, "RGB"), (_c1(mat, 0.28, -540, 1200), ""), -340, 1140)
+
+    alb_list = [(grass_alb, ""), (soil_alb, ""), (gravel_alb, ""), (rk_a, "RGB")]
+    nrm_list = [(gr_n1, "RGB"), (so_n, "RGB"), (gravel_nrm, ""), (rk_n, "RGB")]
+    rgh_vals = [0.94, 0.90, 0.88, 0.78]
+    wa = [_op(mat, unreal.MaterialExpressionMultiply, alb_list[i], (weights[i], ""), 480, 80 + i * 110) for i in range(4)]
+    wn = [_op(mat, unreal.MaterialExpressionMultiply, nrm_list[i], (weights[i], ""), 480, 560 + i * 110) for i in range(4)]
+    wr = [_op(mat, unreal.MaterialExpressionMultiply, (_c1(mat, rgh_vals[i], 320, 1040 + i * 80), ""), (weights[i], ""), 480, 1040 + i * 80) for i in range(4)]
+
+    sum_alb = _op(mat, unreal.MaterialExpressionAdd, (_op(mat, unreal.MaterialExpressionAdd, (wa[0], ""), (wa[1], ""), 680, 120), ""), (_op(mat, unreal.MaterialExpressionAdd, (wa[2], ""), (wa[3], ""), 680, 320), ""), 860, 220)
+    sum_nrm = _op(mat, unreal.MaterialExpressionAdd, (_op(mat, unreal.MaterialExpressionAdd, (wn[0], ""), (wn[1], ""), 680, 600), ""), (_op(mat, unreal.MaterialExpressionAdd, (wn[2], ""), (wn[3], ""), 680, 800), ""), 860, 700)
+    sum_rgh = _op(mat, unreal.MaterialExpressionAdd, (_op(mat, unreal.MaterialExpressionAdd, (wr[0], ""), (wr[1], ""), 680, 1060), ""), (_op(mat, unreal.MaterialExpressionAdd, (wr[2], ""), (wr[3], ""), 680, 1200), ""), 860, 1120)
+
+    macro = _tex(mat, "MacroTex", macro_tex, unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, 660, -140)
+    macro_s = _clamp(mat, (_op(mat, unreal.MaterialExpressionMultiply, (macro, "RGB"), (_c1(mat, 1.45, 820, -140), ""), 960, -140), ""), 0.52, 1.15, 1100, -140)
+    macro_m = _lerp(mat, (_c3(mat, (1.0, 1.0, 1.0), 1100, -20), ""), (macro_s, ""), (_c1(mat, 0.48, 1100, 70), ""), 1240, -40)
+    _connect_prop(_op(mat, unreal.MaterialExpressionMultiply, (sum_alb, ""), (macro_m, ""), 1380, 120), "", unreal.MaterialProperty.MP_BASE_COLOR)
     _connect_prop(sum_nrm, "", unreal.MaterialProperty.MP_NORMAL)
     _connect_prop(sum_rgh, "", unreal.MaterialProperty.MP_ROUGHNESS)
-    _connect_prop(_c1(mat, 0.0, 620, 920), "", unreal.MaterialProperty.MP_METALLIC)
-    orm = _tex(mat, "MacroORM", macro_orm, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, 400, 1180)
+    _connect_prop(_c1(mat, 0.0, 1380, 920), "", unreal.MaterialProperty.MP_METALLIC)
+    orm = _tex(mat, "MacroORM", macro_orm, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, 1140, 1180)
     _connect_prop(orm, "R", unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
 
     MEL.recompile_material(mat)

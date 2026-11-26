@@ -101,6 +101,8 @@ def _spawn_scenery(actor_sub, scenery_manifest, scenery_meshes):
         smc.set_mobility(unreal.ComponentMobility.STATIC)
         smc.set_static_mesh(sm)
         smc.set_cast_shadow(bool(entry["castShadow"]))
+        if entry["material"] == "litter":
+            smc.set_editor_property("ld_max_draw_distance", 6000.0)
     return len(scenery_manifest["meshes"])
 
 
@@ -130,10 +132,12 @@ def _spawn_foliage(actor_sub, lodge_data, fol_meshes):
         hism.set_mobility(unreal.ComponentMobility.STATIC)
         hism.set_static_mesh(sm)
         hism.set_cast_shadow(cls == "tree")
+        hism.set_editor_property("cast_contact_shadow", False)
+        hism.set_editor_property("cast_shadow_as_two_sided", False)
         if cls == "tree":
-            hism.set_cull_distances(16000, 22000)
+            hism.set_cull_distances(14000, 19000)
         else:
-            hism.set_cull_distances(4500, 6500)
+            hism.set_cull_distances(3200, 4800)
         for it in items:
             pos = uc.game_to_ue_pos(it["x"], it["y"], it["z"])
             rot = unreal.Rotator(pitch=0.0, yaw=uc.game_to_ue_yaw_deg(it["rotY"]), roll=0.0)
@@ -168,7 +172,8 @@ def _spawn_atmosphere(actor_sub, sun_dir):
     sun.set_folder_path("Lighting")
     dl = sun.light_component
     dl.set_mobility(unreal.ComponentMobility.MOVABLE)
-    dl.set_intensity(5000.0)
+    dl.set_intensity(4500.0)
+    dl.set_indirect_lighting_intensity(2.5)
     dl.set_light_color(unreal.LinearColor(1.0, 0.93, 0.82, 1.0))
     dl.set_atmosphere_sun_light(True)
 
@@ -185,20 +190,20 @@ def _spawn_atmosphere(actor_sub, sun_dir):
     slc.set_mobility(unreal.ComponentMobility.MOVABLE)
     slc.set_editor_property("real_time_capture", True)
     slc.set_editor_property("lower_hemisphere_is_black", False)
-    slc.set_lower_hemisphere_color(unreal.LinearColor(0.18, 0.20, 0.14, 1.0))
-    slc.set_intensity(1.4)
+    slc.set_lower_hemisphere_color(unreal.LinearColor(0.28, 0.32, 0.22, 1.0))
+    slc.set_intensity(2.6)
     slc.recapture_sky()
 
     fog = actor_sub.spawn_actor_from_class(unreal.ExponentialHeightFog, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
     fog.set_folder_path("Lighting")
     fc = fog.component
     fc.set_editor_property("enable_volumetric_fog", False)
-    fc.set_fog_density(0.008)
-    fc.set_fog_height_falloff(0.06)
-    fc.set_start_distance(2000.0)
-    fc.set_fog_max_opacity(0.65)
-    fc.set_fog_inscattering_color(unreal.LinearColor(0.55, 0.72, 0.95, 1.0))
-    fc.set_directional_inscattering_color(unreal.LinearColor(1.0, 0.90, 0.72, 1.0))
+    fc.set_fog_density(0.0055)
+    fc.set_fog_height_falloff(0.07)
+    fc.set_start_distance(2800.0)
+    fc.set_fog_max_opacity(0.55)
+    fc.set_fog_inscattering_color(unreal.LinearColor(0.46, 0.62, 0.86, 1.0))
+    fc.set_directional_inscattering_color(unreal.LinearColor(0.95, 0.88, 0.74, 1.0))
 
     ppv = actor_sub.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
     ppv.set_actor_label("PPV_CedarLodge")
@@ -208,11 +213,11 @@ def _spawn_atmosphere(actor_sub, sun_dir):
     s.set_editor_property("override_auto_exposure_method", True)
     s.set_editor_property("auto_exposure_method", unreal.AutoExposureMethod.AEM_HISTOGRAM)
     s.set_editor_property("override_auto_exposure_min_brightness", True)
-    s.set_editor_property("auto_exposure_min_brightness", 9.0)
+    s.set_editor_property("auto_exposure_min_brightness", 8.2)
     s.set_editor_property("override_auto_exposure_max_brightness", True)
-    s.set_editor_property("auto_exposure_max_brightness", 12.0)
+    s.set_editor_property("auto_exposure_max_brightness", 11.5)
     s.set_editor_property("override_auto_exposure_bias", True)
-    s.set_editor_property("auto_exposure_bias", 0.25)
+    s.set_editor_property("auto_exposure_bias", 0.35)
     ppv.set_editor_property("settings", s)
 
     pts = [(0.0, 2.6, 0.0, 5500.0), (-6.0, 2.6, 0.0, 4500.0), (6.0, 2.6, -2.0, 4500.0), (0.0, 5.2, -3.5, 4000.0), (8.0, 4.6, 0.0, 3000.0)]
