@@ -176,7 +176,7 @@ def add_far_shore_trees(world, hism_map, unpack_hit_fn):
                 continue
             mname = models[int(_hash01(col_i, row_i, 3) * len(models)) % len(models)]
             sc = 1.05 + (_hash01(col_i, row_i, 4) ** 1.4) * 2.15
-            rot = unreal.Rotator(0.0, _hash01(col_i, row_i, 5) * 360.0, 0.0)
+            rot = unreal.Rotator(roll=0.0, pitch=0.0, yaw=_hash01(col_i, row_i, 5) * 360.0)
             scl = uc.game_to_ue_scale(sc, sc, sc)
             hism_map[mname].add_instance(unreal.Transform(unreal.Vector(pt.x, pt.y, pt.z - 25.0), rot, scl), True)
             added += 1

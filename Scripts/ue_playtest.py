@@ -118,7 +118,7 @@ def _tick(_dt):
             if pawn is not None and pc is not None:
                 tgt_pos = uc.game_to_ue_pos(4.5, 1.05, 1.8)
                 look = uc.game_to_ue_look_rotator([4.5, 1.05, 1.8], [-8.1, 1.3, -0.4])
-                pawn.set_actor_location_and_rotation(tgt_pos, unreal.Rotator(0.0, look.yaw, 0.0), False, True)
+                pawn.set_actor_location_and_rotation(tgt_pos, unreal.Rotator(roll=0.0, pitch=0.0, yaw=look.yaw), False, True)
                 pc.set_control_rotation(unreal.Rotator(-6.0, look.yaw, 0.0))
                 st["teleported"] = True
                 st["t_sim_start"] = time.time()
