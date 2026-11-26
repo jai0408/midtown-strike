@@ -1,0 +1,138 @@
+"""Headless Metal editor screenshot capture for the 4 Cedar Lodge reference views."""
+import json
+import os
+import resource
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import unreal
+import ue_common as uc
+
+SETTLE_TICKS = 30
+MAX_WAIT_TICKS = 150
+RES_X, RES_Y = 1600, 900
+
+_STATE = {}
+
+
+def _tick(delta_seconds):
+    st = _STATE
+    if st.get("done"):
+        return
+    cams = st["cameras"]
+    idx = st["idx"]
+    if idx >= len(cams):
+        _finish()
+        return
+
+    cam_cfg = cams[idx]
+    st["phase_tick"] += 1
+
+    if st["phase"] == "move":
+        pos = uc.game_to_ue_pos(*cam_cfg["eye_game"])
+        rot = uc.game_to_ue_look_rotator(cam_cfg["eye_game"], cam_cfg["target_game"])
+        st["cam_actor"].set_actor_location_and_rotation(pos, rot, False, True)
+        st["cam_actor"].camera_component.set_field_of_view(cam_cfg["hfov"])
+        st["lvl_sub"].set_level_viewport_camera_info(pos, rot)
+        st["dts"] = []
+        st["phase"] = "settle"
+        st["phase_tick"] = 0
+        return
+
+    if st["phase"] == "settle":
+        st["dts"].append(delta_seconds * 1000.0)
+        if st["phase_tick"] < SETTLE_TICKS:
+            return
+        out_path = os.path.join(st["out_dir"], f"{cam_cfg['name']}.png")
+        if os.path.exists(out_path):
+            os.remove(out_path)
+        st["out_path"] = out_path
+        st["shot_t0"] = time.time()
+        unreal.AutomationLibrary.take_high_res_screenshot(RES_X, RES_Y, out_path, camera=st["cam_actor"], force_game_view=True)
+        st["phase"] = "wait_file"
+        st["phase_tick"] = 0
+        return
+
+    if st["phase"] == "wait_file":
+        out_path = st["out_path"]
+        ready = os.path.exists(out_path) and os.path.getsize(out_path) > 1024
+        if not ready and st["phase_tick"] < MAX_WAIT_TICKS:
+            return
+        tail = sorted(st["dts"][-12:])
+        med_ms = round(tail[len(tail) // 2], 2) if tail else 0.0
+        rss_mb = round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (1024.0 * 1024.0), 1)
+        st["report"][cam_cfg["name"]] = {
+            "ok": bool(ready),
+            "file": out_path,
+            "bytes": os.path.getsize(out_path) if ready else 0,
+            "median_frame_ms": med_ms,
+            "peak_rss_mb": rss_mb,
+            "capture_sec": round(time.time() - st["shot_t0"], 2),
+        }
+        unreal.log(f"CEDAR_SHOT {cam_cfg['name']} ok={ready} ms={med_ms} rss_mb={rss_mb}")
+        st["idx"] += 1
+        st["phase"] = "move"
+        st["phase_tick"] = 0
+
+
+def _finish():
+    st = _STATE
+    st["done"] = True
+    if st.get("handle") is not None:
+        unreal.unregister_slate_post_tick_callback(st["handle"])
+        st["handle"] = None
+    if st.get("cam_actor") is not None:
+        st["lvl_sub"].eject_pilot_level_actor()
+        st["actor_sub"].destroy_actor(st["cam_actor"])
+        st["cam_actor"] = None
+    rss_mb = round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (1024.0 * 1024.0), 1)
+    st["report"]["_meta"] = {"peak_rss_mb": rss_mb, "map": uc.MAP_PATH}
+    rep_path = os.path.join(st["out_dir"], "report.json")
+    with open(rep_path, "w") as f:
+        json.dump(st["report"], f, indent=2)
+    unreal.log(f"CAPTURE_OK dir={st['out_dir']} peak_rss_mb={rss_mb}")
+    unreal.SystemLibrary.quit_editor()
+
+
+def run():
+    with open(os.path.join(uc.SOURCE_DIR, "lodge_data.json")) as f:
+        lodge_data = json.load(f)
+
+    run_tag = os.environ.get("CAPTURE_RUN", "phase1")
+    out_dir = os.path.join(uc.PROJECT_DIR, "Saved", "Captures", run_tag)
+    os.makedirs(out_dir, exist_ok=True)
+
+    lvl_sub = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+    actor_sub = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    lvl_sub.load_level(uc.MAP_PATH)
+    lvl_sub.editor_set_game_view(True)
+
+    cam_actor = actor_sub.spawn_actor_from_class(unreal.CameraActor, unreal.Vector(0, 0, 500), unreal.Rotator(0, 0, 0))
+    cam_actor.set_actor_label("TempCaptureCam")
+    cc = cam_actor.camera_component
+    cc.set_editor_property("aspect_ratio", 16.0 / 9.0)
+    cc.set_editor_property("constrain_aspect_ratio", True)
+    lvl_sub.pilot_level_actor(cam_actor)
+
+    _STATE.clear()
+    _STATE.update({
+        "cameras": uc.get_capture_cameras(lodge_data),
+        "idx": 0,
+        "phase": "move",
+        "phase_tick": 0,
+        "dts": [],
+        "report": {},
+        "out_dir": out_dir,
+        "lvl_sub": lvl_sub,
+        "actor_sub": actor_sub,
+        "cam_actor": cam_actor,
+        "done": False,
+        "handle": None,
+    })
+    _STATE["handle"] = unreal.register_slate_post_tick_callback(_tick)
+    unreal.log(f"CEDAR: capture armed ({len(_STATE['cameras'])} views) -> {out_dir}")
+
+
+if __name__ == "__main__":
+    run()

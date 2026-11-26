@@ -1,0 +1,255 @@
+"""Phase 1 NullRHI builder for /Game/Maps/L_CedarLodge."""
+import json
+import math
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import unreal
+import ue_common as uc
+import ue_materials as um
+
+SCENERY_DIR = "/Game/CedarLodge/Scenery"
+FOLIAGE_DIR = "/Game/CedarLodge/Foliage"
+
+
+def _index_static_meshes(root_path):
+    out = {}
+    for apath in unreal.EditorAssetLibrary.list_assets(root_path, recursive=True, include_folder=False):
+        obj = unreal.EditorAssetLibrary.load_asset(apath)
+        if isinstance(obj, unreal.StaticMesh):
+            name = obj.get_name()
+            out[name] = obj
+            if name.startswith("SM_"):
+                out[name[3:]] = obj
+    return out
+
+
+def _find_mesh(mesh_map, name):
+    if name in mesh_map:
+        return mesh_map[name]
+    low = name.lower()
+    for k, v in mesh_map.items():
+        if k.lower() == low or k.lower().endswith("_" + low):
+            return v
+    return None
+
+
+def _setup_scenery_meshes(scenery_manifest, mat_insts):
+    mesh_map = _index_static_meshes(SCENERY_DIR)
+    resolved = {}
+    for entry in scenery_manifest["meshes"]:
+        sm = _find_mesh(mesh_map, entry["name"])
+        if sm is None:
+            raise RuntimeError(f"Missing imported scenery StaticMesh for chunk '{entry['name']}'")
+        mi = mat_insts[entry["material"]]
+        sm.set_material(0, mi)
+        if entry["material"] not in ("litter", "glow"):
+            bs = sm.get_editor_property("body_setup")
+            if bs:
+                bs.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+        sm.post_edit_change()
+        unreal.EditorAssetLibrary.save_asset(sm.get_path_name(), only_if_is_dirty=False)
+        resolved[entry["name"]] = sm
+    return resolved
+
+
+def _setup_foliage_meshes(fol_manifest, mat_insts):
+    mesh_map = _index_static_meshes(FOLIAGE_DIR)
+    resolved = {}
+    for mname, info in fol_manifest.items():
+        sm = _find_mesh(mesh_map, mname)
+        if sm is None:
+            raise RuntimeError(f"Missing imported foliage StaticMesh for '{mname}'")
+        for idx, slot_mat in enumerate(info["slots"]):
+            sm.set_material(idx, mat_insts[slot_mat])
+        sm.post_edit_change()
+        unreal.EditorAssetLibrary.save_asset(sm.get_path_name(), only_if_is_dirty=False)
+        resolved[mname] = sm
+    return resolved
+
+
+def _spawn_scenery(actor_sub, scenery_manifest, scenery_meshes):
+    for entry in scenery_manifest["meshes"]:
+        sm = scenery_meshes[entry["name"]]
+        cx, cy, cz = entry["center_game"]
+        act = actor_sub.spawn_actor_from_class(unreal.StaticMeshActor, uc.game_to_ue_pos(cx, cy, cz), unreal.Rotator(0.0, 0.0, 0.0))
+        act.set_actor_label(entry["name"])
+        act.set_folder_path(f"Scenery/{entry['zone']}")
+        smc = act.static_mesh_component
+        smc.set_static_mesh(sm)
+        smc.set_cast_shadow(bool(entry["castShadow"]))
+    return len(scenery_manifest["meshes"])
+
+
+def _spawn_foliage(actor_sub, lodge_data, fol_meshes):
+    grouped = {}
+    for item in lodge_data["foliage"]["trees"] + lodge_data["foliage"]["bushes"]:
+        grouped.setdefault(item["model"], []).append(item)
+    total = 0
+    for mname, items in sorted(grouped.items()):
+        sm = fol_meshes.get(mname)
+        if sm is None:
+            continue
+        cls = items[0]["cls"]
+        act = actor_sub.spawn_actor_from_class(unreal.Actor, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
+        act.set_actor_label(f"HISM_{mname}")
+        act.set_folder_path("Foliage")
+        hism = act.add_component_by_class(unreal.HierarchicalInstancedStaticMeshComponent, False, unreal.Transform(), False)
+        act.set_editor_property("root_component", hism)
+        hism.set_static_mesh(sm)
+        hism.set_cast_shadow(cls == "tree")
+        if cls == "tree":
+            hism.set_cull_distances(16000, 22000)
+        else:
+            hism.set_cull_distances(4500, 6500)
+        for it in items:
+            pos = uc.game_to_ue_pos(it["x"], it["y"], it["z"])
+            rot = unreal.Rotator(pitch=0.0, yaw=uc.game_to_ue_yaw_deg(it["rotY"]), roll=0.0)
+            scl = uc.game_to_ue_scale(it["sx"], it["sy"], it["sz"])
+            hism.add_instance(unreal.Transform(pos, rot, scl), False)
+        total += len(items)
+    return len(grouped), total
+
+
+def _spawn_water(actor_sub, water_cfg, water_mi):
+    plane_mesh = unreal.EditorAssetLibrary.load_asset("/Engine/BasicShapes/Plane")
+    wy = float(water_cfg["y"])
+    x0, z0 = float(water_cfg["x0"]), float(water_cfg["z0"])
+    x1, z1 = float(water_cfg["x1"]), float(water_cfg["z1"])
+    cx, cz = (x0 + x1) * 0.5, (z0 + z1) * 0.5
+    act = actor_sub.spawn_actor_from_class(unreal.StaticMeshActor, uc.game_to_ue_pos(cx, wy, cz), unreal.Rotator(0, 0, 0))
+    act.set_actor_label("LakeWater")
+    act.set_folder_path("Environment")
+    act.set_actor_scale3d(uc.game_to_ue_scale(abs(x1 - x0), 1.0, abs(z1 - z0)))
+    smc = act.static_mesh_component
+    smc.set_static_mesh(plane_mesh)
+    smc.set_material(0, water_mi)
+    smc.set_cast_shadow(False)
+    smc.set_collision_profile_name("NoCollision")
+
+
+def _spawn_atmosphere(actor_sub, sun_dir):
+    sun_rot = uc.game_to_ue_look_rotator(sun_dir, [0.0, 0.0, 0.0])
+    sun = actor_sub.spawn_actor_from_class(unreal.DirectionalLight, unreal.Vector(0, 0, 2000), sun_rot)
+    sun.set_actor_label("SunLight")
+    sun.set_folder_path("Lighting")
+    dl = sun.light_component
+    dl.set_mobility(unreal.ComponentMobility.MOVABLE)
+    dl.set_intensity(6.5)
+    dl.set_light_color(unreal.LinearColor(1.0, 0.94, 0.84, 1.0))
+    dl.set_editor_property("atmosphere_sun_light", True)
+
+    sky_atm = actor_sub.spawn_actor_from_class(unreal.SkyAtmosphere, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
+    sky_atm.set_folder_path("Lighting")
+
+    sky_light = actor_sub.spawn_actor_from_class(unreal.SkyLight, unreal.Vector(0, 0, 1500), unreal.Rotator(0, 0, 0))
+    sky_light.set_folder_path("Lighting")
+    slc = sky_light.light_component
+    slc.set_mobility(unreal.ComponentMobility.MOVABLE)
+    slc.set_editor_property("real_time_capture", True)
+    slc.set_intensity(1.0)
+
+    fog = actor_sub.spawn_actor_from_class(unreal.ExponentialHeightFog, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
+    fog.set_folder_path("Lighting")
+    fc = fog.component
+    fc.set_fog_density(0.0035)
+    fc.set_start_distance(2500.0)
+
+    ppv = actor_sub.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
+    ppv.set_actor_label("PPV_CedarLodge")
+    ppv.set_folder_path("Lighting")
+    ppv.set_editor_property("unbound", True)
+    s = ppv.settings
+    s.set_editor_property("override_auto_exposure_method", True)
+    s.set_editor_property("auto_exposure_method", unreal.AutoExposureMethod.AEM_HISTOGRAM)
+    s.set_editor_property("override_auto_exposure_min_brightness", True)
+    s.set_editor_property("auto_exposure_min_brightness", 0.25)
+    s.set_editor_property("override_auto_exposure_max_brightness", True)
+    s.set_editor_property("auto_exposure_max_brightness", 6.0)
+    s.set_editor_property("override_auto_exposure_bias", True)
+    s.set_editor_property("auto_exposure_bias", 0.15)
+
+    pts = [(0.0, 2.6, 0.0, 2200.0), (-6.0, 2.6, 0.0, 1600.0), (6.0, 2.6, -2.0, 1600.0), (0.0, 5.2, -3.5, 1400.0), (8.0, 4.6, 0.0, 1000.0)]
+    for idx, (x, y, z, inten) in enumerate(pts):
+        pl = actor_sub.spawn_actor_from_class(unreal.PointLight, uc.game_to_ue_pos(x, y, z), unreal.Rotator(0, 0, 0))
+        pl.set_actor_label(f"LodgeInteriorLight_{idx}")
+        pl.set_folder_path("Lighting/Interior")
+        plc = pl.light_component
+        plc.set_intensity(inten)
+        plc.set_attenuation_radius(900.0)
+        plc.set_light_color(unreal.LinearColor(1.0, 0.78, 0.52, 1.0))
+        plc.set_cast_shadows(False)
+
+
+def _spawn_gameplay_and_colliders(actor_sub, lodge_data):
+    sp = lodge_data["spawns"][0][0]
+    px, pz = float(sp[0]), float(sp[1])
+    gy = uc.sample_height(lodge_data["height"], px, pz)
+    ps_pos = uc.game_to_ue_pos(px, gy + 1.05, pz)
+    ps_rot = uc.game_to_ue_look_rotator([px, gy + 1.05, pz], [px, gy + 1.05, pz - 10.0])
+    ps = actor_sub.spawn_actor_from_class(unreal.PlayerStart, ps_pos, ps_rot)
+    ps.set_actor_label("TeamA_PlayerStart")
+    ps.set_folder_path("Gameplay")
+
+    b_count = 0
+    for idx, c in enumerate(lodge_data["colliders"]):
+        x0, y0, z0, x1, y1, z1 = [float(v) for v in c[:6]]
+        is_outer = (x1 <= -54.5 or x0 >= 54.5 or z1 <= -64.5 or z0 >= 64.5)
+        is_shore = (abs((z0 + z1) * 0.5 + 49.9) < 1.2 and y0 < -5.0)
+        if not (is_outer or is_shore):
+            continue
+        ctr, ext = uc.game_to_ue_box(x0, y0, z0, x1, y1, z1)
+        tb = actor_sub.spawn_actor_from_class(unreal.TriggerBox, ctr, unreal.Rotator(0, 0, 0))
+        tb.set_actor_label(f"BoundaryCol_{b_count}")
+        tb.set_folder_path("Collisions")
+        bc = tb.collision_component
+        bc.set_box_extent(ext, True)
+        bc.set_collision_profile_name("BlockAll")
+        bc.set_hidden_in_game(True)
+        b_count += 1
+    return b_count
+
+
+def run():
+    cal = uc.load_calibration(force=True)
+    if not cal.get("probed"):
+        unreal.log_warning("CEDAR: axis_calibration.json not yet probed; run ue_probe.py first for verified coordinates.")
+
+    with open(os.path.join(uc.SOURCE_DIR, "lodge_data.json")) as f:
+        lodge_data = json.load(f)
+    with open(os.path.join(uc.SOURCE_DIR, "scenery_manifest.json")) as f:
+        scenery_manifest = json.load(f)
+    with open(os.path.join(uc.SOURCE_DIR, "foliage_manifest.json")) as f:
+        fol_manifest = json.load(f)
+
+    mat_insts = um.build_all_materials(scenery_manifest)
+
+    for folder in (SCENERY_DIR, FOLIAGE_DIR):
+        if unreal.EditorAssetLibrary.does_directory_exist(folder):
+            unreal.EditorAssetLibrary.delete_directory(folder)
+
+    uc.import_gltf(os.path.join(uc.SOURCE_DIR, "lodge_scenery.gltf"), SCENERY_DIR, combine_meshes=False)
+    uc.import_gltf(os.path.join(uc.SOURCE_DIR, "lodge_foliage.gltf"), FOLIAGE_DIR, combine_meshes=False)
+
+    scenery_meshes = _setup_scenery_meshes(scenery_manifest, mat_insts)
+    fol_meshes = _setup_foliage_meshes(fol_manifest, mat_insts)
+
+    lvl_sub = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+    actor_sub = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    if not lvl_sub.new_level(uc.MAP_PATH):
+        raise RuntimeError(f"Failed to create level {uc.MAP_PATH}")
+
+    n_scenery = _spawn_scenery(actor_sub, scenery_manifest, scenery_meshes)
+    n_hism, n_inst = _spawn_foliage(actor_sub, lodge_data, fol_meshes)
+    _spawn_water(actor_sub, lodge_data["water"], mat_insts["water"])
+    _spawn_atmosphere(actor_sub, lodge_data["sun"]["dir"])
+    n_cols = _spawn_gameplay_and_colliders(actor_sub, lodge_data)
+
+    unreal.EditorAssetLibrary.save_directory("/Game/CedarLodge", only_if_is_dirty=False, recursive=True)
+    lvl_sub.save_current_level()
+    unreal.log(f"BUILD_OK map={uc.MAP_PATH} scenery={n_scenery} hisms={n_hism} instances={n_inst} boundary_cols={n_cols}")
+
+
+if __name__ == "__main__":
+    run()

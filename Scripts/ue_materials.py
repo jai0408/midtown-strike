@@ -1,0 +1,255 @@
+"""Master materials, texture imports, and MaterialInstances for Cedar Lodge."""
+import json
+import os
+import unreal
+import ue_common as uc
+
+MAT_DIR = "/Game/CedarLodge/Materials"
+TEX_GAME_DIR = "/Game/CedarLodge/Textures"
+MEL = unreal.MaterialEditingLibrary
+
+
+def _get_or_create_mat(name):
+    path = f"{MAT_DIR}/{name}"
+    mat = unreal.EditorAssetLibrary.load_asset(path)
+    if mat is None:
+        mat = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
+    MEL.delete_all_material_expressions(mat)
+    return mat
+
+
+def _expr(mat, cls, x, y):
+    return MEL.create_material_expression(mat, cls, x, y)
+
+
+def _tex_param(mat, name, tex, sampler_type, x, y):
+    n = _expr(mat, unreal.MaterialExpressionTextureSampleParameter2D, x, y)
+    n.set_editor_property("parameter_name", name)
+    n.set_editor_property("texture", tex)
+    n.set_editor_property("sampler_type", sampler_type)
+    return n
+
+
+def _scalar(mat, name, val, x, y):
+    n = _expr(mat, unreal.MaterialExpressionScalarParameter, x, y)
+    n.set_editor_property("parameter_name", name)
+    n.set_editor_property("default_value", float(val))
+    return n
+
+
+def _vector(mat, name, rgba, x, y):
+    n = _expr(mat, unreal.MaterialExpressionVectorParameter, x, y)
+    n.set_editor_property("parameter_name", name)
+    n.set_editor_property("default_value", unreal.LinearColor(*rgba))
+    return n
+
+
+def _lerp(mat, a, b, alpha, x, y):
+    n = _expr(mat, unreal.MaterialExpressionLinearInterpolate, x, y)
+    if a is not None:
+        MEL.connect_material_expressions(a[0], a[1], n, "A")
+    if b is not None:
+        MEL.connect_material_expressions(b[0], b[1], n, "B")
+    MEL.connect_material_expressions(alpha[0], alpha[1], n, "Alpha")
+    return n
+
+
+def _mul(mat, a, b, x, y):
+    n = _expr(mat, unreal.MaterialExpressionMultiply, x, y)
+    MEL.connect_material_expressions(a[0], a[1], n, "A")
+    MEL.connect_material_expressions(b[0], b[1], n, "B")
+    return n
+
+
+def _build_opaque_master(def_alb, def_orm, def_nrm):
+    mat = _get_or_create_mat("M_LodgeOpaque")
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_OPAQUE)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
+    mat.set_editor_property("two_sided", False)
+
+    c_white = _expr(mat, unreal.MaterialExpressionConstant3Vector, -900, -400)
+    c_white.set_editor_property("constant", unreal.LinearColor(1.0, 1.0, 1.0, 1.0))
+    bc_tex = _tex_param(mat, "BaseColorTex", def_alb, unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, -900, -250)
+    use_bc = _scalar(mat, "UseBaseColorTex", 1.0, -900, -50)
+    bc_val = _lerp(mat, (c_white, ""), (bc_tex, "RGB"), (use_bc, ""), -650, -250)
+
+    vc = _expr(mat, unreal.MaterialExpressionVertexColor, -900, 80)
+    use_vc = _scalar(mat, "UseVertexColor", 1.0, -900, 220)
+    vc_val = _lerp(mat, (c_white, ""), (vc, "RGB"), (use_vc, ""), -650, 80)
+
+    tint = _vector(mat, "Tint", (1.0, 1.0, 1.0, 1.0), -650, 260)
+    bc_vc = _mul(mat, (bc_val, ""), (vc_val, ""), -420, -100)
+    bc_out = _mul(mat, (bc_vc, ""), (tint, "RGB"), -220, -40)
+    MEL.connect_material_property(bc_out, "", unreal.MaterialProperty.MP_BASE_COLOR)
+
+    orm = _tex_param(mat, "ORMTex", def_orm, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, -900, 420)
+    use_orm = _scalar(mat, "UseORM", 1.0, -900, 620)
+    rough_s = _scalar(mat, "Roughness", 0.8, -650, 420)
+    metal_s = _scalar(mat, "Metallic", 0.0, -650, 560)
+    c_one = _expr(mat, unreal.MaterialExpressionConstant, -650, 700)
+    c_one.set_editor_property("r", 1.0)
+
+    MEL.connect_material_property(_lerp(mat, (rough_s, ""), (orm, "G"), (use_orm, ""), -350, 420), "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.connect_material_property(_lerp(mat, (metal_s, ""), (orm, "B"), (use_orm, ""), -350, 560), "", unreal.MaterialProperty.MP_METALLIC)
+    MEL.connect_material_property(_lerp(mat, (c_one, ""), (orm, "R"), (use_orm, ""), -350, 700), "", unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
+
+    nrm = _tex_param(mat, "NormalTex", def_nrm, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, -900, 820)
+    use_nrm = _scalar(mat, "UseNormal", 1.0, -900, 980)
+    c_up = _expr(mat, unreal.MaterialExpressionConstant3Vector, -900, 1100)
+    c_up.set_editor_property("constant", unreal.LinearColor(0.0, 0.0, 1.0, 1.0))
+    MEL.connect_material_property(_lerp(mat, (c_up, ""), (nrm, "RGB"), (use_nrm, ""), -400, 900), "", unreal.MaterialProperty.MP_NORMAL)
+
+    em_col = _vector(mat, "EmissiveColor", (0.0, 0.0, 0.0, 1.0), -650, 1200)
+    em_str = _scalar(mat, "EmissiveStrength", 0.0, -650, 1340)
+    MEL.connect_material_property(_mul(mat, (em_col, "RGB"), (em_str, ""), -350, 1240), "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+
+    MEL.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_asset(f"{MAT_DIR}/M_LodgeOpaque", only_if_is_dirty=False)
+    return mat
+
+
+def _build_glass_master():
+    mat = _get_or_create_mat("M_LodgeGlass")
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property("two_sided", True)
+    mat.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE)
+
+    tint = _vector(mat, "Tint", (0.72, 0.84, 0.90, 1.0), -400, -150)
+    rough = _scalar(mat, "Roughness", 0.08, -400, 40)
+    spec = _scalar(mat, "Specular", 0.9, -400, 140)
+    fres = _expr(mat, unreal.MaterialExpressionFresnel, -650, 260)
+    min_o = _scalar(mat, "MinOpacity", 0.22, -650, 380)
+    max_o = _scalar(mat, "MaxOpacity", 0.92, -650, 480)
+    op = _lerp(mat, (min_o, ""), (max_o, ""), (fres, ""), -350, 300)
+
+    MEL.connect_material_property(tint, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
+    MEL.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.connect_material_property(spec, "", unreal.MaterialProperty.MP_SPECULAR)
+    MEL.connect_material_property(op, "", unreal.MaterialProperty.MP_OPACITY)
+    MEL.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_asset(f"{MAT_DIR}/M_LodgeGlass", only_if_is_dirty=False)
+    return mat
+
+
+def _build_foliage_master(def_leaf, def_nrm):
+    mat = _get_or_create_mat("M_LodgeFoliage")
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
+    mat.set_editor_property("two_sided", True)
+    mat.set_editor_property("opacity_mask_clip_value", 0.45)
+
+    tex = _tex_param(mat, "BaseColorTex", def_leaf, unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, -900, -200)
+    vc = _expr(mat, unreal.MaterialExpressionVertexColor, -900, 40)
+    tint = _vector(mat, "Tint", (1.0, 1.0, 1.0, 1.0), -900, 200)
+    bc = _mul(mat, (_mul(mat, (tex, "RGB"), (vc, "RGB"), -600, -100), ""), (tint, "RGB"), -350, 0)
+    MEL.connect_material_property(bc, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    MEL.connect_material_property(tex, "A", unreal.MaterialProperty.MP_OPACITY_MASK)
+
+    ss_tint = _vector(mat, "SubsurfaceTint", (0.28, 0.38, 0.14, 1.0), -600, 220)
+    MEL.connect_material_property(_mul(mat, (bc, ""), (ss_tint, "RGB"), -300, 200), "", unreal.MaterialProperty.MP_SUBSURFACE_COLOR)
+    MEL.connect_material_property(_scalar(mat, "Roughness", 0.72, -350, 360), "", unreal.MaterialProperty.MP_ROUGHNESS)
+
+    nrm = _tex_param(mat, "NormalTex", def_nrm, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, -900, 450)
+    use_nrm = _scalar(mat, "UseNormal", 1.0, -900, 620)
+    c_up = _expr(mat, unreal.MaterialExpressionConstant3Vector, -900, 740)
+    c_up.set_editor_property("constant", unreal.LinearColor(0.0, 0.0, 1.0, 1.0))
+    MEL.connect_material_property(_lerp(mat, (c_up, ""), (nrm, "RGB"), (use_nrm, ""), -400, 520), "", unreal.MaterialProperty.MP_NORMAL)
+
+    MEL.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_asset(f"{MAT_DIR}/M_LodgeFoliage", only_if_is_dirty=False)
+    return mat
+
+
+def _build_water_master():
+    mat = _get_or_create_mat("M_LodgeWater")
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property("two_sided", False)
+    mat.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE)
+
+    tint = _vector(mat, "Tint", (0.03, 0.13, 0.18, 1.0), -400, -150)
+    rough = _scalar(mat, "Roughness", 0.06, -400, 40)
+    spec = _scalar(mat, "Specular", 0.9, -400, 140)
+    fres = _expr(mat, unreal.MaterialExpressionFresnel, -650, 260)
+    op = _lerp(mat, (_scalar(mat, "MinOpacity", 0.68, -650, 380), ""), (_scalar(mat, "MaxOpacity", 0.95, -650, 480), ""), (fres, ""), -350, 300)
+
+    MEL.connect_material_property(tint, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
+    MEL.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.connect_material_property(spec, "", unreal.MaterialProperty.MP_SPECULAR)
+    MEL.connect_material_property(op, "", unreal.MaterialProperty.MP_OPACITY)
+    MEL.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_asset(f"{MAT_DIR}/M_LodgeWater", only_if_is_dirty=False)
+    return mat
+
+
+def _make_mi(name, parent, textures=None, scalars=None, vectors=None):
+    path = f"{MAT_DIR}/{name}"
+    mi = unreal.EditorAssetLibrary.load_asset(path)
+    if mi is None:
+        mi = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, MAT_DIR, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    MEL.set_material_instance_parent(mi, parent)
+    for k, v in (textures or {}).items():
+        if v is not None:
+            MEL.set_material_instance_texture_parameter_value(mi, k, v)
+    for k, v in (scalars or {}).items():
+        MEL.set_material_instance_scalar_parameter_value(mi, k, float(v))
+    for k, v in (vectors or {}).items():
+        MEL.set_material_instance_vector_parameter_value(mi, k, unreal.LinearColor(*v))
+    MEL.update_material_instance(mi)
+    unreal.EditorAssetLibrary.save_asset(path, only_if_is_dirty=False)
+    return mi
+
+
+def _hex_lin(h):
+    h = h.lstrip("#")
+    srgb = [int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4)]
+    return [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in srgb] + [1.0]
+
+
+def build_all_materials(scenery_manifest):
+    tex_map = {}
+    for fn in sorted(os.listdir(uc.TEX_DIR)):
+        if not fn.endswith(".png"):
+            continue
+        aname = "T_" + os.path.splitext(fn)[0]
+        is_nrm = fn.endswith("_normal.png")
+        is_lin = fn.endswith("_orm.png")
+        tex_map[fn] = uc.import_texture(os.path.join(uc.TEX_DIR, fn), TEX_GAME_DIR, aname, is_normal=is_nrm, is_linear=is_lin)
+
+    m_opaque = _build_opaque_master(tex_map["stone_albedo.png"], tex_map["stone_orm.png"], tex_map["stone_normal.png"])
+    m_glass = _build_glass_master()
+    m_fol = _build_foliage_master(tex_map["fol_leaf_albedo.png"], tex_map["fol_leaf_normal.png"])
+    m_water = _build_water_master()
+
+    instances = {}
+    for mname, meta in scenery_manifest["materials"].items():
+        if mname in ("glass", "glass_dark"):
+            is_dark = mname == "glass_dark"
+            tint = (0.06, 0.11, 0.16, 1.0) if is_dark else (0.72, 0.84, 0.90, 1.0)
+            instances[mname] = _make_mi(f"MI_{mname}", m_glass, scalars={"MinOpacity": 0.62 if is_dark else 0.22, "MaxOpacity": 0.96 if is_dark else 0.92, "Roughness": 0.10}, vectors={"Tint": tint})
+        elif mname == "litter":
+            instances[mname] = _make_mi("MI_litter", m_fol, textures={"BaseColorTex": tex_map["litter_albedo.png"]}, scalars={"UseNormal": 0.0, "Roughness": 0.92}, vectors={"SubsurfaceTint": (0.05, 0.05, 0.05, 1.0)})
+        else:
+            trefs = meta.get("textures", {})
+            alb = tex_map.get(os.path.basename(trefs["albedo"])) if "albedo" in trefs else None
+            orm = tex_map.get(os.path.basename(trefs["orm"])) if "orm" in trefs else None
+            nrm = tex_map.get(os.path.basename(trefs["normal"])) if "normal" in trefs else None
+            tint = _hex_lin("#c9d0bd") if mname == "terrain" else tuple(meta.get("baseColorFactor", [1, 1, 1, 1])[:3]) + (1.0,)
+            em = meta.get("emissiveFactor") or [0.0, 0.0, 0.0]
+            scalars = {
+                "UseBaseColorTex": 1.0 if alb else 0.0,
+                "UseORM": 1.0 if orm else 0.0,
+                "UseNormal": 1.0 if nrm else 0.0,
+                "UseVertexColor": 0.0 if mname in ("terrain", "glow") else 1.0,
+                "Roughness": meta.get("roughnessFactor", 0.8),
+                "Metallic": meta.get("metallicFactor", 0.0),
+                "EmissiveStrength": 2.8 if mname == "glow" else 0.0,
+            }
+            instances[mname] = _make_mi(f"MI_{mname}", m_opaque, textures={"BaseColorTex": alb, "ORMTex": orm, "NormalTex": nrm}, scalars=scalars, vectors={"Tint": tint, "EmissiveColor": (em[0], em[1], em[2], 1.0)})
+
+    instances["fol_bark"] = _make_mi("MI_fol_bark", m_opaque, textures={"BaseColorTex": tex_map["fol_bark_albedo.png"], "NormalTex": tex_map["fol_bark_normal.png"]}, scalars={"UseBaseColorTex": 1.0, "UseORM": 0.0, "UseNormal": 1.0, "UseVertexColor": 1.0, "Roughness": 0.88, "Metallic": 0.0}, vectors={"Tint": _hex_lin("#b2ada4")})
+    instances["fol_leaf"] = _make_mi("MI_fol_leaf", m_fol, textures={"BaseColorTex": tex_map["fol_leaf_albedo.png"], "NormalTex": tex_map["fol_leaf_normal.png"]}, scalars={"UseNormal": 1.0, "Roughness": 0.70}, vectors={"Tint": (0.94, 0.96, 0.90, 1.0)})
+    instances["fol_pl"] = _make_mi("MI_fol_pl", m_fol, textures={"BaseColorTex": tex_map["fol_pl_albedo.png"], "NormalTex": tex_map["fol_pl_normal.png"]}, scalars={"UseNormal": 1.0, "Roughness": 0.72}, vectors={"Tint": (0.94, 0.96, 0.90, 1.0)})
+    instances["fol_rock"] = _make_mi("MI_fol_rock", m_opaque, textures={"BaseColorTex": tex_map["fol_pl_albedo.png"], "NormalTex": tex_map["fol_pl_normal.png"]}, scalars={"UseBaseColorTex": 1.0, "UseORM": 0.0, "UseNormal": 1.0, "UseVertexColor": 1.0, "Roughness": 0.94, "Metallic": 0.0})
+    instances["water"] = _make_mi("MI_water", m_water)
+    unreal.log(f"CEDAR: built {len(tex_map)} textures and {len(instances)} material instances.")
+    return instances
