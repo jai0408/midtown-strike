@@ -153,6 +153,8 @@ def import_gltf(source_file, dest_path, combine_meshes=False, import_materials=F
     used_override = False
     try:
         pipe = unreal.new_object(unreal.InterchangeGenericAssetsPipeline)
+        cmp = pipe.get_editor_property("common_meshes_properties")
+        cmp.set_editor_property("vertex_color_import_option", unreal.InterchangeVertexColorImportOption.IVCIO_REPLACE)
         mp = pipe.get_editor_property("mesh_pipeline")
         for prop, val in (("combine_static_meshes", combine_meshes), ("build_nanite", False)):
             try:

@@ -37,11 +37,28 @@ def _find_mesh(mesh_map, name):
 
 def _setup_scenery_meshes(scenery_manifest, mat_insts):
     mesh_map = _index_static_meshes(SCENERY_DIR)
+    sm_sub = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+
+    def _has_vc(mesh):
+        # The editor subsystem is not available in -run=pythonscript commandlets; fall back to the static library.
+        if sm_sub is not None:
+            return sm_sub.has_vertex_colors(mesh)
+        try:
+            return unreal.EditorStaticMeshLibrary.has_vertex_colors(mesh)
+        except Exception as exc:
+            unreal.log_warning(f"CEDAR: vertex colour check unavailable ({exc}); assuming present")
+            return True
     resolved = {}
+    vc_count = 0
+    car_vc = False
     for entry in scenery_manifest["meshes"]:
         sm = _find_mesh(mesh_map, entry["name"])
         if sm is None:
             raise RuntimeError(f"Missing imported scenery StaticMesh for chunk '{entry['name']}'")
+        if _has_vc(sm):
+            vc_count += 1
+        if entry["name"] == "carpaint_parking":
+            car_vc = _has_vc(sm)
         mi = mat_insts[entry["material"]]
         sm.set_material(0, mi)
         if entry["material"] not in ("litter", "glow"):
@@ -54,6 +71,7 @@ def _setup_scenery_meshes(scenery_manifest, mat_insts):
         sm.modify()
         unreal.EditorAssetLibrary.save_asset(sm.get_path_name(), only_if_is_dirty=False)
         resolved[entry["name"]] = sm
+    unreal.log_warning(f"CEDAR: vertex_colors_check with_vc={vc_count}/{len(resolved)} carpaint_parking={car_vc}")
     return resolved
 
 
@@ -80,6 +98,7 @@ def _spawn_scenery(actor_sub, scenery_manifest, scenery_meshes):
         act.set_actor_label(entry["name"])
         act.set_folder_path(f"Scenery/{entry['zone']}")
         smc = act.static_mesh_component
+        smc.set_mobility(unreal.ComponentMobility.STATIC)
         smc.set_static_mesh(sm)
         smc.set_cast_shadow(bool(entry["castShadow"]))
     return len(scenery_manifest["meshes"])
@@ -135,6 +154,7 @@ def _spawn_water(actor_sub, water_cfg, water_mi):
     act.set_folder_path("Environment")
     act.set_actor_scale3d(uc.game_to_ue_scale(abs(x1 - x0), 1.0, abs(z1 - z0)))
     smc = act.static_mesh_component
+    smc.set_mobility(unreal.ComponentMobility.STATIC)
     smc.set_static_mesh(plane_mesh)
     smc.set_material(0, water_mi)
     smc.set_cast_shadow(False)
@@ -148,25 +168,37 @@ def _spawn_atmosphere(actor_sub, sun_dir):
     sun.set_folder_path("Lighting")
     dl = sun.light_component
     dl.set_mobility(unreal.ComponentMobility.MOVABLE)
-    dl.set_intensity(6.5)
-    dl.set_light_color(unreal.LinearColor(1.0, 0.94, 0.84, 1.0))
+    dl.set_intensity(5000.0)
+    dl.set_light_color(unreal.LinearColor(1.0, 0.93, 0.82, 1.0))
     dl.set_atmosphere_sun_light(True)
 
     sky_atm = actor_sub.spawn_actor_from_class(unreal.SkyAtmosphere, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
     sky_atm.set_folder_path("Lighting")
+    sac = sky_atm.sky_atmosphere_component
+    sac.set_editor_property("mie_scattering_scale", 0.009)
+    sac.set_editor_property("rayleigh_scattering_scale", 0.0331)
+    sac.set_editor_property("sky_luminance_factor", unreal.LinearColor(1.2, 1.3, 1.45, 1.0))
 
     sky_light = actor_sub.spawn_actor_from_class(unreal.SkyLight, unreal.Vector(0, 0, 1500), unreal.Rotator(0, 0, 0))
     sky_light.set_folder_path("Lighting")
     slc = sky_light.light_component
     slc.set_mobility(unreal.ComponentMobility.MOVABLE)
     slc.set_editor_property("real_time_capture", True)
-    slc.set_intensity(1.0)
+    slc.set_editor_property("lower_hemisphere_is_black", False)
+    slc.set_lower_hemisphere_color(unreal.LinearColor(0.18, 0.20, 0.14, 1.0))
+    slc.set_intensity(1.4)
+    slc.recapture_sky()
 
     fog = actor_sub.spawn_actor_from_class(unreal.ExponentialHeightFog, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
     fog.set_folder_path("Lighting")
     fc = fog.component
-    fc.set_fog_density(0.0035)
-    fc.set_start_distance(2500.0)
+    fc.set_editor_property("enable_volumetric_fog", False)
+    fc.set_fog_density(0.008)
+    fc.set_fog_height_falloff(0.06)
+    fc.set_start_distance(2000.0)
+    fc.set_fog_max_opacity(0.65)
+    fc.set_fog_inscattering_color(unreal.LinearColor(0.55, 0.72, 0.95, 1.0))
+    fc.set_directional_inscattering_color(unreal.LinearColor(1.0, 0.90, 0.72, 1.0))
 
     ppv = actor_sub.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
     ppv.set_actor_label("PPV_CedarLodge")
@@ -176,34 +208,50 @@ def _spawn_atmosphere(actor_sub, sun_dir):
     s.set_editor_property("override_auto_exposure_method", True)
     s.set_editor_property("auto_exposure_method", unreal.AutoExposureMethod.AEM_HISTOGRAM)
     s.set_editor_property("override_auto_exposure_min_brightness", True)
-    s.set_editor_property("auto_exposure_min_brightness", 0.25)
+    s.set_editor_property("auto_exposure_min_brightness", 9.0)
     s.set_editor_property("override_auto_exposure_max_brightness", True)
-    s.set_editor_property("auto_exposure_max_brightness", 6.0)
+    s.set_editor_property("auto_exposure_max_brightness", 12.0)
     s.set_editor_property("override_auto_exposure_bias", True)
-    s.set_editor_property("auto_exposure_bias", 0.15)
+    s.set_editor_property("auto_exposure_bias", 0.25)
     ppv.set_editor_property("settings", s)
 
-    pts = [(0.0, 2.6, 0.0, 2200.0), (-6.0, 2.6, 0.0, 1600.0), (6.0, 2.6, -2.0, 1600.0), (0.0, 5.2, -3.5, 1400.0), (8.0, 4.6, 0.0, 1000.0)]
+    pts = [(0.0, 2.6, 0.0, 5500.0), (-6.0, 2.6, 0.0, 4500.0), (6.0, 2.6, -2.0, 4500.0), (0.0, 5.2, -3.5, 4000.0), (8.0, 4.6, 0.0, 3000.0)]
     for idx, (x, y, z, inten) in enumerate(pts):
         pl = actor_sub.spawn_actor_from_class(unreal.PointLight, uc.game_to_ue_pos(x, y, z), unreal.Rotator(0, 0, 0))
         pl.set_actor_label(f"LodgeInteriorLight_{idx}")
         pl.set_folder_path("Lighting/Interior")
         plc = pl.light_component
+        plc.set_intensity_units(unreal.LightUnits.LUMENS)
         plc.set_intensity(inten)
         plc.set_attenuation_radius(900.0)
-        plc.set_light_color(unreal.LinearColor(1.0, 0.78, 0.52, 1.0))
+        plc.set_light_color(unreal.LinearColor(1.0, 0.80, 0.54, 1.0))
         plc.set_cast_shadows(False)
 
 
 def _spawn_gameplay_and_colliders(actor_sub, lodge_data):
+    ue_sub = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
+    world = ue_sub.get_editor_world() if ue_sub is not None else unreal.EditorLevelLibrary.get_editor_world()
+    ws = world.get_world_settings()
+    gm_cls = unreal.EditorAssetLibrary.load_blueprint_class("/Game/ThirdPerson/Blueprints/BP_ThirdPersonGameMode")
+    if gm_cls is None:
+        raise RuntimeError("Missing /Game/ThirdPerson/Blueprints/BP_ThirdPersonGameMode")
+    ws.set_editor_property("default_game_mode", gm_cls)
+    ws.set_editor_property("kill_z", -2500.0)
+
     sp = lodge_data["spawns"][0][0]
     px, pz = float(sp[0]), float(sp[1])
     gy = uc.sample_height(lodge_data["height"], px, pz)
-    ps_pos = uc.game_to_ue_pos(px, gy + 1.05, pz)
-    ps_rot = uc.game_to_ue_look_rotator([px, gy + 1.05, pz], [px, gy + 1.05, pz - 10.0])
+    py = gy + 1.05
+    clear = not any(
+        c[0] <= px + 0.35 and c[3] >= px - 0.35 and c[2] <= pz + 0.35 and c[5] >= pz - 0.35 and c[1] <= py + 0.9 and c[4] >= py - 0.9
+        for c in lodge_data["colliders"]
+    )
+    ps_pos = uc.game_to_ue_pos(px, py, pz)
+    ps_rot = uc.game_to_ue_look_rotator([px, py, pz], [px, py, pz - 10.0])
     ps = actor_sub.spawn_actor_from_class(unreal.PlayerStart, ps_pos, ps_rot)
     ps.set_actor_label("TeamA_PlayerStart")
     ps.set_folder_path("Gameplay")
+    unreal.log_warning(f"CEDAR: player_start pos_ue=({ps_pos.x:.1f},{ps_pos.y:.1f},{ps_pos.z:.1f}) collider_clear={clear}")
 
     b_count = 0
     for idx, c in enumerate(lodge_data["colliders"]):

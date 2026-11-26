@@ -2,9 +2,12 @@
 
 Run: /Applications/Blender.app/Contents/MacOS/Blender -b --python Scripts/export_assets.py
 """
-import base64, json, math, os, re, shutil, struct, tempfile, zlib
+import base64, json, math, os, re, shutil, struct, sys, tempfile, zlib
 import bpy
 import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from export_env import export_environment_maps
 
 UE_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GAME_ROOT = os.path.abspath(os.path.join(UE_ROOT, "..", "midtown-strike"))
@@ -21,6 +24,7 @@ ZONES = [
     ("parking", -25.0, 37.0, 31.0, 66.0), ("creek", -56.0, -49.0, -30.0, 51.0),
 ]
 INTACT_MESHES = {"terrain", "ground", "mountain", "litter"}
+CAR_PALETTE_MATS = {"carpaint", "cartrim", "carchrome"}
 CTYPES = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 TCOUNTS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
 
@@ -149,6 +153,12 @@ def classify_zone(cx, cz):
     return f"tile_{math.floor(cx / 40.0)}_{math.floor(cz / 40.0)}"
 
 
+def _lin_to_srgb_u8(lin_rgb):
+    c = np.clip(lin_rgb, 0.0, 1.0)
+    srgb = np.where(c <= 0.0031308, c * 12.92, 1.055 * np.power(c, 1.0 / 2.4) - 0.055)
+    return tuple(int(v) for v in np.clip(np.round(srgb * 255.0), 0, 255))
+
+
 def export_scenery(lodge_glb_b64, tmp_dir):
     raw = base64.b64decode(lodge_glb_b64)
     jl = struct.unpack("<I", raw[12:16])[0]
@@ -176,9 +186,12 @@ def export_scenery(lodge_glb_b64, tmp_dir):
                 save_png(os.path.join(TEX_DIR, fname), rgba if keep_a else rgba[..., :3])
                 exported_tex[fname] = True
             meta["textures"][role] = f"textures/{fname}"
+        if mname in CAR_PALETTE_MATS:
+            meta["palette"] = "textures/car_palette_albedo.png"
         mats_meta[mname] = meta
 
     gb, manifest_meshes = GltfBuilder(), []
+    pal_colors, pal_map, pal_w = [], {}, 32
     for mesh in j["meshes"]:
         mname, extras = mesh["name"], mesh.get("extras", {})
         ps, ns, uvs, cs, tris, voff, has_color = [], [], [], [], [], 0, False
@@ -215,21 +228,36 @@ def export_scenery(lodge_glb_b64, tmp_dir):
             pmin, pmax = sp.min(axis=0), sp.max(axis=0)
             center = ((pmin + pmax) * 0.5).astype(np.float32)
             sp_local = (sp - center).astype(np.float32)
-            sc = np.clip(np.round(C[uverts] * 255.0), 0, 255).astype(np.uint8)
+            sc_f32 = C[uverts].astype(np.float32)
+            suv = UV[uverts].copy()
+            if mname in CAR_PALETTE_MATS:
+                for vi, rgb in enumerate(sc_f32[:, :3]):
+                    key = _lin_to_srgb_u8(rgb)
+                    if key not in pal_map:
+                        pal_map[key] = len(pal_colors)
+                        pal_colors.append(key)
+                    pi = pal_map[key]
+                    suv[vi, 0] = (pi % pal_w + 0.5) / pal_w
+                    suv[vi, 1] = (pi // pal_w + 0.5) / pal_w
             si = inv.astype(np.uint16 if len(sp_local) < 65535 else np.uint32)
             chunk_name = mname if zname == "all" else f"{mname}_{zname}"
-            aout = {"POSITION": gb.add_acc(sp_local, 5126, "VEC3", minmax=True), "NORMAL": gb.add_acc(N[uverts], 5126, "VEC3"), "TEXCOORD_0": gb.add_acc(UV[uverts], 5126, "VEC2")}
+            aout = {"POSITION": gb.add_acc(sp_local, 5126, "VEC3", minmax=True), "NORMAL": gb.add_acc(N[uverts], 5126, "VEC3"), "TEXCOORD_0": gb.add_acc(suv, 5126, "VEC2")}
             if has_color:
-                aout["COLOR_0"] = gb.add_acc(sc, 5121, "VEC4", normalized=True)
+                aout["COLOR_0"] = gb.add_acc(sc_f32, 5126, "VEC4", normalized=False)
             ia = gb.add_acc(si, 5123 if len(sp_local) < 65535 else 5125, "SCALAR", target=34963)
             cex = {"material": mname, "zone": zname, "castShadow": bool(extras.get("castShadow", True)), "glass": bool(extras.get("glass", False)), "hasVertexColor": has_color}
             gb.add_mesh_node(chunk_name, [{"attributes": aout, "indices": ia, "material": mi, "mode": 4}], cex)
             manifest_meshes.append({"name": chunk_name, **cex, "center_game": [float(v) for v in center], "bounds_min": [float(v) for v in (pmin - center)], "bounds_max": [float(v) for v in (pmax - center)], "tris": int(len(tri_ids)), "verts": int(len(sp_local))})
 
+    pal_img = np.full((pal_w, pal_w, 3), 255, dtype=np.uint8)
+    for pi, rgb in enumerate(pal_colors[:pal_w * pal_w]):
+        pal_img[pi // pal_w, pi % pal_w] = rgb
+    save_png(os.path.join(TEX_DIR, "car_palette_albedo.png"), pal_img)
+
     gb.write(os.path.join(OUT_DIR, "lodge_scenery.gltf"), "lodge_scenery.bin")
     with open(os.path.join(OUT_DIR, "scenery_manifest.json"), "w") as f:
         json.dump({"meshes": manifest_meshes, "materials": mats_meta}, f, indent=2)
-    return len(manifest_meshes), len(exported_tex)
+    return len(manifest_meshes), len(exported_tex) + 1
 
 
 def decode_foliage_mesh(m):
@@ -240,8 +268,8 @@ def decode_foliage_mesh(m):
     uv = np.frombuffer(raw, dtype="<u2", count=nv * 2, offset=o).reshape(nv, 2).astype(np.float32) / 65535.0; uv[:, 1] = 1.0 - uv[:, 1]; o += nv * 4
     idx = np.frombuffer(raw, dtype="<u2", count=nt * 3, offset=o).copy(); o += nt * 6
     nor = normalize_vecs(np.frombuffer(raw, dtype=np.int8, count=nv * 3, offset=o).reshape(nv, 3).astype(np.float32) / 127.0); o += nv * 3
-    ao = np.frombuffer(raw, dtype=np.uint8, count=nv, offset=o).copy()
-    col = np.full((nv, 4), 255, dtype=np.uint8); col[:, :3] = ao[:, None]
+    ao = np.frombuffer(raw, dtype=np.uint8, count=nv, offset=o).astype(np.float32) / 255.0
+    col = np.ones((nv, 4), dtype=np.float32); col[:, :3] = ao[:, None]
     return pos, nor, uv, col, idx
 
 
@@ -264,7 +292,7 @@ def export_foliage(fol_tex, fol_models, tmp_dir):
             pos, nor, uv, col, idx = decode_foliage_mesh(blob)
             mat_name = "fol_bark" if part == "bark" else ("fol_rock" if entry["cls"] == "rock" else ("fol_pl" if entry["atlas"] == "pl" else "fol_leaf"))
             mi = gb.get_material(mat_name, alpha_mode="MASK" if mat_name in ("fol_leaf", "fol_pl") else None)
-            attrs = {"POSITION": gb.add_acc(pos, 5126, "VEC3", minmax=True), "NORMAL": gb.add_acc(nor, 5126, "VEC3"), "TEXCOORD_0": gb.add_acc(uv, 5126, "VEC2"), "COLOR_0": gb.add_acc(col, 5121, "VEC4", normalized=True)}
+            attrs = {"POSITION": gb.add_acc(pos, 5126, "VEC3", minmax=True), "NORMAL": gb.add_acc(nor, 5126, "VEC3"), "TEXCOORD_0": gb.add_acc(uv, 5126, "VEC2"), "COLOR_0": gb.add_acc(col, 5126, "VEC4", normalized=False)}
             prims.append({"attributes": attrs, "indices": gb.add_acc(idx, 5123, "SCALAR", target=34963), "material": mi, "mode": 4})
             slots.append(mat_name)
         gb.add_mesh_node(name, prims, {"cls": entry["cls"], "atlas": entry["atlas"]})
@@ -312,23 +340,6 @@ def export_lodge_data(data, fol_models):
     return len(out["foliage"]["trees"]), len(out["foliage"]["bushes"])
 
 
-def export_probe():
-    x0, x1, y0, y1, z0, z1 = 9.0, 11.0, 0.0, 4.0, 27.0, 33.0
-    faces = [
-        ((x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1), (0, 0, 1)), ((x1, y0, z0), (x0, y0, z0), (x0, y1, z0), (x1, y1, z0), (0, 0, -1)),
-        ((x1, y0, z1), (x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (1, 0, 0)), ((x0, y0, z0), (x0, y0, z1), (x0, y1, z1), (x0, y1, z0), (-1, 0, 0)),
-        ((x0, y1, z1), (x1, y1, z1), (x1, y1, z0), (x0, y1, z0), (0, 1, 0)), ((x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1), (0, -1, 0)),
-    ]
-    pos, nor, uv, idx = [], [], [], []
-    for fi, (a, b, c, d, n) in enumerate(faces):
-        base = fi * 4; pos.extend([a, b, c, d]); nor.extend([n] * 4); uv.extend([(0, 0), (1, 0), (1, 1), (0, 1)]); idx.extend([base, base + 1, base + 2, base, base + 2, base + 3])
-    gb = GltfBuilder()
-    mi = gb.get_material("probe_mat", [0.9, 0.3, 0.1, 1.0])
-    attrs = {"POSITION": gb.add_acc(np.array(pos, np.float32), 5126, "VEC3", minmax=True), "NORMAL": gb.add_acc(np.array(nor, np.float32), 5126, "VEC3"), "TEXCOORD_0": gb.add_acc(np.array(uv, np.float32), 5126, "VEC2")}
-    gb.add_mesh_node("probe_box", [{"attributes": attrs, "indices": gb.add_acc(np.array(idx, np.uint16), 5123, "SCALAR", target=34963), "material": mi, "mode": 4}])
-    gb.write(os.path.join(OUT_DIR, "probe_box.gltf"), "probe_box.bin")
-
-
 def main():
     os.makedirs(TEX_DIR, exist_ok=True)
     tmp_dir = tempfile.mkdtemp(prefix="ue_export_")
@@ -340,9 +351,9 @@ def main():
         fol_models = json.loads(re.search(r"FOLIAGE_MODELS\s*=\s*(\{.*\});", fol_txt, re.S).group(1))
         sc_cnt, tex_cnt = export_scenery(re.search(r"LODGE_GLB\s*=\s*'([^']+)'", lodge_txt).group(1), tmp_dir)
         fol_cnt = export_foliage(fol_tex, fol_models, tmp_dir)
+        env_cnt = export_environment_maps(lodge_data, decode_image_bytes, save_png, TEX_DIR, tmp_dir)
         ntrees, nbushes = export_lodge_data(lodge_data, fol_models)
-        export_probe()
-        print(f"EXPORT_OK scenery_chunks={sc_cnt} scenery_pngs={tex_cnt} foliage_models={fol_cnt} trees={ntrees} bushes={nbushes}", flush=True)
+        print(f"EXPORT_OK scenery_chunks={sc_cnt} scenery_pngs={tex_cnt} env_pngs={env_cnt} foliage_models={fol_cnt} trees={ntrees} bushes={nbushes}", flush=True)
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 

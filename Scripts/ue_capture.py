@@ -11,11 +11,35 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import unreal
 import ue_common as uc
 
-SETTLE_TICKS = 30
-MAX_WAIT_TICKS = 150
+SETTLE_TICKS = 35
+COOLDOWN_TICKS = 12
+MAX_WAIT_TICKS = 180
+MAX_ATTEMPTS = 3
 RES_X, RES_Y = 1600, 900
 
 _STATE = {}
+
+
+def _snapshot_pngs(ss_dir):
+    if not os.path.isdir(ss_dir):
+        return {}
+    return {p: os.path.getmtime(p) for p in glob.glob(os.path.join(ss_dir, "**", "*.png"), recursive=True)}
+
+
+def _find_new_png(ss_dir, before_map):
+    if not os.path.isdir(ss_dir):
+        return None
+    cands = []
+    for p in glob.glob(os.path.join(ss_dir, "**", "*.png"), recursive=True):
+        mt = os.path.getmtime(p)
+        if p not in before_map or mt > before_map[p]:
+            sz = os.path.getsize(p)
+            if sz > 4096:
+                cands.append((mt, p, sz))
+    if not cands:
+        return None
+    cands.sort(reverse=True)
+    return cands[0][1], cands[0][2]
 
 
 def _tick(delta_seconds):
@@ -37,7 +61,10 @@ def _tick(delta_seconds):
         st["cam_actor"].set_actor_location_and_rotation(pos, rot, False, True)
         st["cam_actor"].camera_component.set_field_of_view(cam_cfg["hfov"])
         vp_key = st["lvl_sub"].get_active_viewport_config_key()
-        st["lvl_sub"].set_level_viewport_camera_info(pos, rot, vp_key)
+        try:
+            st["lvl_sub"].set_level_viewport_camera_info(pos, rot, vp_key)
+        except TypeError:
+            st["lvl_sub"].set_level_viewport_camera_info(pos, rot)
         st["lvl_sub"].set_level_viewport_fov(cam_cfg["hfov"], vp_key)
         st["dts"] = []
         st["phase"] = "settle"
@@ -52,40 +79,70 @@ def _tick(delta_seconds):
         if os.path.exists(out_path):
             os.remove(out_path)
         st["out_path"] = out_path
+        st["before_map"] = _snapshot_pngs(st["ss_dir"])
         st["shot_t0"] = time.time()
-        st["shot_task"] = unreal.AutomationLibrary.take_high_res_screenshot(RES_X, RES_Y, out_path, camera=st["cam_actor"], force_game_view=True)
+        st["cand_path"] = None
+        st["cand_size"] = -1
+        st["stable_ticks"] = 0
+        if st["attempt"] < MAX_ATTEMPTS:
+            unreal.SystemLibrary.execute_console_command(st["world"], f"HighResShot {RES_X}x{RES_Y}")
+        else:
+            unreal.AutomationLibrary.take_high_res_screenshot(RES_X, RES_Y, out_path, camera=None, force_game_view=True)
         st["phase"] = "wait_file"
         st["phase_tick"] = 0
         return
 
     if st["phase"] == "wait_file":
         out_path = st["out_path"]
-        ready = os.path.exists(out_path) and os.path.getsize(out_path) > 1024
-        task = st.get("shot_task")
-        task_done = bool(task and hasattr(task, "is_task_done") and task.is_task_done())
-        if not ready and task_done:
-            ss_dir = os.path.join(uc.PROJECT_DIR, "Saved", "Screenshots")
-            cands = sorted(glob.glob(os.path.join(ss_dir, "**", "*.png"), recursive=True), key=os.path.getmtime, reverse=True)
-            for c in cands:
-                if os.path.getmtime(c) >= st["shot_t0"] - 1.0 and os.path.getsize(c) > 1024:
-                    shutil.move(c, out_path)
+        ready = False
+        if os.path.exists(out_path) and os.path.getsize(out_path) > 4096:
+            ready = True
+        else:
+            found = _find_new_png(st["ss_dir"], st["before_map"])
+            if found is not None:
+                cp, csz = found
+                if cp == st["cand_path"] and csz == st["cand_size"]:
+                    st["stable_ticks"] += 1
+                else:
+                    st["cand_path"] = cp
+                    st["cand_size"] = csz
+                    st["stable_ticks"] = 0
+                if st["stable_ticks"] >= 1:
+                    shutil.move(cp, out_path)
                     ready = True
-                    break
+
         if not ready and st["phase_tick"] < MAX_WAIT_TICKS:
             return
+
+        if not ready and st["attempt"] < MAX_ATTEMPTS:
+            unreal.log_warning(f"CEDAR_RETRY {cam_cfg['name']} attempt={st['attempt']} timed_out")
+            st["attempt"] += 1
+            st["phase"] = "move"
+            st["phase_tick"] = 0
+            return
+
         tail = sorted(st["dts"][-12:])
         med_ms = round(tail[len(tail) // 2], 2) if tail else 0.0
         rss_mb = round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (1024.0 * 1024.0), 1)
         st["report"][cam_cfg["name"]] = {
             "ok": bool(ready),
+            "attempts": st["attempt"],
             "file": out_path,
             "bytes": os.path.getsize(out_path) if ready else 0,
             "median_frame_ms": med_ms,
             "peak_rss_mb": rss_mb,
             "capture_sec": round(time.time() - st["shot_t0"], 2),
         }
-        unreal.log_warning(f"CEDAR_SHOT {cam_cfg['name']} ok={ready} ms={med_ms} rss_mb={rss_mb}")
+        unreal.log_warning(f"CEDAR_SHOT {cam_cfg['name']} ok={ready} attempts={st['attempt']} ms={med_ms} rss_mb={rss_mb}")
+        st["phase"] = "cooldown"
+        st["phase_tick"] = 0
+        return
+
+    if st["phase"] == "cooldown":
+        if st["phase_tick"] < COOLDOWN_TICKS:
+            return
         st["idx"] += 1
+        st["attempt"] = 1
         st["phase"] = "move"
         st["phase_tick"] = 0
 
@@ -113,13 +170,17 @@ def run():
     with open(os.path.join(uc.SOURCE_DIR, "lodge_data.json")) as f:
         lodge_data = json.load(f)
 
-    run_tag = os.environ.get("CAPTURE_RUN", "phase1")
+    run_tag = os.environ.get("CAPTURE_RUN", "phase1b")
     out_dir = os.path.join(uc.PROJECT_DIR, "Saved", "Captures", run_tag)
     os.makedirs(out_dir, exist_ok=True)
+    ss_dir = os.path.join(uc.PROJECT_DIR, "Saved", "Screenshots")
 
     lvl_sub = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     actor_sub = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
-    lvl_sub.load_level(uc.MAP_PATH)
+    world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+    if world is None or uc.MAP_PATH.rsplit("/", 1)[-1] not in world.get_name():
+        lvl_sub.load_level(uc.MAP_PATH)
+        world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
     lvl_sub.editor_set_game_view(True)
 
     cam_actor = actor_sub.spawn_actor_from_class(unreal.CameraActor, unreal.Vector(0, 0, 500), unreal.Rotator(0, 0, 0))
@@ -133,11 +194,14 @@ def run():
     _STATE.update({
         "cameras": uc.get_capture_cameras(lodge_data),
         "idx": 0,
+        "attempt": 1,
         "phase": "move",
         "phase_tick": 0,
         "dts": [],
         "report": {},
         "out_dir": out_dir,
+        "ss_dir": ss_dir,
+        "world": world,
         "lvl_sub": lvl_sub,
         "actor_sub": actor_sub,
         "cam_actor": cam_actor,
