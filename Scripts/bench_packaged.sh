@@ -21,6 +21,7 @@ for i in {1..75}; do
   CAND=$(find \
     "$APP/Contents/UE/CedarLodge/Saved/Profiling/CSV" \
     "$HOME/Library/Application Support/Epic/CedarLodge/Saved/Profiling/CSV" \
+    "$HOME/Library/Containers/com.YourCompany.CedarLodge/Data/Library/Application Support/Epic/CedarLodge/Saved/Profiling/CSV" \
     "$P/Saved/Profiling/CSV" \
     -type f -name "*.csv" -newer "$STAMP_FILE" 2>/dev/null | head -n 1)
   if [ -n "$CAND" ]; then
