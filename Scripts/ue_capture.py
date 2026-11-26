@@ -36,8 +36,9 @@ def _tick(delta_seconds):
         rot = uc.game_to_ue_look_rotator(cam_cfg["eye_game"], cam_cfg["target_game"])
         st["cam_actor"].set_actor_location_and_rotation(pos, rot, False, True)
         st["cam_actor"].camera_component.set_field_of_view(cam_cfg["hfov"])
-        st["lvl_sub"].set_level_viewport_camera_info(pos, rot)
-        st["lvl_sub"].set_level_viewport_fov(cam_cfg["hfov"])
+        vp_key = st["lvl_sub"].get_active_viewport_config_key()
+        st["lvl_sub"].set_level_viewport_camera_info(pos, rot, vp_key)
+        st["lvl_sub"].set_level_viewport_fov(cam_cfg["hfov"], vp_key)
         st["dts"] = []
         st["phase"] = "settle"
         st["phase_tick"] = 0
