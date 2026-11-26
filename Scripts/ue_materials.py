@@ -66,6 +66,8 @@ def _build_opaque_master(def_alb, def_orm, def_nrm):
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_OPAQUE)
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
     mat.set_editor_property("two_sided", False)
+    mat.set_editor_property("used_with_instanced_static_meshes", True)
+    mat.set_editor_property("automatically_set_usage_in_editor", True)
 
     c_white = _expr(mat, unreal.MaterialExpressionConstant3Vector, -900, -400)
     c_white.set_editor_property("constant", unreal.LinearColor(1.0, 1.0, 1.0, 1.0))
@@ -137,6 +139,8 @@ def _build_foliage_master(def_leaf, def_nrm):
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
     mat.set_editor_property("two_sided", True)
     mat.set_editor_property("opacity_mask_clip_value", 0.45)
+    mat.set_editor_property("used_with_instanced_static_meshes", True)
+    mat.set_editor_property("automatically_set_usage_in_editor", True)
 
     tex = _tex_param(mat, "BaseColorTex", def_leaf, unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, -900, -200)
     vc = _expr(mat, unreal.MaterialExpressionVertexColor, -900, 40)
@@ -251,5 +255,5 @@ def build_all_materials(scenery_manifest):
     instances["fol_pl"] = _make_mi("MI_fol_pl", m_fol, textures={"BaseColorTex": tex_map["fol_pl_albedo.png"], "NormalTex": tex_map["fol_pl_normal.png"]}, scalars={"UseNormal": 1.0, "Roughness": 0.72}, vectors={"Tint": (0.94, 0.96, 0.90, 1.0)})
     instances["fol_rock"] = _make_mi("MI_fol_rock", m_opaque, textures={"BaseColorTex": tex_map["fol_pl_albedo.png"], "NormalTex": tex_map["fol_pl_normal.png"]}, scalars={"UseBaseColorTex": 1.0, "UseORM": 0.0, "UseNormal": 1.0, "UseVertexColor": 1.0, "Roughness": 0.94, "Metallic": 0.0})
     instances["water"] = _make_mi("MI_water", m_water)
-    unreal.log(f"CEDAR: built {len(tex_map)} textures and {len(instances)} material instances.")
+    unreal.log_warning(f"CEDAR: built {len(tex_map)} textures and {len(instances)} material instances.")
     return instances

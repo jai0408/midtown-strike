@@ -150,8 +150,9 @@ def import_gltf(source_file, dest_path, combine_meshes=False, import_materials=F
     params.is_automated = True
     params.replace_existing = True
 
+    used_override = False
     try:
-        pipe = unreal.new_object(unreal.InterchangeGenericAssetsPipeline, unreal.get_transient_package())
+        pipe = unreal.new_object(unreal.InterchangeGenericAssetsPipeline)
         mp = pipe.get_editor_property("mesh_pipeline")
         for prop, val in (("combine_static_meshes", combine_meshes), ("build_nanite", False)):
             try:
@@ -169,10 +170,18 @@ def import_gltf(source_file, dest_path, combine_meshes=False, import_materials=F
         except Exception:
             pass
         params.override_pipelines = [unreal.SoftObjectPath(pipe.get_path_name())]
+        used_override = True
     except Exception as exc:
         unreal.log_warning(f"CEDAR: Interchange pipeline config fallback ({exc})")
 
     ok = im_mgr.import_asset(dest_path, src_data, params)
+    if not ok and used_override:
+        unreal.log_warning(f"CEDAR: Interchange override_pipelines failed for {source_file}; retrying default pipeline.")
+        plain_params = unreal.ImportAssetParameters()
+        plain_params.is_automated = True
+        plain_params.replace_existing = True
+        ok = im_mgr.import_asset(dest_path, src_data, plain_params)
+    im_mgr.wait_until_all_tasks_done(False)
     if not ok:
         unreal.log_warning(f"CEDAR: Interchange import_asset returned False for {source_file}; trying AssetTools.")
         task = unreal.AssetImportTask()
@@ -183,7 +192,7 @@ def import_gltf(source_file, dest_path, combine_meshes=False, import_materials=F
         task.save = True
         unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
     assets = unreal.EditorAssetLibrary.list_assets(dest_path, recursive=True, include_folder=False)
-    unreal.log(f"CEDAR: imported {source_file} -> {dest_path} ({len(assets)} assets)")
+    unreal.log_warning(f"CEDAR: imported {source_file} -> {dest_path} ({len(assets)} assets)")
     return assets
 
 
@@ -210,6 +219,6 @@ def import_texture(png_path, dest_path, asset_name, is_normal=False, is_linear=F
     else:
         tex.set_editor_property("srgb", True)
         tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_DEFAULT)
-    tex.post_edit_change()
+    tex.modify()
     unreal.EditorAssetLibrary.save_asset(obj_path, only_if_is_dirty=False)
     return tex

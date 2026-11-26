@@ -1,7 +1,9 @@
 """Headless Metal editor screenshot capture for the 4 Cedar Lodge reference views."""
+import glob
 import json
 import os
 import resource
+import shutil
 import sys
 import time
 
@@ -35,6 +37,7 @@ def _tick(delta_seconds):
         st["cam_actor"].set_actor_location_and_rotation(pos, rot, False, True)
         st["cam_actor"].camera_component.set_field_of_view(cam_cfg["hfov"])
         st["lvl_sub"].set_level_viewport_camera_info(pos, rot)
+        st["lvl_sub"].set_level_viewport_fov(cam_cfg["hfov"])
         st["dts"] = []
         st["phase"] = "settle"
         st["phase_tick"] = 0
@@ -49,7 +52,7 @@ def _tick(delta_seconds):
             os.remove(out_path)
         st["out_path"] = out_path
         st["shot_t0"] = time.time()
-        unreal.AutomationLibrary.take_high_res_screenshot(RES_X, RES_Y, out_path, camera=st["cam_actor"], force_game_view=True)
+        st["shot_task"] = unreal.AutomationLibrary.take_high_res_screenshot(RES_X, RES_Y, out_path, camera=st["cam_actor"], force_game_view=True)
         st["phase"] = "wait_file"
         st["phase_tick"] = 0
         return
@@ -57,6 +60,16 @@ def _tick(delta_seconds):
     if st["phase"] == "wait_file":
         out_path = st["out_path"]
         ready = os.path.exists(out_path) and os.path.getsize(out_path) > 1024
+        task = st.get("shot_task")
+        task_done = bool(task and hasattr(task, "is_task_done") and task.is_task_done())
+        if not ready and task_done:
+            ss_dir = os.path.join(uc.PROJECT_DIR, "Saved", "Screenshots")
+            cands = sorted(glob.glob(os.path.join(ss_dir, "**", "*.png"), recursive=True), key=os.path.getmtime, reverse=True)
+            for c in cands:
+                if os.path.getmtime(c) >= st["shot_t0"] - 1.0 and os.path.getsize(c) > 1024:
+                    shutil.move(c, out_path)
+                    ready = True
+                    break
         if not ready and st["phase_tick"] < MAX_WAIT_TICKS:
             return
         tail = sorted(st["dts"][-12:])
@@ -70,7 +83,7 @@ def _tick(delta_seconds):
             "peak_rss_mb": rss_mb,
             "capture_sec": round(time.time() - st["shot_t0"], 2),
         }
-        unreal.log(f"CEDAR_SHOT {cam_cfg['name']} ok={ready} ms={med_ms} rss_mb={rss_mb}")
+        unreal.log_warning(f"CEDAR_SHOT {cam_cfg['name']} ok={ready} ms={med_ms} rss_mb={rss_mb}")
         st["idx"] += 1
         st["phase"] = "move"
         st["phase_tick"] = 0
@@ -91,7 +104,7 @@ def _finish():
     rep_path = os.path.join(st["out_dir"], "report.json")
     with open(rep_path, "w") as f:
         json.dump(st["report"], f, indent=2)
-    unreal.log(f"CAPTURE_OK dir={st['out_dir']} peak_rss_mb={rss_mb}")
+    unreal.log_warning(f"CAPTURE_OK dir={st['out_dir']} peak_rss_mb={rss_mb}")
     unreal.SystemLibrary.quit_editor()
 
 
@@ -131,7 +144,7 @@ def run():
         "handle": None,
     })
     _STATE["handle"] = unreal.register_slate_post_tick_callback(_tick)
-    unreal.log(f"CEDAR: capture armed ({len(_STATE['cameras'])} views) -> {out_dir}")
+    unreal.log_warning(f"CEDAR: capture armed ({len(_STATE['cameras'])} views) -> {out_dir}")
 
 
 if __name__ == "__main__":

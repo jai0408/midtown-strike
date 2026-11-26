@@ -57,7 +57,7 @@ def run():
 
     cal = {"matrix": matrix, "scale": 100.0, "probed": True, "center_cm": ctr, "extent_cm": ext, "det": det}
     uc.save_calibration(cal)
-    unreal.log(f"PROBE_OK matrix={matrix} det={det} center_cm={ctr} extent_cm={ext} max_err={max_err:.4f}")
+    unreal.log_warning(f"PROBE_OK matrix={matrix} det={det} center_cm={ctr} extent_cm={ext} max_err={max_err:.4f}")
 
 
 if __name__ == "__main__":

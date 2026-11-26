@@ -45,10 +45,13 @@ def _setup_scenery_meshes(scenery_manifest, mat_insts):
         mi = mat_insts[entry["material"]]
         sm.set_material(0, mi)
         if entry["material"] not in ("litter", "glow"):
-            bs = sm.get_editor_property("body_setup")
-            if bs:
-                bs.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
-        sm.post_edit_change()
+            try:
+                bs = sm.get_editor_property("body_setup")
+                if bs:
+                    bs.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+            except Exception as exc:
+                unreal.log_warning(f"CEDAR: body_setup collision skip on {entry['name']} ({exc})")
+        sm.modify()
         unreal.EditorAssetLibrary.save_asset(sm.get_path_name(), only_if_is_dirty=False)
         resolved[entry["name"]] = sm
     return resolved
@@ -63,7 +66,7 @@ def _setup_foliage_meshes(fol_manifest, mat_insts):
             raise RuntimeError(f"Missing imported foliage StaticMesh for '{mname}'")
         for idx, slot_mat in enumerate(info["slots"]):
             sm.set_material(idx, mat_insts[slot_mat])
-        sm.post_edit_change()
+        sm.modify()
         unreal.EditorAssetLibrary.save_asset(sm.get_path_name(), only_if_is_dirty=False)
         resolved[mname] = sm
     return resolved
@@ -86,6 +89,7 @@ def _spawn_foliage(actor_sub, lodge_data, fol_meshes):
     grouped = {}
     for item in lodge_data["foliage"]["trees"] + lodge_data["foliage"]["bushes"]:
         grouped.setdefault(item["model"], []).append(item)
+    sds = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)
     total = 0
     for mname, items in sorted(grouped.items()):
         sm = fol_meshes.get(mname)
@@ -95,8 +99,16 @@ def _spawn_foliage(actor_sub, lodge_data, fol_meshes):
         act = actor_sub.spawn_actor_from_class(unreal.Actor, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
         act.set_actor_label(f"HISM_{mname}")
         act.set_folder_path("Foliage")
-        hism = act.add_component_by_class(unreal.HierarchicalInstancedStaticMeshComponent, False, unreal.Transform(), False)
-        act.set_editor_property("root_component", hism)
+        handles = sds.k2_gather_subobject_data_for_instance(act)
+        params = unreal.AddNewSubobjectParams()
+        params.set_editor_property("parent_handle", handles[0])
+        params.set_editor_property("new_class", unreal.HierarchicalInstancedStaticMeshComponent)
+        sub_handle, fail_reason = sds.add_new_subobject(params)
+        data = unreal.SubobjectDataBlueprintFunctionLibrary.get_data(sub_handle)
+        hism = unreal.SubobjectDataBlueprintFunctionLibrary.get_object(data)
+        if hism is None:
+            raise RuntimeError(f"HISM attach failed for {mname}: {fail_reason}")
+        hism.set_mobility(unreal.ComponentMobility.STATIC)
         hism.set_static_mesh(sm)
         hism.set_cast_shadow(cls == "tree")
         if cls == "tree":
@@ -107,7 +119,7 @@ def _spawn_foliage(actor_sub, lodge_data, fol_meshes):
             pos = uc.game_to_ue_pos(it["x"], it["y"], it["z"])
             rot = unreal.Rotator(pitch=0.0, yaw=uc.game_to_ue_yaw_deg(it["rotY"]), roll=0.0)
             scl = uc.game_to_ue_scale(it["sx"], it["sy"], it["sz"])
-            hism.add_instance(unreal.Transform(pos, rot, scl), False)
+            hism.add_instance_world_space(unreal.Transform(pos, rot, scl))
         total += len(items)
     return len(grouped), total
 
@@ -138,7 +150,7 @@ def _spawn_atmosphere(actor_sub, sun_dir):
     dl.set_mobility(unreal.ComponentMobility.MOVABLE)
     dl.set_intensity(6.5)
     dl.set_light_color(unreal.LinearColor(1.0, 0.94, 0.84, 1.0))
-    dl.set_editor_property("atmosphere_sun_light", True)
+    dl.set_atmosphere_sun_light(True)
 
     sky_atm = actor_sub.spawn_actor_from_class(unreal.SkyAtmosphere, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
     sky_atm.set_folder_path("Lighting")
@@ -169,6 +181,7 @@ def _spawn_atmosphere(actor_sub, sun_dir):
     s.set_editor_property("auto_exposure_max_brightness", 6.0)
     s.set_editor_property("override_auto_exposure_bias", True)
     s.set_editor_property("auto_exposure_bias", 0.15)
+    ppv.set_editor_property("settings", s)
 
     pts = [(0.0, 2.6, 0.0, 2200.0), (-6.0, 2.6, 0.0, 1600.0), (6.0, 2.6, -2.0, 1600.0), (0.0, 5.2, -3.5, 1400.0), (8.0, 4.6, 0.0, 1000.0)]
     for idx, (x, y, z, inten) in enumerate(pts):
@@ -238,7 +251,11 @@ def run():
     lvl_sub = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     actor_sub = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
     if not lvl_sub.new_level(uc.MAP_PATH):
-        raise RuntimeError(f"Failed to create level {uc.MAP_PATH}")
+        lvl_sub.load_level("/Game/ThirdPerson/Lvl_ThirdPerson")
+        if unreal.EditorAssetLibrary.does_asset_exist(uc.MAP_PATH):
+            unreal.EditorAssetLibrary.delete_asset(uc.MAP_PATH)
+        if not lvl_sub.new_level(uc.MAP_PATH):
+            raise RuntimeError(f"Failed to create level {uc.MAP_PATH}")
 
     n_scenery = _spawn_scenery(actor_sub, scenery_manifest, scenery_meshes)
     n_hism, n_inst = _spawn_foliage(actor_sub, lodge_data, fol_meshes)
@@ -248,7 +265,7 @@ def run():
 
     unreal.EditorAssetLibrary.save_directory("/Game/CedarLodge", only_if_is_dirty=False, recursive=True)
     lvl_sub.save_current_level()
-    unreal.log(f"BUILD_OK map={uc.MAP_PATH} scenery={n_scenery} hisms={n_hism} instances={n_inst} boundary_cols={n_cols}")
+    unreal.log_warning(f"BUILD_OK map={uc.MAP_PATH} scenery={n_scenery} hisms={n_hism} instances={n_inst} boundary_cols={n_cols}")
 
 
 if __name__ == "__main__":
