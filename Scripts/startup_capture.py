@@ -1,8 +1,8 @@
-"""Project startup hook: only when CEDAR_CAPTURE is set, wait for the editor to settle, then run ue_capture.
+"""Project startup hook: when CEDAR_CAPTURE or CEDAR_PLAYTEST is set, wait for settle then run.
 
 Unreal 5.8 quits the editor right after a -ExecutePythonScript script returns, which kills a
-tick-driven capture, so the capture is started from a startup script instead. Normal editor
-launches (CEDAR_CAPTURE unset) are not affected.
+tick-driven capture, so the capture/playtest is started from a startup script instead. Normal editor
+launches (env vars unset) are not affected.
 """
 import os
 import sys
@@ -10,7 +10,7 @@ import sys
 import unreal
 
 WARMUP_TICKS = 120
-_state = {"ticks": 0, "handle": None}
+_state = {"ticks": 0, "handle": None, "mode": None}
 
 
 def _wait(_dt):
@@ -21,10 +21,19 @@ def _wait(_dt):
     scripts_dir = os.path.join(os.path.abspath(unreal.Paths.project_dir()), "Scripts")
     if scripts_dir not in sys.path:
         sys.path.insert(0, scripts_dir)
-    import ue_capture
-    ue_capture.run()
+    if _state["mode"] == "playtest":
+        import ue_playtest
+        ue_playtest.run()
+    else:
+        import ue_capture
+        ue_capture.run()
 
 
 if os.environ.get("CEDAR_CAPTURE"):
     unreal.log_warning("CEDAR: startup capture hook active")
+    _state["mode"] = "capture"
+    _state["handle"] = unreal.register_slate_post_tick_callback(_wait)
+elif os.environ.get("CEDAR_PLAYTEST"):
+    unreal.log_warning("CEDAR: startup playtest hook active")
+    _state["mode"] = "playtest"
     _state["handle"] = unreal.register_slate_post_tick_callback(_wait)

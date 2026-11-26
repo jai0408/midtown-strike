@@ -156,7 +156,12 @@ def import_gltf(source_file, dest_path, combine_meshes=False, import_materials=F
         cmp = pipe.get_editor_property("common_meshes_properties")
         cmp.set_editor_property("vertex_color_import_option", unreal.InterchangeVertexColorImportOption.IVCIO_REPLACE)
         mp = pipe.get_editor_property("mesh_pipeline")
-        for prop, val in (("combine_static_meshes", combine_meshes), ("build_nanite", False)):
+        for prop, val in (
+            ("combine_static_meshes", combine_meshes),
+            ("build_nanite", False),
+            ("collision", True),
+            ("fallback_collision_type", unreal.InterchangeMeshCollision.NONE),
+        ):
             try:
                 mp.set_editor_property(prop, val)
             except Exception:

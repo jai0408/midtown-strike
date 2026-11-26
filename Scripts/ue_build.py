@@ -38,6 +38,7 @@ def _find_mesh(mesh_map, name):
 def _setup_scenery_meshes(scenery_manifest, mat_insts):
     mesh_map = _index_static_meshes(SCENERY_DIR)
     sm_sub = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+    sm_lib = sm_sub if sm_sub is not None else unreal.EditorStaticMeshLibrary
 
     def _has_vc(mesh):
         # The editor subsystem is not available in -run=pythonscript commandlets; fall back to the static library.
@@ -48,9 +49,12 @@ def _setup_scenery_meshes(scenery_manifest, mat_insts):
         except Exception as exc:
             unreal.log_warning(f"CEDAR: vertex colour check unavailable ({exc}); assuming present")
             return True
+
     resolved = {}
     vc_count = 0
     car_vc = False
+    col_ok = 0
+    solid_total = 0
     for entry in scenery_manifest["meshes"]:
         sm = _find_mesh(mesh_map, entry["name"])
         if sm is None:
@@ -62,16 +66,27 @@ def _setup_scenery_meshes(scenery_manifest, mat_insts):
         mi = mat_insts[entry["material"]]
         sm.set_material(0, mi)
         if entry["material"] not in ("litter", "glow"):
-            try:
-                bs = sm.get_editor_property("body_setup")
-                if bs:
-                    bs.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
-            except Exception as exc:
-                unreal.log_warning(f"CEDAR: body_setup collision skip on {entry['name']} ({exc})")
+            solid_total += 1
+            bs = sm.get_editor_property("body_setup")
+            if bs is not None:
+                bs.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+                bs.set_editor_property("double_sided_geometry", True)
+                bs.set_editor_property("never_needs_cooked_collision_data", False)
+                bs.modify()
+            n_sec = max(1, sm.get_num_sections(0))
+            for sec in range(n_sec):
+                sm_lib.enable_section_collision(sm, True, 0, sec)
+            sm_lib.set_allow_cpu_access(sm, True)
+            cflag = sm_lib.get_collision_complexity(sm)
+            if cflag == unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE:
+                col_ok += 1
+            else:
+                unreal.log_warning(f"CEDAR: collision complexity mismatch on {entry['name']}: {cflag}")
         sm.modify()
-        unreal.EditorAssetLibrary.save_asset(sm.get_path_name(), only_if_is_dirty=False)
+        unreal.EditorAssetLibrary.save_loaded_asset(sm, only_if_is_dirty=False)
         resolved[entry["name"]] = sm
     unreal.log_warning(f"CEDAR: vertex_colors_check with_vc={vc_count}/{len(resolved)} carpaint_parking={car_vc}")
+    unreal.log_warning(f"CEDAR: collision_setup ok={col_ok}/{solid_total}")
     return resolved
 
 
@@ -101,6 +116,12 @@ def _spawn_scenery(actor_sub, scenery_manifest, scenery_meshes):
         smc.set_mobility(unreal.ComponentMobility.STATIC)
         smc.set_static_mesh(sm)
         smc.set_cast_shadow(bool(entry["castShadow"]))
+        if entry["material"] in ("litter", "glow"):
+            smc.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+            smc.set_collision_profile_name("NoCollision")
+        else:
+            smc.set_collision_enabled(unreal.CollisionEnabled.QUERY_AND_PHYSICS)
+            smc.set_collision_profile_name("BlockAll")
         if entry["material"] == "litter":
             smc.set_editor_property("ld_max_draw_distance", 6000.0)
     return len(scenery_manifest["meshes"])
@@ -120,15 +141,27 @@ def _spawn_foliage(actor_sub, lodge_data, fol_meshes):
         act = actor_sub.spawn_actor_from_class(unreal.Actor, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
         act.set_actor_label(f"HISM_{mname}")
         act.set_folder_path("Foliage")
+        if act.root_component is None:
+            # Prime DefaultSceneRoot with a Movable SceneComponent first so we can mark it STATIC before attaching HISM.
+            h0 = sds.k2_gather_subobject_data_for_instance(act)
+            sp_params = unreal.AddNewSubobjectParams()
+            sp_params.set_editor_property("parent_handle", h0[0])
+            sp_params.set_editor_property("new_class", unreal.SceneComponent)
+            sds.add_new_subobject(sp_params)
+        if act.root_component is not None:
+            act.root_component.set_mobility(unreal.ComponentMobility.STATIC)
         handles = sds.k2_gather_subobject_data_for_instance(act)
         params = unreal.AddNewSubobjectParams()
         params.set_editor_property("parent_handle", handles[0])
         params.set_editor_property("new_class", unreal.HierarchicalInstancedStaticMeshComponent)
         sub_handle, fail_reason = sds.add_new_subobject(params)
         data = unreal.SubobjectDataBlueprintFunctionLibrary.get_data(sub_handle)
-        hism = unreal.SubobjectDataBlueprintFunctionLibrary.get_object(data)
+        hism = unreal.SubobjectDataBlueprintFunctionLibrary.get_associated_object(data)
         if hism is None:
             raise RuntimeError(f"HISM attach failed for {mname}: {fail_reason}")
+        parent = hism.get_attach_parent()
+        if parent is not None:
+            parent.set_mobility(unreal.ComponentMobility.STATIC)
         hism.set_mobility(unreal.ComponentMobility.STATIC)
         hism.set_static_mesh(sm)
         hism.set_cast_shadow(cls == "tree")
@@ -142,7 +175,7 @@ def _spawn_foliage(actor_sub, lodge_data, fol_meshes):
             pos = uc.game_to_ue_pos(it["x"], it["y"], it["z"])
             rot = unreal.Rotator(pitch=0.0, yaw=uc.game_to_ue_yaw_deg(it["rotY"]), roll=0.0)
             scl = uc.game_to_ue_scale(it["sx"], it["sy"], it["sz"])
-            hism.add_instance_world_space(unreal.Transform(pos, rot, scl))
+            hism.add_instance(unreal.Transform(pos, rot, scl), True)
         total += len(items)
     return len(grouped), total
 
@@ -277,6 +310,43 @@ def _spawn_gameplay_and_colliders(actor_sub, lodge_data):
     return b_count
 
 
+def _unpack_hit(hit):
+    d = hit.to_dict() if hasattr(hit, "to_dict") else None
+    if isinstance(d, dict) and "impact_point" in d:
+        return bool(d.get("blocking_hit", True)), d.get("hit_actor"), d["impact_point"]
+    tup = hit.to_tuple()
+    return bool(tup[0]), tup[9], tup[5]
+
+
+def _verify_ground_traces(world, lodge_data):
+    sp = lodge_data["spawns"][0][0]
+    px, pz = float(sp[0]), float(sp[1])
+    hd = lodge_data["height"]
+    spots = [
+        ("spawn", px, uc.sample_height(hd, px, pz) + 3.0, pz),
+        ("yard", 0.0, uc.sample_height(hd, 0.0, 25.0) + 3.0, 25.0),
+        ("lodge_porch", 0.0, uc.sample_height(hd, 0.0, 7.5) + 2.2, 7.5),
+        ("dock", -20.0, 2.0, -54.0),
+    ]
+    spawn_hit = False
+    for name, gx, gy_top, gz in spots:
+        start = uc.game_to_ue_pos(gx, gy_top, gz)
+        end = uc.game_to_ue_pos(gx, -20.0, gz)
+        hit = unreal.SystemLibrary.line_trace_single(
+            world, start, end, unreal.TraceTypeQuery.ECC_VISIBILITY, False, [], unreal.DrawDebugTrace.NONE, True
+        )
+        if hit is None:
+            unreal.log_warning(f"CEDAR: ground_trace {name} hit=NONE z=nan")
+            continue
+        blocking, actor, pt = _unpack_hit(hit)
+        label = actor.get_actor_label() if actor is not None else "NONE"
+        unreal.log_warning(f"CEDAR: ground_trace {name} hit={label} z={pt.z:.1f} blocking={blocking}")
+        if name == "spawn" and blocking:
+            spawn_hit = True
+    if not spawn_hit:
+        raise RuntimeError("Ground trace at spawn missed — scenery collision is missing or disabled")
+
+
 def run():
     cal = uc.load_calibration(force=True)
     if not cal.get("probed"):
@@ -315,6 +385,10 @@ def run():
     _spawn_water(actor_sub, lodge_data["water"], mat_insts["water"])
     _spawn_atmosphere(actor_sub, lodge_data["sun"]["dir"])
     n_cols = _spawn_gameplay_and_colliders(actor_sub, lodge_data)
+
+    ue_sub = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
+    world = ue_sub.get_editor_world() if ue_sub is not None else unreal.EditorLevelLibrary.get_editor_world()
+    _verify_ground_traces(world, lodge_data)
 
     unreal.EditorAssetLibrary.save_directory("/Game/CedarLodge", only_if_is_dirty=False, recursive=True)
     lvl_sub.save_current_level()
