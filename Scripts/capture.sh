@@ -4,7 +4,7 @@ set -u
 P="$(cd "$(dirname "$0")/.." && pwd)"
 E="/Users/Shared/Epic Games/UE_5.8/Engine/Binaries/Mac"
 TAG="${1:-latest}"
-CEDAR_CAPTURE=1 CAPTURE_RUN="$TAG" timeout 2400 "$E/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$P/CedarLodge.uproject" \
+CEDAR_CAPTURE=1 CAPTURE_RUN="$TAG" caffeinate -dimsu timeout 2400 "$E/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$P/CedarLodge.uproject" \
   -nop4 -nosplash -nocrashreports -stdout -LogCmds="LogPython Verbose" > "$P/Saved/capture.log" 2>&1
 grep -E "CEDAR|CAPTURE_OK|Traceback|Error: " "$P/Saved/capture.log" | grep -v "LogInit\|LogHttp" | head -20
 ls -la "$P/Saved/Captures/$TAG"
