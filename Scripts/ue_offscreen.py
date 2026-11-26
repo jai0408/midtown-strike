@@ -29,13 +29,12 @@ def disable_background_throttling(world=None):
     ok_cdo = False
     try:
         cls = unreal.load_class(None, "/Script/UnrealEd.EditorPerformanceSettings")
-        if cls is not None:
-            cdo = unreal.get_default_object(cls)
-            if cdo is not None:
-                cdo.set_editor_property("throttle_cpu_when_not_foreground", False)
-                ok_cdo = True
-    except Exception as exc:
-        unreal.log_warning(f"CEDAR: EditorPerformanceSettings update skipped ({exc})")
+        cdo = unreal.get_default_object(cls) if cls is not None else None
+        if cdo is not None:
+            cdo.set_editor_property("throttle_cpu_when_not_foreground", False)
+            ok_cdo = True
+    except Exception:
+        pass
     if world is not None:
         unreal.SystemLibrary.execute_console_command(world, "Slate.bAllowThrottling 0")
     unreal.log_warning(f"CEDAR: background_throttle_off cdo={ok_cdo} slate={world is not None}")
@@ -79,17 +78,10 @@ def configure_scene_capture(sc_actor, rt, fov_deg, is_interior=False):
     pps.set_editor_property("auto_exposure_speed_up", 20.0)
     pps.set_editor_property("override_auto_exposure_speed_down", True)
     pps.set_editor_property("auto_exposure_speed_down", 20.0)
-    pps.set_editor_property("override_auto_exposure_min_brightness", True)
-    pps.set_editor_property("override_auto_exposure_max_brightness", True)
-    pps.set_editor_property("override_auto_exposure_bias", True)
-    if is_interior:
-        pps.set_editor_property("auto_exposure_min_brightness", 2.6)
-        pps.set_editor_property("auto_exposure_max_brightness", 9.0)
-        pps.set_editor_property("auto_exposure_bias", 1.8)
-    else:
-        pps.set_editor_property("auto_exposure_min_brightness", 8.2)
-        pps.set_editor_property("auto_exposure_max_brightness", 11.5)
-        pps.set_editor_property("auto_exposure_bias", 0.35)
+    # Defer exposure bounds/bias to the world's PostProcessVolumes (PPV_CedarLodge / PPV_LodgeInterior).
+    pps.set_editor_property("override_auto_exposure_min_brightness", False)
+    pps.set_editor_property("override_auto_exposure_max_brightness", False)
+    pps.set_editor_property("override_auto_exposure_bias", False)
     scc.set_editor_property("post_process_settings", pps)
 
 

@@ -51,26 +51,26 @@ def _spawn_lodge_interior(actor_sub):
     s.set_editor_property("override_auto_exposure_method", True)
     s.set_editor_property("auto_exposure_method", unreal.AutoExposureMethod.AEM_HISTOGRAM)
     s.set_editor_property("override_auto_exposure_min_brightness", True)
-    s.set_editor_property("auto_exposure_min_brightness", 2.6)
+    s.set_editor_property("auto_exposure_min_brightness", 4.6)
     s.set_editor_property("override_auto_exposure_max_brightness", True)
-    s.set_editor_property("auto_exposure_max_brightness", 9.0)
+    s.set_editor_property("auto_exposure_max_brightness", 10.0)
     s.set_editor_property("override_auto_exposure_bias", True)
-    s.set_editor_property("auto_exposure_bias", 1.8)
+    s.set_editor_property("auto_exposure_bias", 0.35)
     ppc.set_editor_property("settings", s)
 
-    warm = (1.0, 0.82, 0.58)
-    amber = (1.0, 0.78, 0.52)
-    fire = (1.0, 0.50, 0.16)
+    warm = (1.0, 0.78, 0.52)
+    amber = (1.0, 0.76, 0.48)
+    fire = (1.0, 0.46, 0.14)
     sky_fill = (0.76, 0.88, 1.0)
     lights = [
-        ("Chandelier", 0.0, 4.4, 0.5, 32000.0, 1500.0, 65.0, 2.2, warm),
-        ("LoungeWest", -5.2, 2.5, 0.0, 22000.0, 1200.0, 45.0, 2.0, amber),
-        ("FireplaceHearth", -7.6, 0.75, 0.0, 18000.0, 850.0, 35.0, 2.5, fire),
-        ("DiningEast", 5.2, 2.5, -0.5, 22000.0, 1200.0, 45.0, 2.0, warm),
-        ("NorthGallery", -1.0, 2.5, -3.5, 18000.0, 1100.0, 40.0, 1.8, warm),
-        ("UpperLoftNorth", 0.0, 5.4, -3.6, 18000.0, 1100.0, 40.0, 1.8, warm),
-        ("UpperLoftEast", 6.5, 5.0, 1.0, 18000.0, 1100.0, 40.0, 1.8, warm),
-        ("SouthWindowFill", 0.0, 2.4, 4.2, 12000.0, 1100.0, 120.0, 1.8, sky_fill),
+        ("Chandelier", 0.0, 4.4, 0.5, 14000.0, 1300.0, 55.0, 1.6, (1.0, 0.78, 0.50)),
+        ("LoungeWest", -5.2, 2.5, 0.0, 9500.0, 1050.0, 40.0, 1.5, amber),
+        ("FireplaceHearth", -7.6, 0.75, 0.0, 16000.0, 800.0, 30.0, 2.2, fire),
+        ("DiningEast", 5.2, 2.5, -0.5, 9500.0, 1050.0, 40.0, 1.5, warm),
+        ("NorthGallery", -1.0, 2.5, -3.5, 8000.0, 950.0, 35.0, 1.4, warm),
+        ("UpperLoftNorth", 0.0, 5.4, -3.6, 7500.0, 950.0, 35.0, 1.4, warm),
+        ("UpperLoftEast", 6.5, 5.0, 1.0, 7500.0, 950.0, 35.0, 1.4, warm),
+        ("SouthWindowFill", 0.0, 2.4, 4.2, 5000.0, 950.0, 100.0, 1.3, sky_fill),
     ]
     for nm, x, y, z, inten, rad, srad, ind, col in lights:
         pl = actor_sub.spawn_actor_from_class(unreal.PointLight, uc.game_to_ue_pos(x, y, z), unreal.Rotator(0, 0, 0))
@@ -158,8 +158,12 @@ def add_far_shore_trees(world, hism_map, unpack_hit_fn):
     added = 0
     for row_i, gz_base in enumerate((-166.0, -176.0, -187.0, -198.0, -208.0)):
         for col_i in range(44):
-            gx = -104.0 + col_i * 4.8 + (_hash01(col_i, row_i, 1) - 0.5) * 3.6
-            gz = gz_base + (_hash01(col_i, row_i, 2) - 0.5) * 6.0
+            gx = -104.0 + col_i * 4.8 + (_hash01(col_i, row_i, 1) - 0.5) * 3.8
+            if _hash01(col_i, row_i, 7) < 0.34:
+                continue
+            if -10.0 <= gx <= 14.0 and _hash01(col_i, row_i, 8) < 0.55:
+                continue
+            gz = gz_base + (_hash01(col_i, row_i, 2) - 0.5) * 6.5
             start = uc.game_to_ue_pos(gx, 32.0, gz)
             end = uc.game_to_ue_pos(gx, -5.0, gz)
             hit = unreal.SystemLibrary.line_trace_single(
@@ -171,7 +175,7 @@ def add_far_shore_trees(world, hism_map, unpack_hit_fn):
             if not blocking or not (-135.0 <= pt.z <= 2200.0):
                 continue
             mname = models[int(_hash01(col_i, row_i, 3) * len(models)) % len(models)]
-            sc = 1.65 + _hash01(col_i, row_i, 4) * 1.15
+            sc = 1.05 + (_hash01(col_i, row_i, 4) ** 1.4) * 2.15
             rot = unreal.Rotator(0.0, _hash01(col_i, row_i, 5) * 360.0, 0.0)
             scl = uc.game_to_ue_scale(sc, sc, sc)
             hism_map[mname].add_instance(unreal.Transform(unreal.Vector(pt.x, pt.y, pt.z - 25.0), rot, scl), True)

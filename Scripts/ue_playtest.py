@@ -103,7 +103,7 @@ def _tick(_dt):
             st["phase"] = "simulate"
             st["phase_tick"] = 0
             st["t_sim_start"] = time.time()
-            unreal.log_warning("CEDAR_PLAYTEST pie_started=True")
+            unreal.log_warning(f"CEDAR_PLAYTEST pie_started=True spot={st['spot']}")
             return
         if st["phase_tick"] >= WAIT_PIE_TICKS:
             unreal.log_warning("PLAYTEST_FAIL reason=pie_start_timeout")
@@ -111,9 +111,22 @@ def _tick(_dt):
         return
 
     if st["phase"] == "simulate":
+        pw = st["pie_world"]
+        if st["spot"] == "lodge_interior" and not st.get("teleported"):
+            pawn = unreal.GameplayStatics.get_player_pawn(pw, 0)
+            pc = unreal.GameplayStatics.get_player_controller(pw, 0)
+            if pawn is not None and pc is not None:
+                tgt_pos = uc.game_to_ue_pos(4.5, 1.05, 1.8)
+                look = uc.game_to_ue_look_rotator([4.5, 1.05, 1.8], [-8.1, 1.3, -0.4])
+                pawn.set_actor_location_and_rotation(tgt_pos, unreal.Rotator(0.0, look.yaw, 0.0), False, True)
+                pc.set_control_rotation(unreal.Rotator(-6.0, look.yaw, 0.0))
+                st["teleported"] = True
+                st["t_sim_start"] = time.time()
+                st["phase_tick"] = 0
+                unreal.log_warning(f"CEDAR_PLAYTEST teleported spot=lodge_interior pos=({tgt_pos.x:.1f},{tgt_pos.y:.1f},{tgt_pos.z:.1f})")
+            return
         if time.time() - st["t_sim_start"] < SIM_SECONDS or st["phase_tick"] < MIN_SIM_TICKS:
             return
-        pw = st["pie_world"]
         char = unreal.GameplayStatics.get_player_character(pw, 0)
         pawn = char if char is not None else unreal.GameplayStatics.get_player_pawn(pw, 0)
         pc = unreal.GameplayStatics.get_player_controller(pw, 0)
@@ -133,6 +146,7 @@ def _tick(_dt):
         passed = (pawn is not None) and (not falling) and (-500.0 <= lz <= 2000.0)
         st["report"] = {
             "passed": passed,
+            "spot": st["spot"],
             "pawn": pawn_cls,
             "x_cm": lx,
             "y_cm": ly,
@@ -144,9 +158,9 @@ def _tick(_dt):
             "sim_sec": round(time.time() - st["t_sim_start"], 2),
         }
         unreal.log_warning(
-            f"CEDAR_PLAYTEST pawn={pawn_cls} z={lz:.1f} falling={falling} pos=({lx:.1f},{ly:.1f},{lz:.1f}) mode={mode} ctrl_pitch={cpitch:.1f} ctrl_yaw={cyaw:.1f}"
+            f"CEDAR_PLAYTEST spot={st['spot']} pawn={pawn_cls} z={lz:.1f} falling={falling} pos=({lx:.1f},{ly:.1f},{lz:.1f}) mode={mode} ctrl_pitch={cpitch:.1f} ctrl_yaw={cyaw:.1f}"
         )
-        out_path = os.path.join(st["out_dir"], "playtest.png")
+        out_path = os.path.join(st["out_dir"], st["img_name"])
         if os.path.exists(out_path):
             os.remove(out_path)
         st["out_path"] = out_path
@@ -209,14 +223,17 @@ def _finish(passed, report):
     if st.get("ed_sc") is not None:
         st["actor_sub"].destroy_actor(st["ed_sc"])
         st["ed_sc"] = None
-    with open(os.path.join(st["out_dir"], "report.json"), "w") as f:
+    rep_name = st.get("rep_name", "report.json")
+    with open(os.path.join(st["out_dir"], rep_name), "w") as f:
         json.dump(report, f, indent=2)
     tag = "PLAYTEST_OK" if passed else "PLAYTEST_FAIL"
-    unreal.log_warning(f"{tag} pawn={report.get('pawn')} z={report.get('z_cm')} falling={report.get('falling')} shot={report.get('screenshot_method')}")
+    unreal.log_warning(f"{tag} spot={report.get('spot')} pawn={report.get('pawn')} z={report.get('z_cm')} falling={report.get('falling')} shot={report.get('screenshot_method')}")
     unreal.SystemLibrary.quit_editor()
 
 
 def run():
+    spot = os.environ.get("CEDAR_PLAYTEST_SPOT", "spawn").strip().lower() or "spawn"
+    suffix = f"_{spot}" if spot != "spawn" else ""
     out_dir = os.path.join(uc.PROJECT_DIR, "Saved", "Captures", "playtest")
     os.makedirs(out_dir, exist_ok=True)
     ss_dir = os.path.join(uc.PROJECT_DIR, "Saved", "Screenshots")
@@ -239,6 +256,9 @@ def run():
     _STATE.update({
         "phase": "wait_pie",
         "phase_tick": 0,
+        "spot": spot,
+        "img_name": f"playtest{suffix}.png",
+        "rep_name": f"report{suffix}.json",
         "lvl_sub": lvl_sub,
         "actor_sub": actor_sub,
         "ed_sc": ed_sc,
@@ -249,7 +269,7 @@ def run():
         "handle": None,
     })
     _STATE["handle"] = unreal.register_slate_post_tick_callback(_tick)
-    unreal.log_warning("CEDAR_PLAYTEST armed")
+    unreal.log_warning(f"CEDAR_PLAYTEST armed spot={spot}")
 
 
 if __name__ == "__main__":
