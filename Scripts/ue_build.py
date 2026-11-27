@@ -316,6 +316,8 @@ def run():
         n_inst += m_inst
     ul.spawn_water(actor_sub, lodge_data["water"], mat_insts["water"])
     ul.spawn_atmosphere_and_interior(actor_sub, lodge_data["sun"]["dir"])
+    if "sky_clouds" in mat_insts:
+        ul.spawn_sky_clouds(actor_sub, mat_insts["sky_clouds"])
     n_cols = _spawn_gameplay_and_colliders(actor_sub, lodge_data)
 
     ue_sub = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)

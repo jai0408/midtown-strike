@@ -143,6 +143,21 @@ def get_plant_cameras(lodge_data):
     return cams
 
 
+SKY_VIEW_PITCH_DEG = (12.0, 35.0, 65.0)
+
+
+def get_sky_cameras(lodge_data):
+    """Views from the first spawn tilted up at the sky, for checking clouds (CAPTURE_SET=sky)."""
+    sx, sz = (float(v) for v in lodge_data["spawns"][0][0][:2])
+    eye_y = sample_height(lodge_data["height"], sx, sz) + 1.7
+    cams = []
+    for pitch in SKY_VIEW_PITCH_DEG:
+        p = math.radians(pitch)
+        target = [sx, eye_y + math.sin(p) * 20.0, sz - math.cos(p) * 20.0]
+        cams.append({"name": f"sky_{int(pitch)}", "eye_game": [sx, eye_y, sz], "target_game": target, "hfov": 75.0})
+    return cams
+
+
 def get_capture_cameras(lodge_data):
     """Exact 4 reference views from midtown-strike/tools/capture_views.mjs + src/game/player.js."""
     capture_set = os.environ.get("CAPTURE_SET", "").lower()
@@ -150,6 +165,8 @@ def get_capture_cameras(lodge_data):
         return get_pickup_cameras()
     if capture_set == "plants":
         return get_plant_cameras(lodge_data)
+    if capture_set == "sky":
+        return get_sky_cameras(lodge_data)
     sp = lodge_data["spawns"][0][0]
     px, pz = float(sp[0]), float(sp[1])
     hdict = lodge_data["height"]

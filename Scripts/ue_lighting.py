@@ -3,6 +3,18 @@ import math
 import unreal
 import ue_common as uc
 
+# Outdoor look (2026-11-27 "look better" pass): lift the near-black shade under the conifers, mild grade.
+SKY_LIGHT_INTENSITY = 3.2                      # was 2.6
+SKY_LOWER_HEMISPHERE = (0.38, 0.42, 0.32)      # was (0.28, 0.32, 0.22): ground bounce under the canopy
+GRADE_SATURATION = (1.06, 1.06, 1.06, 1.0)
+GRADE_HIGHLIGHT_GAIN = (1.03, 1.00, 0.96, 1.0)  # warm sunlit highlights
+GRADE_SHADOW_GAIN = (0.97, 1.00, 1.04, 1.0)     # slightly cool shade
+BLOOM_INTENSITY = 0.35
+VIGNETTE_INTENSITY = 0.18
+# /Engine/BasicShapes/Sphere is 100 cm across -> 1.6 km radius. It must stay just beyond the mountains (farthest
+# corner ~1.15 km): at 30 km the sky atmosphere's aerial perspective hid the clouds completely.
+CLOUD_DOME_SCALE = 3200.0
+
 
 def spawn_water(actor_sub, water_cfg, water_mi):
     plane_mesh = unreal.EditorAssetLibrary.load_asset("/Engine/BasicShapes/Plane")
@@ -111,8 +123,8 @@ def spawn_atmosphere_and_interior(actor_sub, sun_dir):
     slc.set_mobility(unreal.ComponentMobility.MOVABLE)
     slc.set_editor_property("real_time_capture", True)
     slc.set_editor_property("lower_hemisphere_is_black", False)
-    slc.set_lower_hemisphere_color(unreal.LinearColor(0.28, 0.32, 0.22, 1.0))
-    slc.set_intensity(2.6)
+    slc.set_lower_hemisphere_color(unreal.LinearColor(*SKY_LOWER_HEMISPHERE, 1.0))
+    slc.set_intensity(SKY_LIGHT_INTENSITY)
     slc.recapture_sky()
 
     fog = actor_sub.spawn_actor_from_class(unreal.ExponentialHeightFog, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
@@ -139,9 +151,36 @@ def spawn_atmosphere_and_interior(actor_sub, sun_dir):
     s.set_editor_property("auto_exposure_max_brightness", 11.5)
     s.set_editor_property("override_auto_exposure_bias", True)
     s.set_editor_property("auto_exposure_bias", 0.35)
+    _apply_grade(s)
     ppv.set_editor_property("settings", s)
 
     _spawn_lodge_interior(actor_sub)
+
+
+def _apply_grade(s):
+    for prop, val in (("color_saturation", GRADE_SATURATION), ("color_gain_highlights", GRADE_HIGHLIGHT_GAIN), ("color_gain_shadows", GRADE_SHADOW_GAIN)):
+        s.set_editor_property(f"override_{prop}", True)
+        s.set_editor_property(prop, unreal.Vector4(*val))
+    s.set_editor_property("override_bloom_intensity", True)
+    s.set_editor_property("bloom_intensity", BLOOM_INTENSITY)
+    s.set_editor_property("override_vignette_intensity", True)
+    s.set_editor_property("vignette_intensity", VIGNETTE_INTENSITY)
+
+
+def spawn_sky_clouds(actor_sub, cloud_mi):
+    """Huge inward-facing dome with the cheap projected-cloud material (see ue_env_materials.build_cloud_master)."""
+    sphere = unreal.EditorAssetLibrary.load_asset("/Engine/BasicShapes/Sphere")
+    act = actor_sub.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
+    act.set_actor_label("SkyCloudDome")
+    act.set_folder_path("Lighting")
+    act.set_actor_scale3d(unreal.Vector(CLOUD_DOME_SCALE, CLOUD_DOME_SCALE, CLOUD_DOME_SCALE))
+    smc = act.static_mesh_component
+    smc.set_mobility(unreal.ComponentMobility.STATIC)
+    smc.set_static_mesh(sphere)
+    smc.set_material(0, cloud_mi)
+    smc.set_cast_shadow(False)
+    smc.set_collision_profile_name("NoCollision")
+    smc.set_editor_property("visible_in_real_time_sky_captures", False)   # keep the sky light's ambient unchanged
 
 
 def _hash01(ix, iz, seed):

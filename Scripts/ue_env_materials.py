@@ -162,7 +162,19 @@ def build_mountain_master(rock_alb, rock_nrm):
     return mat
 
 
-def build_terrain_master(splat_tex, macro_tex, macro_orm, layers):
+# Tiling (cm per texture repeat) and colour corrections tuned for the game's own terrain textures.
+DEFAULT_TERRAIN_LOOK = {
+    "grass_tile": 230.0, "grass_tile2": 580.0,
+    "soil_tile": 200.0, "soil_tint": (0.85, 0.78, 0.68),
+    "gravel_tile": 90.0, "gravel_tile2": 245.0, "gravel_keep": 0.38,   # keep < 1 darkens/cools the gravel texture
+    "gravel_tint": (1.0, 1.0, 1.0),
+    "rock_tile": 300.0,
+}
+
+
+def build_terrain_master(splat_tex, macro_tex, macro_orm, layers, look=None):
+    """layers: {"grass"|"soil"|"gravel"|"rock": (albedo, normal)}, optional "gravel2" for the second gravel sample."""
+    look = {**DEFAULT_TERRAIN_LOOK, **(look or {})}
     mat = _get_or_create_mat("M_LodgeTerrain")
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_OPAQUE)
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
@@ -186,27 +198,27 @@ def build_terrain_master(splat_tex, macro_tex, macro_orm, layers):
         _op(mat, unreal.MaterialExpressionDivide, (splat, "A"), (w_sum, ""), 340, -160),
     ]
 
-    uv_gr1 = _op(mat, unreal.MaterialExpressionDivide, (wpos_xy, ""), (_c1(mat, 230.0, -1300, 40), ""), -1120, 40)
-    uv_gr2 = _rot90_uv(mat, wpos, 580.0, 0.29, 0.63, -1480, 160)
+    uv_gr1 = _op(mat, unreal.MaterialExpressionDivide, (wpos_xy, ""), (_c1(mat, look["grass_tile"], -1300, 40), ""), -1120, 40)
+    uv_gr2 = _rot90_uv(mat, wpos, look["grass_tile2"], 0.29, 0.63, -1480, 160)
     gr_a1 = _tex(mat, "GrassAlb", layers["grass"][0], unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, -900, 20)
     gr_a2 = _tex(mat, "GrassAlb2", layers["grass"][0], unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, -900, 160)
     gr_n1 = _tex(mat, "GrassNrm", layers["grass"][1], unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, -900, 300)
     _connect(uv_gr1, "", gr_a1, "UVs"); _connect(uv_gr2, "", gr_a2, "UVs"); _connect(uv_gr1, "", gr_n1, "UVs")
     grass_alb = _op(mat, unreal.MaterialExpressionMultiply, (_lerp(mat, (gr_a1, "RGB"), (gr_a2, "RGB"), (_c1(mat, 0.45, -680, 140), ""), -540, 80), ""), (_c3(mat, (0.85, 0.92, 0.78), -540, 200), ""), -360, 80)
 
-    uv_so = _op(mat, unreal.MaterialExpressionDivide, (wpos_xy, ""), (_c1(mat, 200.0, -1300, 440), ""), -1120, 440)
+    uv_so = _op(mat, unreal.MaterialExpressionDivide, (wpos_xy, ""), (_c1(mat, look["soil_tile"], -1300, 440), ""), -1120, 440)
     so_a = _tex(mat, "SoilAlb", layers["soil"][0], unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, -900, 440)
     so_n = _tex(mat, "SoilNrm", layers["soil"][1], unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, -900, 580)
     _connect(uv_so, "", so_a, "UVs"); _connect(uv_so, "", so_n, "UVs")
-    soil_alb = _op(mat, unreal.MaterialExpressionMultiply, (so_a, "RGB"), (_c3(mat, (0.85, 0.78, 0.68), -680, 520), ""), -480, 460)
+    soil_alb = _op(mat, unreal.MaterialExpressionMultiply, (so_a, "RGB"), (_c3(mat, look["soil_tint"], -680, 520), ""), -480, 460)
 
-    uv_gv1 = _op(mat, unreal.MaterialExpressionDivide, (wpos_xy, ""), (_c1(mat, 90.0, -1300, 720), ""), -1120, 720)
-    uv_gv2 = _rot90_uv(mat, wpos, 245.0, 0.37, 0.71, -1480, 840)
+    uv_gv1 = _op(mat, unreal.MaterialExpressionDivide, (wpos_xy, ""), (_c1(mat, look["gravel_tile"], -1300, 720), ""), -1120, 720)
+    uv_gv2 = _rot90_uv(mat, wpos, look["gravel_tile2"], 0.37, 0.71, -1480, 840)
     gv_a1 = _tex(mat, "GravelAlb", layers["gravel"][0], unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, -900, 700)
-    gv_a2 = _tex(mat, "GravelAlb2", layers["gravel"][0], unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, -900, 840)
+    gv_a2 = _tex(mat, "GravelAlb2", layers.get("gravel2", layers["gravel"])[0], unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, -900, 840)
     gv_n1 = _tex(mat, "GravelNrm", layers["gravel"][1], unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, -900, 980)
     _connect(uv_gv1, "", gv_a1, "UVs"); _connect(uv_gv2, "", gv_a2, "UVs"); _connect(uv_gv1, "", gv_n1, "UVs")
-    uv_rk = _op(mat, unreal.MaterialExpressionDivide, (wpos_xy, ""), (_c1(mat, 300.0, -1300, 1140), ""), -1120, 1140)
+    uv_rk = _op(mat, unreal.MaterialExpressionDivide, (wpos_xy, ""), (_c1(mat, look["rock_tile"], -1300, 1140), ""), -1120, 1140)
     uv_gmac = _op(mat, unreal.MaterialExpressionDivide, (wpos_xy, ""), (_c1(mat, 1800.0, -1300, 1260), ""), -1120, 1260)
     rk_a = _tex(mat, "RockAlb", layers["rock"][0], unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, -900, 1140)
     rk_mac = _tex(mat, "RockAlbMacro", layers["rock"][0], unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, -900, 1280)
@@ -214,9 +226,9 @@ def build_terrain_master(splat_tex, macro_tex, macro_orm, layers):
     _connect(uv_rk, "", rk_a, "UVs"); _connect(uv_gmac, "", rk_mac, "UVs"); _connect(uv_rk, "", rk_n, "UVs")
 
     gv_mix = _lerp(mat, (gv_a1, "RGB"), (gv_a2, "RGB"), (_c1(mat, 0.48, -680, 820), ""), -540, 760)
-    gv_cool = _lerp(mat, (_c3(mat, (0.088, 0.086, 0.082), -540, 680), ""), (gv_mix, ""), (_c1(mat, 0.38, -540, 860), ""), -360, 760)
+    gv_cool = _lerp(mat, (_c3(mat, (0.088, 0.086, 0.082), -540, 680), ""), (gv_mix, ""), (_c1(mat, look["gravel_keep"], -540, 860), ""), -360, 760)
     gv_macro = _lerp(mat, (_c1(mat, 0.80, -540, 960), ""), (_c1(mat, 1.16, -540, 1040), ""), (rk_mac, "R"), -360, 960)
-    gravel_alb = _op(mat, unreal.MaterialExpressionMultiply, (gv_cool, ""), (gv_macro, ""), -180, 820)
+    gravel_alb = _op(mat, unreal.MaterialExpressionMultiply, (_op(mat, unreal.MaterialExpressionMultiply, (gv_cool, ""), (gv_macro, ""), -260, 820), ""), (_c3(mat, look["gravel_tint"], -260, 900), ""), -180, 820)
     gravel_nrm = _lerp(mat, (_c3(mat, (0.0, 0.0, 1.0), -540, 1120), ""), (gv_n1, "RGB"), (_c1(mat, 0.28, -540, 1200), ""), -340, 1140)
 
     alb_list = [(grass_alb, ""), (soil_alb, ""), (gravel_alb, ""), (rk_a, "RGB")]
@@ -303,3 +315,48 @@ def build_foliage_wind_wpo(mat, rnd, wind_str):
     _connect(phase, "", sine, "")
     amp = _op(mat, unreal.MaterialExpressionMultiply, (_op(mat, unreal.MaterialExpressionMultiply, (sine, ""), (wind_str, ""), -80, 1280), ""), (h_mask, ""), 60, 1200)
     return _op(mat, unreal.MaterialExpressionMultiply, (amp, ""), (_c3(mat, (1.0, 0.7, 0.25), 60, 1320), ""), 220, 1240)
+
+
+def _scalar(mat, name, v, x, y):
+    n = _expr(mat, unreal.MaterialExpressionScalarParameter, x, y)
+    n.set_editor_property("parameter_name", name)
+    n.set_editor_property("default_value", float(v))
+    return n
+
+
+CLOUD_BRIGHTNESS = 3200.0   # emissive; scene exposure is EV100 8.2-11.5, so the sky is thousands of nits
+
+
+def build_cloud_master(cloud_tex):
+    """Cheap sky-dome clouds: unlit translucent, projected from the view direction (one texture fetch per pixel).
+
+    UV = view.xy / (view.z + HorizonBias) * CloudScale + Time * WindSpeed, so clouds flatten toward the horizon like
+    a real cloud layer; opacity fades out below FadeHeight. Volumetric clouds cost 3-5 ms on an M2; this is ~0.1 ms.
+    """
+    mat = _get_or_create_mat("M_SkyClouds")
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property("two_sided", True)
+    mat.set_editor_property("use_translucency_vertex_fog", False)
+
+    cam = _expr(mat, unreal.MaterialExpressionCameraVectorWS, -1500, 0)          # surface -> camera
+    view = _op(mat, unreal.MaterialExpressionMultiply, (cam, ""), (_c1(mat, -1.0, -1500, 120), ""), -1340, 40)
+    v_xy = _mask(mat, (view, ""), r=True, g=True, x=-1180, y=-40)
+    v_z = _mask(mat, (view, ""), b=True, x=-1180, y=80)
+    denom = _op(mat, unreal.MaterialExpressionAdd, (v_z, ""), (_scalar(mat, "HorizonBias", 0.12, -1180, 180), ""), -1020, 120)
+    proj = _op(mat, unreal.MaterialExpressionDivide, (v_xy, ""), (denom, ""), -880, 40)
+    scaled = _op(mat, unreal.MaterialExpressionMultiply, (proj, ""), (_scalar(mat, "CloudScale", 1.1, -880, 160), ""), -740, 60)
+    drift = _op(mat, unreal.MaterialExpressionMultiply, (_expr(mat, unreal.MaterialExpressionTime, -880, 260), ""), (_c2(mat, 0.0040, 0.0016, -880, 340), ""), -740, 280)
+    uv = _op(mat, unreal.MaterialExpressionAdd, (scaled, ""), (drift, ""), -600, 140)
+    tex = _tex(mat, "CloudTex", cloud_tex, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, -460, 100)   # linear import = Masks compression
+    _connect(uv, "", tex, "UVs")
+
+    fade = _clamp(mat, (_op(mat, unreal.MaterialExpressionDivide, (v_z, ""), (_scalar(mat, "FadeHeight", 0.22, -460, 360), ""), -320, 320), ""), 0, 1, -180, 320)
+    opacity = _op(mat, unreal.MaterialExpressionMultiply, (_op(mat, unreal.MaterialExpressionMultiply, (tex, "R"), (fade, ""), -40, 220), ""), (_scalar(mat, "MaxOpacity", 0.85, -180, 420), ""), 100, 280)
+    shade = _clamp(mat, (_op(mat, unreal.MaterialExpressionAdd, (_op(mat, unreal.MaterialExpressionMultiply, (tex, "G"), (_c1(mat, 0.7, -320, -80), ""), -180, -80), ""), (_op(mat, unreal.MaterialExpressionMultiply, (tex, "R"), (_c1(mat, 0.45, -320, 0), ""), -180, 0), ""), -40, -40), ""), 0, 1, 80, -40)
+    col = _lerp(mat, (_vec(mat, "ShadowTint", (0.58, 0.63, 0.72, 1.0), 80, -240), "RGB"), (_vec(mat, "LitTint", (1.0, 0.98, 0.94, 1.0), 80, -140), "RGB"), (shade, ""), 240, -120)
+    _connect_prop(_op(mat, unreal.MaterialExpressionMultiply, (col, ""), (_scalar(mat, "Brightness", CLOUD_BRIGHTNESS, 240, 0), ""), 400, -60), "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    _connect_prop(opacity, "", unreal.MaterialProperty.MP_OPACITY)
+    MEL.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_asset(f"{MAT_DIR}/M_SkyClouds", only_if_is_dirty=False)
+    return mat

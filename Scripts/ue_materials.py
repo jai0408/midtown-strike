@@ -3,6 +3,7 @@ import os
 import unreal
 import ue_common as uc
 import ue_env_materials as uem
+import ue_fab_surfaces as ufs
 
 MAT_DIR = "/Game/CedarLodge/Materials"
 TEX_GAME_DIR = "/Game/CedarLodge/Textures"
@@ -188,6 +189,9 @@ def _make_mi(name, parent, textures=None, scalars=None, vectors=None):
     if mi is None:
         mi = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, MAT_DIR, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
     MEL.set_material_instance_parent(mi, parent)
+    # Start from the parent's defaults: an instance that already exists keeps any old overrides otherwise
+    # (debug values set on MI_sky_clouds survived a full rebuild).
+    MEL.clear_all_material_instance_parameters(mi)
     for k, v in (textures or {}).items():
         if v is not None:
             MEL.set_material_instance_texture_parameter_value(mi, k, v)
@@ -213,7 +217,7 @@ def build_all_materials(scenery_manifest):
             continue
         aname = "T_" + os.path.splitext(fn)[0]
         is_nrm = fn.endswith("_normal.png")
-        is_lin = fn.endswith("_orm.png") or fn in ("terrain_splat.png", "water_depth.png")
+        is_lin = fn.endswith("_orm.png") or fn in ("terrain_splat.png", "water_depth.png", "sky_clouds.png")
         tex = uc.import_texture(os.path.join(uc.TEX_DIR, fn), TEX_GAME_DIR, aname, is_normal=is_nrm, is_linear=is_lin)
         if fn == "car_palette_albedo.png":
             tex.set_editor_property("srgb", True)
@@ -230,7 +234,9 @@ def build_all_materials(scenery_manifest):
     m_opaque = _build_opaque_master(tex_map["stone_albedo.png"], tex_map["stone_orm.png"], tex_map["stone_normal.png"])
     m_mountain = uem.build_mountain_master(tex_map["rock_albedo.png"], tex_map["rock_normal.png"])
     tl_layers = {nm: (tex_map[f"tl_{nm}_albedo.png"], tex_map[f"tl_{nm}_normal.png"]) for nm in ("grass", "soil", "gravel", "rock")}
-    m_terrain = uem.build_terrain_master(tex_map["terrain_splat.png"], tex_map["terrain_albedo.png"], tex_map["terrain_orm.png"], tl_layers)
+    fab = ufs.load_surfaces()
+    tl_layers, terrain_look = ufs.terrain_layers(tl_layers, fab)
+    m_terrain = uem.build_terrain_master(tex_map["terrain_splat.png"], tex_map["terrain_albedo.png"], tex_map["terrain_orm.png"], tl_layers, terrain_look)
     m_glass = _build_glass_master()
     m_fol = _build_foliage_master(tex_map["fol_leaf_albedo.png"], tex_map["fol_leaf_normal.png"])
     m_water = uem.build_water_master(tex_map["water_depth.png"], tex_map["water_ripple_normal.png"])
@@ -238,7 +244,10 @@ def build_all_materials(scenery_manifest):
     instances = {}
     for mname, meta in scenery_manifest["materials"].items():
         if mname == "mountain":
-            instances[mname] = _make_mi("MI_mountain", m_mountain, textures={"RockTex": tex_map["rock_albedo.png"], "RockTex2": tex_map["rock_albedo.png"], "RockStrataTex": tex_map["rock_albedo.png"], "RockStreakTex": tex_map["rock_albedo.png"], "RockNormal": tex_map["rock_normal.png"]})
+            rock_alb = fab["rock"]["albedo"] if "rock" in fab else tex_map["rock_albedo.png"]
+            rock_nrm = fab["rock"]["normal"] if "rock" in fab else tex_map["rock_normal.png"]
+            # Strata/streak masks stay on the game texture: they read its channels as procedural masks.
+            instances[mname] = _make_mi("MI_mountain", m_mountain, textures={"RockTex": rock_alb, "RockTex2": rock_alb, "RockStrataTex": tex_map["rock_albedo.png"], "RockStreakTex": tex_map["rock_albedo.png"], "RockNormal": rock_nrm})
         elif mname == "terrain":
             instances[mname] = _make_mi("MI_terrain", m_terrain)
         elif mname in ("glass", "glass_dark"):
@@ -258,10 +267,14 @@ def build_all_materials(scenery_manifest):
             scalars = {"UseBaseColorTex": 1.0 if alb else 0.0, "UseORM": 1.0 if orm else 0.0, "UseNormal": 1.0 if nrm else 0.0, "UseVertexColor": 0.0 if mname == "glow" else 1.0, "Roughness": meta.get("roughnessFactor", 0.8), "Metallic": meta.get("metallicFactor", 0.0), "EmissiveStrength": 320.0 if mname == "glow" else 0.0}
             instances[mname] = _make_mi(f"MI_{mname}", m_opaque, textures={"BaseColorTex": alb, "ORMTex": orm, "NormalTex": nrm}, scalars=scalars, vectors={"Tint": tuple(meta.get("baseColorFactor", [1, 1, 1, 1])[:3]) + (1.0,), "EmissiveColor": (em[0], em[1], em[2], 1.0)})
 
-    instances["fol_bark"] = _make_mi("MI_fol_bark", m_opaque, textures={"BaseColorTex": tex_map["fol_bark_albedo.png"], "NormalTex": tex_map["fol_bark_normal.png"]}, scalars={"UseBaseColorTex": 1.0, "UseORM": 0.0, "UseNormal": 1.0, "UseVertexColor": 1.0, "Roughness": 0.88, "Metallic": 0.0}, vectors={"Tint": _hex_lin("#c4beb4")})
+    bark_alb = fab["bark"]["albedo"] if "bark" in fab else tex_map["fol_bark_albedo.png"]
+    bark_nrm = fab["bark"]["normal"] if "bark" in fab else tex_map["fol_bark_normal.png"]
+    instances["fol_bark"] = _make_mi("MI_fol_bark", m_opaque, textures={"BaseColorTex": bark_alb, "NormalTex": bark_nrm}, scalars={"UseBaseColorTex": 1.0, "UseORM": 0.0, "UseNormal": 1.0, "UseVertexColor": 1.0, "Roughness": 0.88, "Metallic": 0.0}, vectors={"Tint": _hex_lin("#c4beb4")})
     instances["fol_leaf"] = _make_mi("MI_fol_leaf", m_fol, textures={"BaseColorTex": tex_map["fol_leaf_albedo.png"], "NormalTex": tex_map["fol_leaf_normal.png"]}, scalars={"UseNormal": 1.0, "Roughness": 0.68, "VarStrength": 0.85, "WindStrength": 3.0}, vectors={"Tint": (0.86, 0.92, 0.80, 1.0), "SubsurfaceTint": (0.62, 0.80, 0.36, 1.0)})
     instances["fol_pl"] = _make_mi("MI_fol_pl", m_fol, textures={"BaseColorTex": tex_map["fol_pl_albedo.png"], "NormalTex": tex_map["fol_pl_normal.png"]}, scalars={"UseNormal": 1.0, "Roughness": 0.70, "VarStrength": 0.90, "WindStrength": 1.8}, vectors={"Tint": (0.76, 0.84, 0.70, 1.0), "SubsurfaceTint": (0.56, 0.74, 0.32, 1.0)})
     instances["fol_rock"] = _make_mi("MI_fol_rock", m_opaque, textures={"BaseColorTex": tex_map["fol_pl_albedo.png"], "NormalTex": tex_map["fol_pl_normal.png"]}, scalars={"UseBaseColorTex": 1.0, "UseORM": 0.0, "UseNormal": 1.0, "UseVertexColor": 1.0, "Roughness": 0.94, "Metallic": 0.0})
+    if "sky_clouds.png" in tex_map:
+        instances["sky_clouds"] = _make_mi("MI_sky_clouds", uem.build_cloud_master(tex_map["sky_clouds.png"]))
     instances["water"] = _make_mi("MI_water", m_water, textures={"WaterDepthTex": tex_map["water_depth.png"], "WaterNormalTex": tex_map["water_ripple_normal.png"], "WaterNormalTex2": tex_map["water_ripple_normal.png"]})
     unreal.log_warning(f"CEDAR: built {len(tex_map)} textures and {len(instances)} material instances.")
     return instances

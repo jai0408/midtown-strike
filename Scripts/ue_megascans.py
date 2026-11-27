@@ -23,7 +23,7 @@ PLANT_SWAPS = {
     "fern0": "Lady_Fern_wdvlditia",
     "fern1": "Bracken_Fern_seEoW",
 }
-GROUND_COVER_FOLDER = "Bilberry_wmqlahuqx"
+GROUND_COVER_FOLDERS = ("Bilberry_wmqlahuqx", "Grass_Clumps_rbdoo", "Wild_Grass_vlkhcbxia")
 STUMP_FOLDER = "Nordic_Forest_Tree_Trunk_Spruce_Large_xeticd0ga"
 
 SCALE_MIN, SCALE_MAX = 0.6, 2.6
@@ -33,9 +33,10 @@ CLUSTER = {
     "bush": ((0.0, 1.0, 0.0), (0.35, 0.82, 120.0)),
     "fern": ((0.0, 1.0, 0.0), (0.4, 0.85, 140.0)),
 }
-GROUND_COVER_PER_PLANT = 2
+GROUND_COVER_PER_PLANT = 3
 GROUND_COVER_RING = (0.6, 1.4)        # fraction of the original plant radius
-GROUND_COVER_SCALE = (1.8, 2.8)
+GROUND_COVER_HEIGHT_CM = (30.0, 55.0)   # each clump is scaled to a height in this range
+GROUND_COVER_SCALE_LIMITS = (0.5, 3.0)
 GROUND_COVER_SINK_CM = 1.5
 STUMP_COUNT = 20
 STUMP_OFFSET_M = 2.6
@@ -50,7 +51,7 @@ SHADOW_CLASSES = frozenset({"bush"})  # willow shadows cost ~0.6 ms GPU on an M2
 # Cost is masked-leaf overdraw near the camera, not draw calls (A/B vs a no-Megascans build: +1.6 ms GPU).
 # Downy Willow VarA/D/E are 10-20x heavier meshes than the rest, so keep the lightest variants.
 MAX_PLANT_VARIANTS = 6
-MAX_GROUND_VARIANTS = 4
+MAX_GROUND_VARIANTS = 3          # per ground-cover species
 PLANT_MIN_LOD = 1                 # skip LOD0; never forced onto the last LOD, which is a billboard card
 WPO_DISABLE_DISTANCE_CM = 1200    # wind (world position offset) only near the camera
 STUMP_CULL_CM = (9000, 12000)
@@ -97,7 +98,7 @@ def load_megascans_set():
     stump = stumps[0] if stumps else None
     if stump is not None:
         _disable_nanite(stump)
-    ground = _pick_variants(_list_meshes(f"{FAB_PLANTS}/{GROUND_COVER_FOLDER}"), MAX_GROUND_VARIANTS)
+    ground = [m for folder in GROUND_COVER_FOLDERS for m in _pick_variants(_list_meshes(f"{FAB_PLANTS}/{folder}"), MAX_GROUND_VARIANTS)]
     used = [m for meshes in plants.values() for m in meshes] + ground + ([stump] if stump else [])
     _ensure_instanced_usage(used)
     return {"plants": plants, "ground": ground, "stump": stump}
@@ -179,7 +180,9 @@ def _plant_instances(items, meshes, target_h_m, radius_m, cls, height_dict):
     return buckets
 
 
-def _ground_cover_instances(items, fol_manifest, height_dict, n_meshes):
+def _ground_cover_instances(items, fol_manifest, height_dict, meshes):
+    n_meshes = len(meshes)
+    heights = [_mesh_height_cm(m) for m in meshes]
     buckets = {}
     for it in items:
         radius = fol_manifest[it["model"]]["r"] * it["sx"]
@@ -188,8 +191,9 @@ def _ground_cover_instances(items, fol_manifest, height_dict, n_meshes):
             dist = radius * (GROUND_COVER_RING[0] + _hash01(it["x"], it["z"], 20 + k) * (GROUND_COVER_RING[1] - GROUND_COVER_RING[0]))
             gx, gz = it["x"] + math.cos(ang) * dist, it["z"] + math.sin(ang) * dist
             gy = uc.sample_height(height_dict, gx, gz)
-            scale = GROUND_COVER_SCALE[0] + _hash01(gx, gz, 30) * (GROUND_COVER_SCALE[1] - GROUND_COVER_SCALE[0])
             idx = int(_hash01(gx, gz, 40) * n_meshes) % n_meshes
+            target_cm = GROUND_COVER_HEIGHT_CM[0] + _hash01(gx, gz, 30) * (GROUND_COVER_HEIGHT_CM[1] - GROUND_COVER_HEIGHT_CM[0])
+            scale = max(GROUND_COVER_SCALE_LIMITS[0], min(GROUND_COVER_SCALE_LIMITS[1], target_cm / heights[idx]))
             buckets.setdefault(idx, []).append(_instance_transform(gx, gy, gz, _hash01(gx, gz, 50) * 360.0, scale, GROUND_COVER_SINK_CM))
     return buckets
 
@@ -237,7 +241,7 @@ def spawn_megascans(lodge_data, fol_manifest, mega, new_hism):
 
     swapped = [b for b in bushes if b["model"] in mega["plants"]]
     if mega["ground"]:
-        for idx, tfs in sorted(_ground_cover_instances(swapped, fol_manifest, lodge_data["height"], len(mega["ground"])).items()):
+        for idx, tfs in sorted(_ground_cover_instances(swapped, fol_manifest, lodge_data["height"], mega["ground"]).items()):
             hism = new_hism(f"MS_ground_{mega['ground'][idx].get_name()}", mega["ground"][idx], False, GROUND_COVER_CULL_CM, False)
             _tune_plant_hism(hism, mega["ground"][idx])
             for tf in tfs:
