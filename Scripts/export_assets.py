@@ -159,6 +159,31 @@ def _lin_to_srgb_u8(lin_rgb):
     return tuple(int(v) for v in np.clip(np.round(srgb * 255.0), 0, 255))
 
 
+def _palette_slot(lin_rgb, pal_map, pal_colors):
+    """Palette index for a linear vertex colour (quantised to 5 bits per channel), registering new colours."""
+    key = tuple(v & 0xF8 for v in _lin_to_srgb_u8(lin_rgb))
+    if key not in pal_map:
+        pal_map[key] = len(pal_colors)
+        pal_colors.append(key)
+    return pal_map[key]
+
+
+def split_mixed_palette_tris(tris, vslot):
+    """Give every triangle a single palette slot so UV interpolation never sweeps across other palette cells.
+
+    A triangle whose corners point at different cells (e.g. slot 8 and slot 12) interpolates through the cells
+    between them (slot 10 was light grey: a white band on the pickup's black roll bar). Each triangle takes its
+    majority slot; vertices shared by triangles with different slots are duplicated.
+    Returns (source vertex index per new vertex, new triangles, slot per new vertex).
+    """
+    s0, s1, s2 = vslot[tris[:, 0]], vslot[tris[:, 1]], vslot[tris[:, 2]]
+    tri_slot = np.where((s0 == s1) | (s0 == s2), s0, np.where(s1 == s2, s1, s0))
+    stride = int(vslot.max()) + 1
+    keys = tris.astype(np.int64) * stride + tri_slot[:, None]
+    ukeys, inv = np.unique(keys.ravel(), return_inverse=True)
+    return ukeys // stride, inv.reshape(-1, 3), ukeys % stride
+
+
 def export_scenery(lodge_glb_b64, tmp_dir):
     raw = base64.b64decode(lodge_glb_b64)
     jl = struct.unpack("<I", raw[12:16])[0]
@@ -224,22 +249,22 @@ def export_scenery(lodge_glb_b64, tmp_dir):
         mi = gb.get_material(mname, mmeta["baseColorFactor"], mmeta["alphaMode"], mmeta["emissiveFactor"])
         for zname, tri_ids in buckets:
             uverts, inv = np.unique(I[tri_ids].ravel(), return_inverse=True)
+            local_tris = inv.reshape(-1, 3)
+            vslot = None
+            if mname in CAR_PALETTE_MATS:
+                vslot = np.array([_palette_slot(rgb, pal_map, pal_colors) for rgb in C[uverts][:, :3]], dtype=np.int64)
+                src, local_tris, vslot = split_mixed_palette_tris(local_tris, vslot)
+                uverts = uverts[src]
             sp = P[uverts]
             pmin, pmax = sp.min(axis=0), sp.max(axis=0)
             center = ((pmin + pmax) * 0.5).astype(np.float32)
             sp_local = (sp - center).astype(np.float32)
             sc_f32 = C[uverts].astype(np.float32)
             suv = UV[uverts].copy()
-            if mname in CAR_PALETTE_MATS:
-                for vi, rgb in enumerate(sc_f32[:, :3]):
-                    key = tuple(v & 0xF8 for v in _lin_to_srgb_u8(rgb))
-                    if key not in pal_map:
-                        pal_map[key] = len(pal_colors)
-                        pal_colors.append(key)
-                    pi = pal_map[key]
-                    suv[vi, 0] = (pi % pal_w + 0.5) / pal_w
-                    suv[vi, 1] = (pi // pal_w + 0.5) / pal_w
-            si = inv.astype(np.uint16 if len(sp_local) < 65535 else np.uint32)
+            if vslot is not None:
+                suv[:, 0] = (vslot % pal_w + 0.5) / pal_w
+                suv[:, 1] = (vslot // pal_w + 0.5) / pal_w
+            si = local_tris.ravel().astype(np.uint16 if len(sp_local) < 65535 else np.uint32)
             chunk_name = mname if zname == "all" else f"{mname}_{zname}"
             aout = {"POSITION": gb.add_acc(sp_local, 5126, "VEC3", minmax=True), "NORMAL": gb.add_acc(N[uverts], 5126, "VEC3"), "TEXCOORD_0": gb.add_acc(suv, 5126, "VEC2")}
             if has_color:

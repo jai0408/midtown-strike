@@ -105,8 +105,27 @@ def sample_height(height_dict, x, z):
     return a * (1.0 - v) + b * v
 
 
+PICKUP_GAME_POS = (-8.0, 52.5)  # vehicle(-8, 52.5, 15deg, "pickup") in build_lodge.py
+PICKUP_VIEW_ANGLES_DEG = (60.0, 150.0, 240.0, 330.0)
+PICKUP_VIEW_DIST_M = 5.0
+
+
+def get_pickup_cameras():
+    """Close-up orbit of the parked pickup, for checking vehicle materials (CAPTURE_SET=pickup)."""
+    hfov = 60.0
+    px, pz = PICKUP_GAME_POS
+    cams = []
+    for deg in PICKUP_VIEW_ANGLES_DEG:
+        a = math.radians(deg)
+        eye = [px + math.cos(a) * PICKUP_VIEW_DIST_M, 2.6, pz + math.sin(a) * PICKUP_VIEW_DIST_M]
+        cams.append({"name": f"pickup_{int(deg)}", "eye_game": eye, "target_game": [px, 1.2, pz], "hfov": hfov})
+    return cams
+
+
 def get_capture_cameras(lodge_data):
     """Exact 4 reference views from midtown-strike/tools/capture_views.mjs + src/game/player.js."""
+    if os.environ.get("CAPTURE_SET", "").lower() == "pickup":
+        return get_pickup_cameras()
     sp = lodge_data["spawns"][0][0]
     px, pz = float(sp[0]), float(sp[1])
     hdict = lodge_data["height"]
