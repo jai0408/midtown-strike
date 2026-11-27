@@ -9,6 +9,7 @@ import unreal
 import ue_common as uc
 import ue_lighting as ul
 import ue_materials as um
+import ue_controller
 
 SCENERY_DIR = "/Game/CedarLodge/Scenery"
 FOLIAGE_DIR = "/Game/CedarLodge/Foliage"
@@ -309,8 +310,9 @@ def run():
     n_inst += ul.add_far_shore_trees(world, hism_map, _unpack_hit)
 
     unreal.EditorAssetLibrary.save_directory("/Game/CedarLodge", only_if_is_dirty=False, recursive=True)
+    controller_cls = ue_controller.ensure_cedar_controller()
     lvl_sub.save_current_level()
-    unreal.log_warning(f"BUILD_OK map={uc.MAP_PATH} scenery={n_scenery} hisms={n_hism} instances={n_inst} boundary_cols={n_cols}")
+    unreal.log_warning(f"BUILD_OK map={uc.MAP_PATH} scenery={n_scenery} hisms={n_hism} instances={n_inst} boundary_cols={n_cols} controller={controller_cls}")
 
 
 if __name__ == "__main__":

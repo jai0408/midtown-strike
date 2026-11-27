@@ -18,7 +18,8 @@ open Build/CedarLodge.app
 | Step | Command | Output |
 |---|---|---|
 | Export source data | `/Applications/Blender.app/Contents/MacOS/Blender -b --python Scripts/export_assets.py` | `SourceAssets/` (glTF scenery, foliage, textures, `lodge_data.json`), read from `../midtown-strike/src/maps/lodge_asset.js` (read-only) |
-| Build the map | `zsh Scripts/rebuild.sh` | `/Game/Maps/L_CedarLodge` (NullRHI commandlet, `Saved/build.log`) |
+| Compile C++ | `zsh Scripts/build_cpp.sh` | `CedarLodge` editor module (`Source/`), needed before the map build |
+| Build the map | `zsh Scripts/rebuild.sh` | `/Game/Maps/L_CedarLodge` (NullRHI commandlet, `Saved/build.log`); also reparents `BP_ThirdPersonPlayerController` onto the C++ controller |
 | Playtest | `zsh Scripts/playtest.sh` | PIE check that the character stands and walks; `Saved/Captures/playtest/` |
 | Screenshots | `CAPTURE_MODE=offscreen zsh Scripts/capture.sh <tag>` | `Saved/Captures/<tag>/*.png` (6 views, off-screen SceneCapture2D) |
 | Package | `zsh Scripts/package_mac.sh` | `Build/CedarLodge.app` (copied from `Saved/StagedBuilds/Mac`) |
@@ -36,6 +37,10 @@ Run only one Unreal process at a time (8 GB RAM).
 - The packaged app is sandboxed, so its saved files (screenshots, profiler CSVs) land in `~/Library/Containers/com.YourCompany.CedarLodge/Data/Library/Application Support/Epic/CedarLodge/Saved/`.
 - Launch packaged Mac apps with `open`; running the binary inside the bundle directly breaks path detection.
 - The full UE 5.8 Python API is in `Intermediate/PythonStub/unreal.py` (Python developer mode is on); `Saved/unreal_api.txt` is a one-line-per-class dump from `Scripts/dump_api.py`.
+
+## Startup camera fix (C++)
+
+`Source/CedarLodge/CedarPlayerController` is the project's only C++. On Mac, capturing the mouse warps the cursor to the viewport centre, and the warp arrived as one huge look delta that pitched the camera straight up or down at startup. The controller ignores look input for 1 s and at least 30 frames after the first frame, and again after the app regains focus. It also clamps camera pitch to -70..50 degrees. The packaged log (`~/Library/Containers/com.YourCompany.CedarLodge/Data/Library/Logs/CedarLodge/CedarLodge.log`) prints `CEDAR_CAMERA` lines at 0.5, 2, 5 and 12 s with the pitch and the amount of dropped look input.
 
 ## Coordinates
 

@@ -3,6 +3,13 @@
 	"EngineAssociation": "5.8",
 	"Category": "",
 	"Description": "Cedar Lodge rebuilt in Unreal Engine (original map from Midtown Strike).",
+	"Modules": [
+		{
+			"Name": "CedarLodge",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	],
 	"Plugins": [
 		{
 			"Name": "ModelingToolsEditorMode",
