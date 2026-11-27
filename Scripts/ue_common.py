@@ -122,10 +122,34 @@ def get_pickup_cameras():
     return cams
 
 
+PLANT_VIEW_MODELS = ("bush0", "fern0", "fern1")
+PLANT_VIEW_DIST_M = 2.2
+PLANT_VIEW_EYE_H_M = 1.3
+
+
+def get_plant_cameras(lodge_data):
+    """Close-ups of the bush/fern nearest the first spawn, for checking foliage materials (CAPTURE_SET=plants)."""
+    sx, sz = (float(v) for v in lodge_data["spawns"][0][0][:2])
+    cams = []
+    for model in PLANT_VIEW_MODELS:
+        items = [b for b in lodge_data["foliage"]["bushes"] if b["model"] == model]
+        if not items:
+            continue
+        p = min(items, key=lambda b: (b["x"] - sx) ** 2 + (b["z"] - sz) ** 2)
+        dx, dz = sx - p["x"], sz - p["z"]
+        n = max(1e-3, math.hypot(dx, dz))
+        eye = [p["x"] + dx / n * PLANT_VIEW_DIST_M, p["y"] + PLANT_VIEW_EYE_H_M, p["z"] + dz / n * PLANT_VIEW_DIST_M]
+        cams.append({"name": f"plant_{model}", "eye_game": eye, "target_game": [p["x"], p["y"] + 0.3, p["z"]], "hfov": 60.0})
+    return cams
+
+
 def get_capture_cameras(lodge_data):
     """Exact 4 reference views from midtown-strike/tools/capture_views.mjs + src/game/player.js."""
-    if os.environ.get("CAPTURE_SET", "").lower() == "pickup":
+    capture_set = os.environ.get("CAPTURE_SET", "").lower()
+    if capture_set == "pickup":
         return get_pickup_cameras()
+    if capture_set == "plants":
+        return get_plant_cameras(lodge_data)
     sp = lodge_data["spawns"][0][0]
     px, pz = float(sp[0]), float(sp[1])
     hdict = lodge_data["height"]

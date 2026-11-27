@@ -48,7 +48,7 @@ Bushes and ferns use free Quixel Megascans plants: Downy Willow, Lady Fern and B
 - Bilberry
 - Nordic Forest Tree Trunk Spruce Large
 
-Then run `rebuild.sh`. Without them, the build keeps the game's original bush and fern meshes, and `CEDAR_NO_MEGASCANS=1 zsh Scripts/rebuild.sh` forces that.
+Then run `rebuild.sh`. The build also flags the Megascans parent materials for instanced meshes. Quixel ships them without that flag; the editor patches it on the fly, but the packaged game drew every plant in grey default material without it. Without them, the build keeps the game's original bush and fern meshes, and `CEDAR_NO_MEGASCANS=1 zsh Scripts/rebuild.sh` forces that.
 
 Performance tuning, measured against a build without Megascans (packaged, 1280x720, alternating runs):
 - The first version cost +1.6 ms GPU, about 54 vs 59 fps. The cost was leaf overdraw near the camera, not draw calls.

@@ -98,7 +98,32 @@ def load_megascans_set():
     if stump is not None:
         _disable_nanite(stump)
     ground = _pick_variants(_list_meshes(f"{FAB_PLANTS}/{GROUND_COVER_FOLDER}"), MAX_GROUND_VARIANTS)
+    used = [m for meshes in plants.values() for m in meshes] + ground + ([stump] if stump else [])
+    _ensure_instanced_usage(used)
     return {"plants": plants, "ground": ground, "stump": stump}
+
+
+def _ensure_instanced_usage(meshes):
+    """Flags the Megascans parent materials for instanced static meshes.
+
+    Quixel's M_MS_Foliage / M_MS_Billboard ship without this usage flag. The editor patches it on the fly, but a
+    cooked game cannot, so every HISM plant rendered with Unreal's grey default material in the packaged build.
+    """
+    lib = unreal.MaterialEditingLibrary
+    usage = unreal.MaterialUsage.MATUSAGE_INSTANCED_STATIC_MESHES
+    fixed = []
+    for sm in meshes:
+        for slot in sm.get_editor_property("static_materials"):
+            mi = slot.get_editor_property("material_interface")
+            base = mi.get_base_material() if mi is not None else None
+            if base is None or lib.has_material_usage(base, usage):
+                continue
+            lib.set_material_usage(base, usage)
+            if not unreal.EditorAssetLibrary.save_asset(base.get_path_name(), only_if_is_dirty=False):
+                raise RuntimeError(f"Could not save {base.get_path_name()} after setting its instanced-mesh usage")
+            fixed.append(base.get_name())
+    if fixed:
+        unreal.log_warning(f"CEDAR: set InstancedStaticMeshes usage on {sorted(set(fixed))}")
 
 
 def _pick_variants(meshes, limit):
