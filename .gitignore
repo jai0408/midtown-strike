@@ -21,3 +21,8 @@ __pycache__/
 *.pyc
 Build/
 Content/CedarLodge/
+# Fab / Megascans assets: added per machine via Window > Fab (licence forbids redistribution)
+Content/Fab/
+# Editor-generated per-user content
+Content/Collections/
+Content/Developers/

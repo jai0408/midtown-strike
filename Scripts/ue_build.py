@@ -10,6 +10,7 @@ import ue_common as uc
 import ue_lighting as ul
 import ue_materials as um
 import ue_controller
+import ue_megascans
 
 SCENERY_DIR = "/Game/CedarLodge/Scenery"
 FOLIAGE_DIR = "/Game/CedarLodge/Foliage"
@@ -129,51 +130,57 @@ def _spawn_scenery(actor_sub, scenery_manifest, scenery_meshes):
     return len(scenery_manifest["meshes"])
 
 
-def _spawn_foliage(actor_sub, lodge_data, fol_meshes):
+def _new_hism(actor_sub, label, sm, cast_shadow, cull_cm, collide=False):
+    """Spawns a static Actor holding one HISM of `sm` and returns the HISM component."""
+    sds = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)
+    act = actor_sub.spawn_actor_from_class(unreal.Actor, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
+    act.set_actor_label(f"HISM_{label}")
+    act.set_folder_path("Foliage")
+    if act.root_component is None:
+        # Prime DefaultSceneRoot with a Movable SceneComponent first so we can mark it STATIC before attaching HISM.
+        h0 = sds.k2_gather_subobject_data_for_instance(act)
+        sp_params = unreal.AddNewSubobjectParams()
+        sp_params.set_editor_property("parent_handle", h0[0])
+        sp_params.set_editor_property("new_class", unreal.SceneComponent)
+        sds.add_new_subobject(sp_params)
+    if act.root_component is not None:
+        act.root_component.set_mobility(unreal.ComponentMobility.STATIC)
+    handles = sds.k2_gather_subobject_data_for_instance(act)
+    params = unreal.AddNewSubobjectParams()
+    params.set_editor_property("parent_handle", handles[0])
+    params.set_editor_property("new_class", unreal.HierarchicalInstancedStaticMeshComponent)
+    sub_handle, fail_reason = sds.add_new_subobject(params)
+    data = unreal.SubobjectDataBlueprintFunctionLibrary.get_data(sub_handle)
+    hism = unreal.SubobjectDataBlueprintFunctionLibrary.get_associated_object(data)
+    if hism is None:
+        raise RuntimeError(f"HISM attach failed for {label}: {fail_reason}")
+    parent = hism.get_attach_parent()
+    if parent is not None:
+        parent.set_mobility(unreal.ComponentMobility.STATIC)
+    hism.set_mobility(unreal.ComponentMobility.STATIC)
+    hism.set_static_mesh(sm)
+    hism.set_cast_shadow(cast_shadow)
+    hism.set_editor_property("cast_contact_shadow", False)
+    hism.set_editor_property("cast_shadow_as_two_sided", False)
+    hism.set_cull_distances(cull_cm[0], cull_cm[1])
+    if not collide:
+        hism.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+    return hism
+
+
+def _spawn_foliage(actor_sub, lodge_data, fol_meshes, skip_models=frozenset()):
     grouped = {}
     for item in lodge_data["foliage"]["trees"] + lodge_data["foliage"]["bushes"]:
-        grouped.setdefault(item["model"], []).append(item)
-    sds = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)
+        if item["model"] not in skip_models:
+            grouped.setdefault(item["model"], []).append(item)
     hism_map = {}
     total = 0
     for mname, items in sorted(grouped.items()):
         sm = fol_meshes.get(mname)
         if sm is None:
             continue
-        cls = items[0]["cls"]
-        act = actor_sub.spawn_actor_from_class(unreal.Actor, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
-        act.set_actor_label(f"HISM_{mname}")
-        act.set_folder_path("Foliage")
-        if act.root_component is None:
-            # Prime DefaultSceneRoot with a Movable SceneComponent first so we can mark it STATIC before attaching HISM.
-            h0 = sds.k2_gather_subobject_data_for_instance(act)
-            sp_params = unreal.AddNewSubobjectParams()
-            sp_params.set_editor_property("parent_handle", h0[0])
-            sp_params.set_editor_property("new_class", unreal.SceneComponent)
-            sds.add_new_subobject(sp_params)
-        if act.root_component is not None:
-            act.root_component.set_mobility(unreal.ComponentMobility.STATIC)
-        handles = sds.k2_gather_subobject_data_for_instance(act)
-        params = unreal.AddNewSubobjectParams()
-        params.set_editor_property("parent_handle", handles[0])
-        params.set_editor_property("new_class", unreal.HierarchicalInstancedStaticMeshComponent)
-        sub_handle, fail_reason = sds.add_new_subobject(params)
-        data = unreal.SubobjectDataBlueprintFunctionLibrary.get_data(sub_handle)
-        hism = unreal.SubobjectDataBlueprintFunctionLibrary.get_associated_object(data)
-        if hism is None:
-            raise RuntimeError(f"HISM attach failed for {mname}: {fail_reason}")
-        parent = hism.get_attach_parent()
-        if parent is not None:
-            parent.set_mobility(unreal.ComponentMobility.STATIC)
-        hism.set_mobility(unreal.ComponentMobility.STATIC)
-        hism.set_static_mesh(sm)
-        hism.set_cast_shadow(cls == "tree")
-        hism.set_editor_property("cast_contact_shadow", False)
-        hism.set_editor_property("cast_shadow_as_two_sided", False)
-        if cls == "tree":
-            hism.set_cull_distances(24000, 32000)
-        else:
-            hism.set_cull_distances(3200, 4800)
+        is_tree = items[0]["cls"] == "tree"
+        hism = _new_hism(actor_sub, mname, sm, is_tree, (24000, 32000) if is_tree else (3200, 4800), collide=True)
         for it in items:
             pos = uc.game_to_ue_pos(it["x"], it["y"], it["z"])
             rot = unreal.Rotator(pitch=0.0, yaw=uc.game_to_ue_yaw_deg(it["rotY"]), roll=0.0)
@@ -299,7 +306,14 @@ def run():
             raise RuntimeError(f"Failed to create level {uc.MAP_PATH}")
 
     n_scenery = _spawn_scenery(actor_sub, scenery_manifest, scenery_meshes)
-    n_hism, n_inst, hism_map = _spawn_foliage(actor_sub, lodge_data, fol_meshes)
+    mega = ue_megascans.load_megascans_set()
+    swapped = frozenset(ue_megascans.PLANT_SWAPS) if mega else frozenset()
+    n_hism, n_inst, hism_map = _spawn_foliage(actor_sub, lodge_data, fol_meshes, skip_models=swapped)
+    if mega:
+        new_hism = lambda label, sm, shadow, cull, collide: _new_hism(actor_sub, label, sm, shadow, cull, collide)
+        m_hism, m_inst = ue_megascans.spawn_megascans(lodge_data, fol_manifest, mega, new_hism)
+        n_hism += m_hism
+        n_inst += m_inst
     ul.spawn_water(actor_sub, lodge_data["water"], mat_insts["water"])
     ul.spawn_atmosphere_and_interior(actor_sub, lodge_data["sun"]["dir"])
     n_cols = _spawn_gameplay_and_colliders(actor_sub, lodge_data)

@@ -38,6 +38,26 @@ Run only one Unreal process at a time (8 GB RAM).
 - Launch packaged Mac apps with `open`; running the binary inside the bundle directly breaks path detection.
 - The full UE 5.8 Python API is in `Intermediate/PythonStub/unreal.py` (Python developer mode is on); `Saved/unreal_api.txt` is a one-line-per-class dump from `Scripts/dump_api.py`.
 
+## Megascans foliage (Fab)
+
+Bushes and ferns use free Quixel Megascans plants: Downy Willow, Lady Fern and Bracken Fern, plus Bilberry ground cover and Nordic spruce stumps. `Scripts/ue_megascans.py` places them at the game's own bush and fern positions. They are not in git: the Fab licence forbids redistributing the raw assets, so `Content/Fab/` is ignored. On a new machine, open the project in the editor, sign in under **Window > Fab**, and add these at **Medium** quality:
+
+- Downy Willow
+- Lady Fern
+- Bracken Fern
+- Bilberry
+- Nordic Forest Tree Trunk Spruce Large
+
+Then run `rebuild.sh`. Without them, the build keeps the game's original bush and fern meshes, and `CEDAR_NO_MEGASCANS=1 zsh Scripts/rebuild.sh` forces that.
+
+Performance tuning, measured against a build without Megascans (packaged, 1280x720, alternating runs):
+- The first version cost +1.6 ms GPU, about 54 vs 59 fps. The cost was leaf overdraw near the camera, not draw calls.
+- The tuning that recovered it:
+  - Keep the lightest variants (Downy Willow VarA/D/E are 10-20x heavier meshes).
+  - Skip LOD0, but never force a plant onto its billboard LOD.
+  - Animate wind only within 12 m of the camera.
+- Result: +0.4 ms, median 57.8-59.2 fps vs 58.5-59.1 for the control.
+
 ## Startup camera fix (C++)
 
 `Source/CedarLodge/CedarPlayerController` is the project's only C++. On Mac, capturing the mouse warps the cursor to the viewport centre, and the warp arrived as one huge look delta that pitched the camera straight up or down at startup. The controller ignores look input for 1 s and at least 30 frames after the first frame, and again after the app regains focus. It also clamps camera pitch to -70..50 degrees. The packaged log (`~/Library/Containers/com.YourCompany.CedarLodge/Data/Library/Logs/CedarLodge/CedarLodge.log`) prints `CEDAR_CAMERA` lines at 0.5, 2, 5 and 12 s with the pitch and the amount of dropped look input.
