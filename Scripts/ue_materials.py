@@ -4,6 +4,7 @@ import unreal
 import ue_common as uc
 import ue_env_materials as uem
 import ue_fab_surfaces as ufs
+import ue_hillside as uh
 
 MAT_DIR = "/Game/CedarLodge/Materials"
 TEX_GAME_DIR = "/Game/CedarLodge/Textures"
@@ -250,6 +251,9 @@ def build_all_materials(scenery_manifest):
             instances[mname] = _make_mi("MI_mountain", m_mountain, textures={"RockTex": rock_alb, "RockTex2": rock_alb, "RockStrataTex": tex_map["rock_albedo.png"], "RockStreakTex": tex_map["rock_albedo.png"], "RockNormal": rock_nrm})
         elif mname == "terrain":
             instances[mname] = _make_mi("MI_terrain", m_terrain)
+        elif mname == "ground" and "forest_floor" in fab and "rock" in fab:
+            m_hill = uh.build_hillside_master(fab["forest_floor"]["albedo"], fab["forest_floor"]["normal"], fab["rock"]["albedo"], fab["rock"]["normal"])
+            instances[mname] = _make_mi("MI_ground", m_hill)
         elif mname in ("glass", "glass_dark"):
             is_dark = mname == "glass_dark"
             tint = (0.06, 0.11, 0.16, 1.0) if is_dark else (0.72, 0.84, 0.90, 1.0)

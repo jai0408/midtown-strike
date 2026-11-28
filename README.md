@@ -68,6 +68,13 @@ Performance tuning, measured against a build without Megascans (packaged, 1280x7
   - `capture.sh` fails if any material fails to compile.
   - `_make_mi` clears old overrides on every build.
 
+## Lake hillsides
+
+`Scripts/ue_hillside.py` covers the outer `ground` mesh (the slopes around the lake), which had a flat grass texture.
+- **M_LodgeHillside:** Mossy Forest Floor projected from above on gentle slopes, and Rock Cliff projected sideways on faces steeper than about 52-60 degrees, so steep banks don't stretch. Two rock scales (10 m and 23 m) hide the tiling, a 60 m brightness variation breaks up large areas, and the band just above the water is darker. Mesh vertex colour isn't used, because the glTF import drops it. Without the Fab surfaces, `MI_ground` keeps the game texture.
+- **Trees:** about 90 extra conifers in the existing spruce and pine HISMs, so no new draw calls. They go mostly on the two lake flanks, with the rest on the outer ridges. Placement is deterministic and stays off the playable area, the water and slopes over 48 degrees, at least 6 m from other trees. Each tree is sunk 60 cm into the slope.
+- **Cost:** about 1 ms GPU per frame (A/B ×3 on battery: 35.0 → 36.0 ms).
+
 ## Startup camera fix (C++)
 
 `Source/CedarLodge/CedarPlayerController` is the project's only C++. On Mac, capturing the mouse warps the cursor to the viewport centre, and the warp arrived as one huge look delta that pitched the camera straight up or down at startup. The controller ignores look input for 1 s and at least 30 frames after the first frame, and again after the app regains focus. It also clamps camera pitch to -70..50 degrees. The packaged log (`~/Library/Containers/com.YourCompany.CedarLodge/Data/Library/Logs/CedarLodge/CedarLodge.log`) prints `CEDAR_CAMERA` lines at 0.5, 2, 5 and 12 s with the pitch and the amount of dropped look input.

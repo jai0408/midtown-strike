@@ -11,6 +11,7 @@ import ue_lighting as ul
 import ue_materials as um
 import ue_controller
 import ue_megascans
+import ue_hillside
 
 SCENERY_DIR = "/Game/CedarLodge/Scenery"
 FOLIAGE_DIR = "/Game/CedarLodge/Foliage"
@@ -324,6 +325,8 @@ def run():
     world = ue_sub.get_editor_world() if ue_sub is not None else unreal.EditorLevelLibrary.get_editor_world()
     _verify_ground_traces(world, lodge_data)
     n_inst += ul.add_far_shore_trees(world, hism_map, _unpack_hit)
+    if mega:
+        n_inst += ue_hillside.add_bank_trees(world, hism_map, _unpack_hit, lodge_data)
 
     unreal.EditorAssetLibrary.save_directory("/Game/CedarLodge", only_if_is_dirty=False, recursive=True)
     controller_cls = ue_controller.ensure_cedar_controller()
