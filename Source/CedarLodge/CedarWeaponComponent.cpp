@@ -10,9 +10,11 @@
 namespace
 {
 	const FName HandSocket(TEXT("hand_r"));
-	const FName HeadBone(TEXT("head"));
+	const FName HeadshotBone(TEXT("head"));
 	constexpr float KnifeRadiusCm = 30.f;
-	constexpr float GunMeshScale = 100.f;   // weapon glTFs are authored in metres
+	constexpr float GunMeshScale = 1.f;     // the glTF importer already converts metres to centimetres
+	// hand_r points its X axis along the fingers; this turns the barrel (+X in Scripts/decimate_weapons.py) forward.
+	const FRotator HandToWeapon(0.f, 90.f, 0.f);
 }
 
 UCedarWeaponComponent::UCedarWeaponComponent()
@@ -39,8 +41,10 @@ void UCedarWeaponComponent::InitLoadout(const TArray<UStaticMesh*>& WeaponMeshes
 		Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Comp->SetCastShadow(false);   // the body already casts the soldier's shadow; saves phone shadow cost
 		Comp->SetRelativeScale3D(FVector(GunMeshScale));
+		Comp->SetRelativeRotation(HandToWeapon);
 		Comp->RegisterComponent();
 		Comp->AttachToComponent(Owner->GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, HandSocket);
+		Comp->SetRelativeRotation(HandToWeapon);   // snapping resets the relative transform
 		MeshComponents.Add(Comp);
 	}
 	ResetAmmo();
@@ -240,7 +244,7 @@ void UCedarWeaponComponent::ApplyDamageToHit(const FHitResult& Hit, const FCedar
 	{
 		return;   // no friendly fire
 	}
-	const bool bHeadshot = Hit.BoneName == HeadBone;
+	const bool bHeadshot = Hit.BoneName == HeadshotBone;
 	float Falloff = 1.f;
 	if (DistanceCm > Spec.FalloffStartCm && Spec.RangeCm > Spec.FalloffStartCm)
 	{

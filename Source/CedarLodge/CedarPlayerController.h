@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
+#include "CedarMenuHost.h"
 #include "CedarPlayerController.generated.h"
 
 /**
@@ -11,7 +12,7 @@
  * Also clamps the camera pitch so it can never look straight up or down at the character.
  */
 UCLASS()
-class CEDARLODGE_API ACedarPlayerController : public APlayerController
+class CEDARLODGE_API ACedarPlayerController : public APlayerController, public ICedarMenuHost
 {
 	GENERATED_BODY()
 
@@ -21,6 +22,14 @@ public:
 	virtual void AddPitchInput(float Val) override;
 	virtual void AddYawInput(float Val) override;
 	virtual void PlayerTick(float DeltaTime) override;
+
+	// ICedarMenuHost (CedarPlayerMenu.cpp)
+	virtual void MenuStartMatch(ECedarDifficulty Difficulty) override;
+	virtual void MenuReturnToMain() override;
+	virtual void MenuOpenControlsEditor() override;
+	virtual void MenuApplySettings(const FCedarPlayerSettings& InSettings) override;
+	virtual FCedarPlayerSettings MenuGetSettings() const override { return Settings; }
+	virtual bool MenuIsMatchOver() const override;
 
 protected:
 	virtual void BeginPlay() override;
@@ -51,6 +60,22 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<class UCedarTouchOverlay> TouchOverlay;
+
+	// Menu flow (CedarPlayerMenu.cpp)
+	void CreateMenu();
+	void UpdateMenuFlow();
+	void ApplySettingsToPawn() const;
+	void ApplyGraphics() const;
+	void SetMenuInputMode(bool bMenu);
+	UPROPERTY()
+	TObjectPtr<class UCedarMainMenu> Menu;
+	FCedarPlayerSettings Settings;
+	bool bEditingControls = false;
+	bool bPostMatchShown = false;
+	/** -CedarShot=<seconds>: save a screenshot with UI at that play time, then quit (headless visual checks). */
+	void UpdateTestShot();
+	float TestShotAtS = 0.f;
+	bool bTestShotTaken = false;
 	void LogStartupRotation(float PrevElapsed);
 
 	double LookGraceEndTime = 0.0;

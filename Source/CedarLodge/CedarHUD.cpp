@@ -11,7 +11,7 @@
 
 namespace
 {
-	constexpr float ReferenceHeight = 1080.f;
+	constexpr float ReferenceHeight = 540.f;   // engine fonts are small bitmaps: scale 2x at 1080p
 	constexpr float HitMarkerS = 0.25f;
 	const FLinearColor AlphaColor(0.35f, 0.75f, 1.f);
 	const FLinearColor BravoColor(1.f, 0.4f, 0.3f);
@@ -28,9 +28,9 @@ void ACedarHUD::DrawHUD()
 	Super::DrawHUD();
 	const ACedarTDMGameMode* Mode = GetWorld()->GetAuthGameMode<ACedarTDMGameMode>();
 	const ACedarCharacter* Me = Cast<ACedarCharacter>(GetOwningPawn());
-	if (Mode == nullptr)
+	if (Mode == nullptr || !Mode->HasMatchStarted())
 	{
-		return;
+		return;   // the main menu is showing
 	}
 	DrawScore(Mode);
 	DrawFeed(Mode);

@@ -243,10 +243,19 @@ void ACedarCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 {
 	Super::SetupPlayerInputComponent(Input);
 	// Plain key bindings for testing on the Mac; the phone uses UCedarTouchOverlay.
-	Input->BindAxisKey(EKeys::W, this, &ACedarCharacter::KeyW);
-	Input->BindAxisKey(EKeys::S, this, &ACedarCharacter::KeyS);
-	Input->BindAxisKey(EKeys::A, this, &ACedarCharacter::KeyA);
-	Input->BindAxisKey(EKeys::D, this, &ACedarCharacter::KeyD);
+	// W/A/S/D are buttons, not 1D axes (BindAxisKey on them trips an engine ensure): track press and release.
+	const TPair<FKey, float*> MoveKeys[] = { { EKeys::W, &KeyForwardValue }, { EKeys::S, &KeyBackValue },
+		{ EKeys::A, &KeyLeftValue }, { EKeys::D, &KeyRightValue } };
+	for (const TPair<FKey, float*>& K : MoveKeys)
+	{
+		float* Value = K.Value;
+		FInputKeyBinding Press(FInputChord(K.Key), IE_Pressed);
+		Press.KeyDelegate.GetDelegateForManualSet().BindLambda([Value]() { *Value = 1.f; });
+		Input->KeyBindings.Add(Press);
+		FInputKeyBinding Release(FInputChord(K.Key), IE_Released);
+		Release.KeyDelegate.GetDelegateForManualSet().BindLambda([Value]() { *Value = 0.f; });
+		Input->KeyBindings.Add(Release);
+	}
 	Input->BindAxisKey(EKeys::MouseX, this, &ACedarCharacter::MouseYaw);
 	Input->BindAxisKey(EKeys::MouseY, this, &ACedarCharacter::MousePitch);
 	Input->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &ACedarCharacter::FirePressed);

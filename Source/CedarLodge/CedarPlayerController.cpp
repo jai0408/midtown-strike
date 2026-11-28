@@ -39,6 +39,7 @@ void ACedarPlayerController::BeginPlay()
 	ApplyPitchLimits();
 	ShowMobileSkyDome();
 	CreateTouchControls();
+	CreateMenu();
 }
 
 void ACedarPlayerController::CreateTouchControls()
@@ -94,6 +95,7 @@ void ACedarPlayerController::OnPossess(APawn* InPawn)
 	Super::OnPossess(InPawn);
 	StartLookGrace();
 	ApplyPitchLimits();
+	ApplySettingsToPawn();   // every respawn is a new pawn
 }
 
 void ACedarPlayerController::PlayerTick(float DeltaTime)
@@ -109,6 +111,7 @@ void ACedarPlayerController::PlayerTick(float DeltaTime)
 	bWasAppActive = bAppActive;
 
 	Super::PlayerTick(DeltaTime);
+	UpdateMenuFlow();
 
 	if (LookGraceFramesLeft > 0)
 	{

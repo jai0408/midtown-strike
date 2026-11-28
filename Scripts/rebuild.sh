@@ -7,6 +7,7 @@ P="$(cd "$(dirname "$0")/.." && pwd)"
 E="/Users/Shared/Epic Games/UE_5.8/Engine/Binaries/Mac"
 python3 "$P/Scripts/make_clouds.py" || exit 1   # sky cloud texture (deterministic, numpy)
 python3 "$P/Scripts/make_ground_masks.py" || exit 1   # forest-floor + shoreline masks for the terrain
+python3 "$P/Scripts/make_cover_points.py" || exit 1  # bot cover points (SourceAssets/cover_points.json)
 rm -f "$P/Content/Maps/L_CedarLodge.umap"
 rm -rf "$P/Content/__ExternalActors__/Maps/L_CedarLodge" "$P/Content/__ExternalObjects__/Maps/L_CedarLodge"
 timeout 3000 "$E/UnrealEditor-Cmd" "$P/CedarLodge.uproject" -run=pythonscript -script="$P/Scripts/ue_build.py" \

@@ -57,6 +57,7 @@ void ACedarTDMGameMode::ReadOptions()
 		}
 	}
 	FParse::Value(FCommandLine::Get(), TEXT("CedarAutoTest="), AutoTestSeconds);
+	bQuickStart = FParse::Param(FCommandLine::Get(), TEXT("CedarQuickStart"));
 }
 
 void ACedarTDMGameMode::StartPlay()
@@ -70,7 +71,24 @@ void ACedarTDMGameMode::StartPlay()
 		UE_LOG(LogCedarMatch, Error, TEXT("CEDAR_MATCH no ACedarMapInfo with spawns in the level; rebuild the map"));
 		return;
 	}
+	// Normally the main menu starts the match; tests start straight away.
+	if (AutoTestSeconds > 0.f || bQuickStart)
+	{
+		BeginMatch(Difficulty);
+	}
+}
+
+void ACedarTDMGameMode::BeginMatch(ECedarDifficulty InDifficulty)
+{
+	if (MapInfo == nullptr)
+	{
+		return;
+	}
+	ClearMatch();
+	Difficulty = InDifficulty;
 	MatchStartTime = GetWorld()->GetTimeSeconds();
+	NextAutoTestLog = 0.0;
+	bMatchStarted = true;
 	CreateSlots();
 	for (int32 i = 0; i < Slots.Num(); ++i)
 	{
@@ -78,6 +96,36 @@ void ACedarTDMGameMode::StartPlay()
 	}
 	UE_LOG(LogCedarMatch, Warning, TEXT("CEDAR_MATCH started difficulty=%d autotest=%.0f cover=%d patrol=%d"),
 		static_cast<int32>(Difficulty), AutoTestSeconds, MapInfo->CoverPoints.Num(), MapInfo->PatrolPoints.Num());
+}
+
+void ACedarTDMGameMode::ClearMatch()
+{
+	GetWorldTimerManager().ClearAllTimersForObject(this);   // pending respawns belong to the old match
+	for (FCedarSlot& Slot : Slots)
+	{
+		if (AController* C = Slot.Controller.Get())
+		{
+			C->UnPossess();
+			if (Cast<APlayerController>(C) == nullptr)
+			{
+				C->Destroy();
+			}
+		}
+	}
+	for (TActorIterator<ACedarCharacter> It(GetWorld()); It; ++It)
+	{
+		It->Destroy();   // living soldiers and corpses
+	}
+	Slots.Reset();
+	Soldiers.Reset();
+	Noises.Reset();
+	Feed.Reset();
+	CoverOwners.Reset();
+	TeamContactTime[0] = TeamContactTime[1] = -100.0;
+	Scores[0] = Scores[1] = Scores[2] = 0;
+	bMatchOver = false;
+	bMatchStarted = false;
+	Winner = ECedarTeam::None;
 }
 
 void ACedarTDMGameMode::CreateSlots()
@@ -304,6 +352,10 @@ void ACedarTDMGameMode::ReleaseCover(int32 Index, AController* Owner)
 
 float ACedarTDMGameMode::GetTimeLeft() const
 {
+	if (!bMatchStarted)
+	{
+		return CedarGame::MatchLengthS;
+	}
 	return FMath::Max(0.f, CedarGame::MatchLengthS - static_cast<float>(GetWorld()->GetTimeSeconds() - MatchStartTime));
 }
 
@@ -325,6 +377,10 @@ void ACedarTDMGameMode::Tick(float DeltaSeconds)
 	const double Now = GetWorld()->GetTimeSeconds();
 	Noises.RemoveAll([Now](const FCedarNoise& N) { return Now - N.Time > NoiseMemoryS; });
 	Feed.RemoveAll([Now](const FCedarFeedLine& F) { return Now - F.Time > FeedLifeS; });
+	if (!bMatchStarted)
+	{
+		return;
+	}
 	if (!bMatchOver && MapInfo && GetTimeLeft() <= 0.f)
 	{
 		const ECedarTeam Lead = Scores[0] == Scores[1] ? ECedarTeam::None

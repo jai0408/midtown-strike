@@ -50,6 +50,12 @@ public:
 	ACedarTDMGameMode();
 
 	virtual void StartPlay() override;
+
+	/** Clears any current match and starts a fresh 5v5 at the given difficulty (menu PLAY / PLAY AGAIN). */
+	void BeginMatch(ECedarDifficulty InDifficulty);
+	/** Removes every soldier and bot and stops the match (back to the main menu). */
+	void ClearMatch();
+	bool HasMatchStarted() const { return bMatchStarted; }
 	virtual void Tick(float DeltaSeconds) override;
 
 	// Reported by soldiers and weapons
@@ -101,6 +107,8 @@ private:
 	int32 Scores[3] = { 0, 0, 0 };
 	double MatchStartTime = 0.0;
 	bool bMatchOver = false;
+	bool bMatchStarted = false;
+	bool bQuickStart = false;
 	ECedarTeam Winner = ECedarTeam::None;
 	ECedarDifficulty Difficulty = ECedarDifficulty::Normal;
 	float AutoTestSeconds = 0.f;

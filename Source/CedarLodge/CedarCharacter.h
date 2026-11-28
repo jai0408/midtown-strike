@@ -69,10 +69,6 @@ private:
 	void SetFirstPerson(bool bEnable);
 
 	// Keyboard + mouse (Mac testing)
-	void KeyW(float Value) { KeyForwardValue = Value; }
-	void KeyS(float Value) { KeyBackValue = Value; }
-	void KeyA(float Value) { KeyLeftValue = Value; }
-	void KeyD(float Value) { KeyRightValue = Value; }
 	void MouseYaw(float Value);
 	void MousePitch(float Value);
 	void FirePressed() { TouchFire(true); }
