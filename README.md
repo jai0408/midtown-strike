@@ -23,6 +23,7 @@ open Build/CedarLodge.app
 | Playtest | `zsh Scripts/playtest.sh` | PIE check that the character stands and walks; `Saved/Captures/playtest/` |
 | Screenshots | `CAPTURE_MODE=offscreen zsh Scripts/capture.sh <tag>` | `Saved/Captures/<tag>/*.png` (6 views, off-screen SceneCapture2D) |
 | Package | `zsh Scripts/package_mac.sh` | `Build/CedarLodge.app` (copied from `Saved/StagedBuilds/Mac`) |
+| Package Android | `zsh Scripts/package_android.sh [install]` | `Build/Android/CedarLodge-arm64.apk` (arm64, Vulkan, ASTC); `install` pushes it to the USB phone with adb |
 | Benchmark | `zsh Scripts/bench_packaged.sh` | FPS summary from the packaged game |
 
 Run only one Unreal process at a time (8 GB RAM).
