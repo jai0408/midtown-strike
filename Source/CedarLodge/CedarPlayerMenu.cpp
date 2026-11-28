@@ -6,6 +6,8 @@
 #include "CedarSettingsSave.h"
 #include "CedarTDMGameMode.h"
 #include "CedarTouchOverlay.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/CommandLine.h"
@@ -20,6 +22,10 @@ namespace
 	constexpr float MediumScreenPercentage = 85.f;
 	constexpr int32 LowShadowRes = 1024;
 	constexpr int32 MediumShadowRes = 1536;
+	// Menu backdrop: with no pawn the camera is the controller itself. Stand in the yard 30 m south of the lodge,
+	// looking at it (game (0, 3, 30) -> UE (0, 3000, 300); lodge centre is due -Y).
+	const FVector MenuViewLocation(0.f, 3000.f, 320.f);
+	const FRotator MenuViewRotation(-2.f, -90.f, 0.f);
 
 	void SetCVar(const TCHAR* Name, float Value)
 	{
@@ -68,6 +74,22 @@ void ACedarPlayerController::CreateMenu()
 
 void ACedarPlayerController::SetMenuInputMode(bool bMenu)
 {
+	if (bMenu && GetPawn() == nullptr)
+	{
+		// With no pawn the camera manager would sit at the world origin (inside the lodge); use a fixed camera.
+		if (MenuCamera == nullptr)
+		{
+			MenuCamera = GetWorld()->SpawnActor<ACameraActor>(MenuViewLocation, MenuViewRotation);
+			if (MenuCamera)
+			{
+				MenuCamera->GetCameraComponent()->SetConstraintAspectRatio(false);   // fill wide phone screens, no bars
+			}
+		}
+		if (MenuCamera)
+		{
+			SetViewTarget(MenuCamera);
+		}
+	}
 	bShowMouseCursor = bMenu;
 	if (bMenu)
 	{

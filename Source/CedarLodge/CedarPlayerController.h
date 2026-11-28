@@ -69,6 +69,8 @@ private:
 	void SetMenuInputMode(bool bMenu);
 	UPROPERTY()
 	TObjectPtr<class UCedarMainMenu> Menu;
+	UPROPERTY()
+	TObjectPtr<class ACameraActor> MenuCamera;   // scenic view behind the menu while no soldier is possessed
 	FCedarPlayerSettings Settings;
 	bool bEditingControls = false;
 	bool bPostMatchShown = false;

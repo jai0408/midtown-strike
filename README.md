@@ -25,6 +25,21 @@ open Build/CedarLodge.app
 | Package | `zsh Scripts/package_mac.sh` | `Build/CedarLodge.app` (copied from `Saved/StagedBuilds/Mac`) |
 | Package Android | `zsh Scripts/package_android.sh [install]` | `Build/Android/CedarLodge-arm64.apk` (arm64, Vulkan, ASTC); `install` pushes it to the USB phone with adb |
 | Benchmark | `zsh Scripts/bench_packaged.sh` | FPS summary from the packaged game |
+| Weapon models | `/Applications/Blender.app/Contents/MacOS/Blender -b --python Scripts/decimate_weapons.py` | `SourceAssets/weapons/*.glb` (phone-sized, re-oriented, grip at origin) |
+| Bot match test | `zsh Scripts/autoplay_test.sh [Easy\|Normal\|Hard\|VeryHard] [seconds]` | Bots-only match in the Mac editor's game mode; `CEDAR_TEST` summary every 15 s (`Saved/autoplay_<difficulty>.log`) |
+| Game screenshot | `UnrealEditor CedarLodge.uproject /Game/Maps/L_CedarLodge -game -CedarShot=<s> [-CedarQuickStart] [-CedarTouch]` | `Saved/Screenshots/cedar_shot.png` with UI, then quits |
+
+## Gameplay (Team Deathmatch)
+
+Offline 5v5: you plus four bots (Alpha, Manny mannequins) against five bots (Bravo, Quinn). First to 50 kills, or the leader after 10 minutes; respawn after 3.5 s at the safest team spawn. All C++ in `Source/CedarLodge`:
+- **Soldier** (`CedarCharacter`): 100 HP that regenerates 5 s after the last hit; armor (only from pickups, not placed yet) soaks 65% of body and 35% of head damage. Third-person over the shoulder, aim-down-sights zoom, VIEW toggles first person. Touch aim assist slows the crosshair within 4 degrees of an enemy.
+- **Weapons** (`CedarWeaponComponent`, tuning in `CedarGameData.cpp`): hitscan rifle (auto), pistol, sniper (scoped zoom), knife; headshots x2, falloff, recoil, reloads (auto-reload when empty).
+- **Bots** (`CedarAIController` + `CedarAITactics.cpp`): hand-built soldier tactics planned with Antigravity. Sight (range, field of view, line of sight) and hearing (gunshots); a reaction delay; aim error that settles while tracking; disciplined bursts; cover from 246 baked cover points (`Scripts/make_cover_points.py`) with peeking and ducking to reload; flanking; suppressing the last known position; hunting; falling back to regenerate; squad roles (assault, flanker, overwatch with the sniper, support); shared contact reports and radio callouts by zone. Four presets in `CedarGameData.cpp`; measured in bots-only 90 s matches: Easy 16 kills (about 7% hit rate), Normal about 26, Very Hard 40 (about 17%).
+- **Map data** (`CedarMapInfo`, placed by `Scripts/ue_gameplay.py`): team spawns, 30 named patrol points (zones), cover points, soldier and weapon assets (so they cook into the APK). Bots path on a navmesh built at load (`RecastNavMesh RuntimeGeneration=Dynamic`).
+- **Touch controls** (`CedarTouchOverlay`, built by Antigravity): floating move stick, look anywhere on the right, FIRE (drag it to aim while firing), AIM, CROUCH, JUMP, RELOAD, SWAP, KNIFE, VIEW, full multi-touch. CONTROLS in the menu opens the layout editor: drag any control anywhere, pinch to resize, DONE saves (`CedarTouchLayoutSave`).
+- **Menu** (`CedarMainMenu`, built by Antigravity; flow in `CedarPlayerMenu.cpp`): difficulty picker, PLAY, SETTINGS (look sensitivity, aim assist, graphics Low/Medium/High), CONTROLS; after a match PLAY AGAIN / MENU over the scoreboard. Settings persist (`CedarSettingsSave`).
+- **Mac keys**: WASD, mouse look, left click fire, right click aim, R reload, Q swap, E knife, C crouch, Space jump, V view.
+- **Not done yet**: armor pickups on the map, rifle/pistol animation sets (soldiers use the unarmed locomotion and hold the gun in the right hand), weapon sounds and muzzle flashes, the TacticalSoldier model (still mannequins).
 
 Run only one Unreal process at a time (8 GB RAM).
 
