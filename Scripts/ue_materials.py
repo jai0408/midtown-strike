@@ -250,7 +250,7 @@ def build_all_materials(scenery_manifest):
             continue
         aname = "T_" + os.path.splitext(fn)[0]
         is_nrm = fn.endswith("_normal.png")
-        is_lin = fn.endswith("_orm.png") or fn in ("terrain_splat.png", "water_depth.png", "sky_clouds.png")
+        is_lin = fn.endswith("_orm.png") or fn in ("terrain_splat.png", "water_depth.png", "sky_clouds.png", "ground_masks.png")
         tex = uc.import_texture(os.path.join(uc.TEX_DIR, fn), TEX_GAME_DIR, aname, is_normal=is_nrm, is_linear=is_lin)
         if fn == "car_palette_albedo.png":
             tex.set_editor_property("srgb", True)
@@ -258,7 +258,7 @@ def build_all_materials(scenery_manifest):
             tex.set_editor_property("mip_gen_settings", unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS)
             tex.set_editor_property("filter", unreal.TextureFilter.TF_NEAREST)
             tex.modify(); unreal.EditorAssetLibrary.save_asset(tex.get_path_name(), only_if_is_dirty=False)
-        elif fn in ("terrain_splat.png", "water_depth.png"):
+        elif fn in ("terrain_splat.png", "water_depth.png", "ground_masks.png"):
             tex.set_editor_property("address_x", unreal.TextureAddress.TA_CLAMP)
             tex.set_editor_property("address_y", unreal.TextureAddress.TA_CLAMP)
             tex.modify(); unreal.EditorAssetLibrary.save_asset(tex.get_path_name(), only_if_is_dirty=False)
@@ -269,7 +269,7 @@ def build_all_materials(scenery_manifest):
     tl_layers = {nm: (tex_map[f"tl_{nm}_albedo.png"], tex_map[f"tl_{nm}_normal.png"]) for nm in ("grass", "soil", "gravel", "rock")}
     fab = ufs.load_surfaces()
     tl_layers, terrain_look = ufs.terrain_layers(tl_layers, fab)
-    m_terrain = uem.build_terrain_master(tex_map["terrain_splat.png"], tex_map["terrain_albedo.png"], tex_map["terrain_orm.png"], tl_layers, terrain_look)
+    m_terrain = uem.build_terrain_master(tex_map["terrain_splat.png"], tex_map["terrain_albedo.png"], tex_map["terrain_orm.png"], tl_layers, terrain_look, tex_map.get("ground_masks.png"))
     m_glass = _build_glass_master()
     m_fol = _build_foliage_master(tex_map["fol_leaf_albedo.png"], tex_map["fol_leaf_normal.png"])
     m_water = uem.build_water_master(tex_map["water_depth.png"], tex_map["water_ripple_normal.png"])

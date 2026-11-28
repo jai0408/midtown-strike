@@ -172,8 +172,37 @@ DEFAULT_TERRAIN_LOOK = {
 }
 
 
-def build_terrain_master(splat_tex, macro_tex, macro_orm, layers, look=None):
-    """layers: {"grass"|"soil"|"gravel"|"rock": (albedo, normal)}, optional "gravel2" for the second gravel sample."""
+LITTER_BLEND = 0.85   # how far canopy ground turns to forest-floor litter (0.55 was barely visible in captures)
+LITTER_TINT = (0.72, 0.62, 0.50)   # browner duff: the scanned forest floor alone reads as green moss under shade
+MUD_BLEND = 0.7      # the wet shore band also turns to that duff (mud), so grass no longer runs into the water
+
+
+def _ground_mask_terms(mat, masks_tex, splat_uv, gravel_w, soil_alb, soil_nrm, rk_mac):
+    """Forest-floor and shoreline terms from ground_masks.png (see Scripts/make_ground_masks.py).
+
+    Returns (litter_or_mud_blend, duff_albedo, soil_nrm, albedo_mul, wet, ao_mul). Canopy litter skips the gravel yard.
+    """
+    gm = _tex(mat, "GroundMasks", masks_tex, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, -800, -560)
+    _connect(splat_uv, "", gm, "UVs")
+    MUL = unreal.MaterialExpressionMultiply
+    non_gravel = _op(mat, unreal.MaterialExpressionSubtract, (_c1(mat, 1.0, -600, -640), ""), (gravel_w, ""), -480, -640)
+    litter = _op(mat, MUL, (_op(mat, MUL, (gm, "R"), (_c1(mat, LITTER_BLEND, -600, -720), ""), -480, -720), ""), (non_gravel, ""), -360, -680)
+    soil_dark = _op(mat, MUL, soil_alb, (_c3(mat, LITTER_TINT, -600, -800), ""), -480, -800)
+    wet = _clamp(mat, (_op(mat, MUL, (gm, "G"), (_lerp(mat, (_c1(mat, 0.75, -600, -900), ""), (_c1(mat, 1.25, -600, -860), ""), (rk_mac, "R"), -480, -880), ""), -360, -880), ""), 0, 1, -240, -880)
+    canopy_d = _lerp(mat, (_c1(mat, 1.0, -240, -560), ""), (_c1(mat, 0.80, -240, -520), ""), (gm, "R"), -120, -560)
+    trunk_d = _lerp(mat, (_c1(mat, 1.0, -240, -480), ""), (_c1(mat, 0.72, -240, -440), ""), (gm, "B"), -120, -480)
+    wet_d = _lerp(mat, (_c1(mat, 1.0, -240, -400), ""), (_c1(mat, 0.55, -240, -360), ""), (wet, ""), -120, -400)
+    alb_mul = _op(mat, MUL, (_op(mat, MUL, (canopy_d, ""), (trunk_d, ""), 0, -520), ""), (wet_d, ""), 120, -460)
+    ao_c = _lerp(mat, (_c1(mat, 1.0, -240, -300), ""), (_c1(mat, 0.70, -240, -260), ""), (gm, "R"), -120, -300)
+    ao_t = _lerp(mat, (_c1(mat, 1.0, -240, -220), ""), (_c1(mat, 0.55, -240, -180), ""), (gm, "B"), -120, -220)
+    mud = _op(mat, MUL, (wet, ""), (_c1(mat, MUD_BLEND, -240, -960), ""), -120, -940)
+    blend = _clamp(mat, (_op(mat, unreal.MaterialExpressionAdd, (litter, ""), (mud, ""), 0, -800), ""), 0, 1, 120, -800)
+    return blend, soil_dark, soil_nrm, alb_mul, wet, _op(mat, MUL, (ao_c, ""), (ao_t, ""), 0, -260)
+
+
+def build_terrain_master(splat_tex, macro_tex, macro_orm, layers, look=None, masks_tex=None):
+    """layers: {"grass"|"soil"|"gravel"|"rock": (albedo, normal)}, optional "gravel2" for the second gravel sample.
+    masks_tex: optional ground_masks.png (canopy litter, wet shore, trunk-base darkening)."""
     look = {**DEFAULT_TERRAIN_LOOK, **(look or {})}
     mat = _get_or_create_mat("M_LodgeTerrain")
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_OPAQUE)
@@ -242,6 +271,15 @@ def build_terrain_master(splat_tex, macro_tex, macro_orm, layers, look=None):
     sum_nrm = _op(mat, unreal.MaterialExpressionAdd, (_op(mat, unreal.MaterialExpressionAdd, (wn[0], ""), (wn[1], ""), 680, 600), ""), (_op(mat, unreal.MaterialExpressionAdd, (wn[2], ""), (wn[3], ""), 680, 800), ""), 860, 700)
     sum_rgh = _op(mat, unreal.MaterialExpressionAdd, (_op(mat, unreal.MaterialExpressionAdd, (wr[0], ""), (wr[1], ""), 680, 1060), ""), (_op(mat, unreal.MaterialExpressionAdd, (wr[2], ""), (wr[3], ""), 680, 1200), ""), 860, 1120)
 
+    orm = _tex(mat, "MacroORM", macro_orm, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, 1140, 1180)
+    ao = (orm, "R")
+    if masks_tex is not None:
+        litter, soil_dark, soil_n, alb_mul, wet, ao_mul = _ground_mask_terms(mat, masks_tex, splat_uv, weights[2], (soil_alb, ""), (so_n, "RGB"), rk_mac)
+        sum_alb = _op(mat, unreal.MaterialExpressionMultiply, (_lerp(mat, (sum_alb, ""), (soil_dark, ""), (litter, ""), 980, 160), ""), (alb_mul, ""), 1100, 200)
+        sum_nrm = _lerp(mat, (sum_nrm, ""), soil_n, (litter, ""), 980, 700)
+        sum_rgh = _lerp(mat, (sum_rgh, ""), (_c1(mat, 0.28, 900, 1240), ""), (wet, ""), 980, 1160)
+        ao = (_op(mat, unreal.MaterialExpressionMultiply, (orm, "R"), (ao_mul, ""), 1280, 1180), "")
+
     macro = _tex(mat, "MacroTex", macro_tex, unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, 660, -140)
     macro_s = _clamp(mat, (_op(mat, unreal.MaterialExpressionMultiply, (macro, "RGB"), (_c1(mat, 1.45, 820, -140), ""), 960, -140), ""), 0.52, 1.15, 1100, -140)
     macro_m = _lerp(mat, (_c3(mat, (1.0, 1.0, 1.0), 1100, -20), ""), (macro_s, ""), (_c1(mat, 0.48, 1100, 70), ""), 1240, -40)
@@ -249,8 +287,7 @@ def build_terrain_master(splat_tex, macro_tex, macro_orm, layers, look=None):
     _connect_prop(sum_nrm, "", unreal.MaterialProperty.MP_NORMAL)
     _connect_prop(sum_rgh, "", unreal.MaterialProperty.MP_ROUGHNESS)
     _connect_prop(_c1(mat, 0.0, 1380, 920), "", unreal.MaterialProperty.MP_METALLIC)
-    orm = _tex(mat, "MacroORM", macro_orm, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, 1140, 1180)
-    _connect_prop(orm, "R", unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
+    _connect_prop(ao[0], ao[1], unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
 
     MEL.recompile_material(mat)
     unreal.EditorAssetLibrary.save_asset(f"{MAT_DIR}/M_LodgeTerrain", only_if_is_dirty=False)

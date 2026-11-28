@@ -83,6 +83,17 @@ Performance tuning, measured against a build without Megascans (packaged, 1280x7
 - **Capture:** `CAPTURE_SET=sun` shoots two views facing the sun, to check the light shafts.
 - **Cost:** about 1.3 ms GPU (A/B ×3 on battery: 35.4 → 36.7 ms).
 
+## Forest floor and shoreline
+
+- `Scripts/make_ground_masks.py` (run by `rebuild.sh`) bakes `ground_masks.png` from the tree list and the height field, using the same mapping as the terrain splat. It has three channels:
+  - **R, canopy:** the ground under each crown turns to brown forest litter, with the scanned floor's bumps.
+  - **G, wet shore:** a 2.5 m band at the lake edge turns to dark, glossy mud. It is seeded only inside the lake box, because a dry west-forest gully also dips below water level.
+  - **B, trunk base:** contact darkening around each trunk.
+- `M_LodgeTerrain` applies the masks with one extra texture sample, and canopy litter skips the gravel yard. The hillside material also makes the bottom 75 cm above the water glossy.
+- The Fab Tree Debris Pack isn't used. Its pieces are 12-26 cm Nanite-only twigs with one LOD, so thousands would be needed to show from a third-person camera.
+- `CAPTURE_SET=floor` shoots two shoreline views and one forest-floor view.
+- **Cost:** none measurable (A/B ×3).
+
 ## Startup camera fix (C++)
 
 `Source/CedarLodge/CedarPlayerController` is the project's only C++. On Mac, capturing the mouse warps the cursor to the viewport centre, and the warp arrived as one huge look delta that pitched the camera straight up or down at startup. The controller ignores look input for 1 s and at least 30 frames after the first frame, and again after the app regains focus. It also clamps camera pitch to -70..50 degrees. The packaged log (`~/Library/Containers/com.YourCompany.CedarLodge/Data/Library/Logs/CedarLodge/CedarLodge.log`) prints `CEDAR_CAMERA` lines at 0.5, 2, 5 and 12 s with the pitch and the amount of dropped look input.

@@ -21,6 +21,7 @@ ROCK_NZ_FULL, ROCK_NZ_NONE = 0.50, 0.62       # world normal Z: full rock below 
 ROCK_TINT = (0.52, 0.53, 0.55, 1.0)          # Rock Cliff albedo is pale tan; grey it towards the mountain rock
 FLOOR_TINT = (0.85, 0.92, 0.80, 1.0)         # slightly mossier and darker than the playable forest floor
 WATERLINE_CM, WATERLINE_FADE_CM = -120.0, 260.0   # lake surface (game y -1.2 m) and the damp band above it
+WET_GLOSS_CM, WET_ROUGHNESS = 75.0, 0.30         # only the bottom 75 cm is glossy wet; the rest of the band is just damp
 
 ADD = unreal.MaterialExpressionAdd
 SUB = unreal.MaterialExpressionSubtract
@@ -81,7 +82,9 @@ def build_hillside_master(floor_alb, floor_nrm, rock_alb, rock_nrm):
 
     nrm = _lerp(mat, (f_nrm, "RGB"), (r_nrm, "RGB"), (rock_w, ""), -200, 100)
     _connect_prop(_lerp(mat, (_c3(mat, (0.0, 0.0, 1.0), -200, 220), ""), (nrm, ""), (_c1(mat, 0.85, -200, 280), ""), 0, 150), "", unreal.MaterialProperty.MP_NORMAL)
-    _connect_prop(_lerp(mat, (_c1(mat, 0.92, -200, 360), ""), (_c1(mat, 0.82, -200, 420), ""), (rock_w, ""), 0, 360), "", unreal.MaterialProperty.MP_ROUGHNESS)
+    base_rgh = _lerp(mat, (_c1(mat, 0.92, -200, 360), ""), (_c1(mat, 0.82, -200, 420), ""), (rock_w, ""), 0, 360)
+    dry = _ramp(mat, (pz, ""), WATERLINE_CM, WATERLINE_CM + WET_GLOSS_CM, -400, 900)
+    _connect_prop(_lerp(mat, (_c1(mat, WET_ROUGHNESS, 100, 460), ""), (base_rgh, ""), (dry, ""), 200, 400), "", unreal.MaterialProperty.MP_ROUGHNESS)
     MEL.recompile_material(mat)
     unreal.EditorAssetLibrary.save_asset(f"{MAT_DIR}/M_LodgeHillside", only_if_is_dirty=False)
     return mat

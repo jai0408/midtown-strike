@@ -173,6 +173,23 @@ def get_sun_cameras(lodge_data):
     return cams
 
 
+FLOOR_VIEWS = (   # name, eye (game x, z), look-at (game x, y, z): lake shore at z = -48, west forest floor
+    ("shore_east", (12.0, -38.0), (26.0, -1.2, -49.0)),
+    ("shore_west", (-18.0, -38.0), (-34.0, -1.2, -49.0)),
+    ("forest_floor", (-50.0, 12.0), (-62.0, -0.5, 4.0)),
+)
+
+
+def get_floor_cameras(lodge_data):
+    """Close views of the terrain shoreline and the forest floor under trees (CAPTURE_SET=floor)."""
+    cams = []
+    for name, (x, z), target in FLOOR_VIEWS:
+        eye_y = sample_height(lodge_data["height"], x, z) + 1.7
+        tgt = [target[0], sample_height(lodge_data["height"], target[0], target[2]) if name == "forest_floor" else target[1], target[2]]
+        cams.append({"name": name, "eye_game": [x, eye_y, z], "target_game": tgt, "hfov": 75.0})
+    return cams
+
+
 def get_capture_cameras(lodge_data):
     """Exact 4 reference views from midtown-strike/tools/capture_views.mjs + src/game/player.js."""
     capture_set = os.environ.get("CAPTURE_SET", "").lower()
@@ -184,6 +201,8 @@ def get_capture_cameras(lodge_data):
         return get_sky_cameras(lodge_data)
     if capture_set == "sun":
         return get_sun_cameras(lodge_data)
+    if capture_set == "floor":
+        return get_floor_cameras(lodge_data)
     sp = lodge_data["spawns"][0][0]
     px, pz = float(sp[0]), float(sp[1])
     hdict = lodge_data["height"]
