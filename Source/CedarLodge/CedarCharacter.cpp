@@ -94,8 +94,10 @@ void ACedarCharacter::GetAimRay(FVector& OutOrigin, FVector& OutDir) const
 	if (C && C->IsPlayerController())
 	{
 		const UCameraComponent* Cam = bFirstPerson ? FirstPersonCamera.Get() : ThirdPersonCamera.Get();
-		// Start past the character so a third-person camera never shoots the wall behind the player.
-		const float SkipCm = FVector::Dist(Cam->GetComponentLocation(), GetActorLocation());
+		// Third person: start level with the character along the aim, so the camera never shoots the wall behind the
+		// player and the shot never starts past a wall in front of them. First person starts at the eyes.
+		const float SkipCm = bFirstPerson ? 0.f
+			: FMath::Max(0.f, FVector::DotProduct(GetActorLocation() - Cam->GetComponentLocation(), OutDir));
 		OutOrigin = Cam->GetComponentLocation() + OutDir * SkipCm;
 		return;
 	}
@@ -193,11 +195,16 @@ float ACedarCharacter::ComputeAimAssistScale() const
 	}
 	FVector Origin, Dir;
 	GetAimRay(Origin, Dir);
-	float Best = 1.f;
-	for (TActorIterator<ACedarCharacter> It(GetWorld()); It; ++It)
+	const ACedarTDMGameMode* Mode = GetWorld()->GetAuthGameMode<ACedarTDMGameMode>();
+	if (Mode == nullptr)
 	{
-		const ACedarCharacter* Other = *It;
-		if (Other == this || Other->IsDead() || Other->GetTeam() == Team)
+		return 1.f;
+	}
+	float Best = 1.f;
+	const ACedarCharacter* BestTarget = nullptr;
+	for (const ACedarCharacter* Other : Mode->GetSoldiers())   // at most ten soldiers, unlike a world iterator
+	{
+		if (Other == nullptr || Other == this || Other->IsDead() || Other->GetTeam() == Team)
 		{
 			continue;
 		}
@@ -208,11 +215,20 @@ float ACedarCharacter::ComputeAimAssistScale() const
 			continue;
 		}
 		const float AngleDeg = FMath::RadiansToDegrees(FMath::Acos(FVector::DotProduct(Dir, ToChest / Dist)));
-		if (AngleDeg < AimAssistConeDeg)
+		const float Scale = AngleDeg < AimAssistConeDeg ? FMath::Lerp(AimAssistMinScale, 1.f, AngleDeg / AimAssistConeDeg) : 1.f;
+		if (Scale < Best)
 		{
-			const float T = AngleDeg / AimAssistConeDeg;   // strongest right on target
-			Best = FMath::Min(Best, FMath::Lerp(AimAssistMinScale, 1.f, T));
+			Best = Scale;
+			BestTarget = Other;
 		}
+	}
+	// Only assist toward an enemy the player can actually see (one trace, for the best candidate).
+	FHitResult Hit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(CedarAimAssist), false, this);
+	if (BestTarget && GetWorld()->LineTraceSingleByChannel(Hit, Origin, BestTarget->GetActorLocation(), ECC_Visibility, Params)
+		&& Hit.GetActor() != BestTarget)
+	{
+		Best = 1.f;
 	}
 	return FMath::Lerp(1.f, Best, AimAssistStrength);
 }
@@ -236,7 +252,13 @@ void ACedarCharacter::TouchSwapWeapon() { Weapons->CycleGun(); }
 void ACedarCharacter::TouchKnife() { Weapons->QuickKnife(); }
 void ACedarCharacter::TouchToggleView() { SetFirstPerson(!bFirstPerson); }
 
-void ACedarCharacter::MouseYaw(float Value) { AddControllerYawInput(Value * MouseDegPerUnit * ComputeAimAssistScale()); }
+void ACedarCharacter::MouseYaw(float Value)
+{
+	if (!FMath::IsNearlyZero(Value))   // axis bindings tick every frame; skip the aim-assist query when idle
+	{
+		AddControllerYawInput(Value * MouseDegPerUnit * ComputeAimAssistScale());
+	}
+}
 void ACedarCharacter::MousePitch(float Value) { AddControllerPitchInput(-Value * MouseDegPerUnit); }
 
 void ACedarCharacter::SetupPlayerInputComponent(UInputComponent* Input)

@@ -18,8 +18,8 @@
 namespace
 {
 	/** Render scale (percent of the device profile's resolution) per graphics preset. High keeps the tuned value. */
-	constexpr float LowScreenPercentage = 70.f;
-	constexpr float MediumScreenPercentage = 85.f;
+	constexpr float LowScreenScale = 0.75f;      // fraction of the device profile's render scale
+	constexpr float MediumScreenScale = 0.9f;
 	constexpr int32 LowShadowRes = 1024;
 	constexpr int32 MediumShadowRes = 1536;
 	// Menu backdrop: with no pawn the camera is the controller itself. Stand in the yard 30 m south of the lodge,
@@ -48,6 +48,7 @@ void ACedarPlayerController::CreateMenu()
 		return;
 	}
 	Settings = UCedarSettingsSave::LoadOrDefault();
+	CaptureGraphicsBaseline();
 	FParse::Value(FCommandLine::Get(), TEXT("CedarShot="), TestShotAtS);
 	ApplyGraphics();
 	const ACedarTDMGameMode* Mode = GetCedarMode(GetWorld());
@@ -66,10 +67,7 @@ void ACedarPlayerController::CreateMenu()
 		Menu->ShowMain();
 		SetMenuInputMode(true);
 	}
-	if (TouchOverlay)
-	{
-		TouchOverlay->SetVisibility(ESlateVisibility::Collapsed);
-	}
+	SetTouchOverlayShown(false);
 }
 
 void ACedarPlayerController::SetMenuInputMode(bool bMenu)
@@ -98,11 +96,13 @@ void ACedarPlayerController::SetMenuInputMode(bool bMenu)
 	else
 	{
 		SetInputMode(FInputModeGameOnly());
+		StartLookGrace();   // capturing the mouse warps the cursor once; drop that look delta
 	}
 }
 
 void ACedarPlayerController::MenuStartMatch(ECedarDifficulty Difficulty)
 {
+	SetTouchOverlayShown(false);   // drop any finger still held from the menu or the last match
 	Settings.Difficulty = Difficulty;
 	UCedarSettingsSave::Save(Settings);
 	if (ACedarTDMGameMode* Mode = GetCedarMode(GetWorld()))
@@ -113,10 +113,7 @@ void ACedarPlayerController::MenuStartMatch(ECedarDifficulty Difficulty)
 	{
 		Menu->HideMenu();
 	}
-	if (TouchOverlay)
-	{
-		TouchOverlay->SetVisibility(ESlateVisibility::Visible);
-	}
+	SetTouchOverlayShown(bTouchEnabled);
 	bPostMatchShown = false;
 	SetMenuInputMode(false);
 }
@@ -127,10 +124,7 @@ void ACedarPlayerController::MenuReturnToMain()
 	{
 		Mode->ClearMatch();
 	}
-	if (TouchOverlay)
-	{
-		TouchOverlay->SetVisibility(ESlateVisibility::Collapsed);
-	}
+	SetTouchOverlayShown(false);
 	if (Menu)
 	{
 		Menu->ShowMain();
@@ -190,23 +184,49 @@ void ACedarPlayerController::ApplySettingsToPawn() const
 	}
 }
 
+void ACedarPlayerController::CaptureGraphicsBaseline()
+{
+	// The device profile's values (S25 Ultra: 95% at 1080p, 2048 shadows; Mac: 75%) are the High preset.
+	if (const IConsoleVariable* Pct = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage")))
+	{
+		BaselineScreenPercentage = Pct->GetFloat();
+	}
+	if (const IConsoleVariable* Shadow = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Shadow.MaxCSMResolution")))
+	{
+		BaselineShadowRes = Shadow->GetInt();
+	}
+}
+
 void ACedarPlayerController::ApplyGraphics() const
 {
-	// High keeps the device profile's tuned values (95% at 1080p on the S25 Ultra, 2048 shadows); lower presets
-	// trade sharpness and shadow detail for heat and battery.
-	switch (Settings.Graphics)
+	// Lower presets scale down from the device's own tuned values, so Medium is never sharper than High.
+	float Pct = BaselineScreenPercentage;
+	int32 Shadow = BaselineShadowRes;
+	if (Settings.Graphics == ECedarGraphicsQuality::Low)
 	{
-	case ECedarGraphicsQuality::Low:
-		SetCVar(TEXT("r.ScreenPercentage"), LowScreenPercentage);
-		SetCVar(TEXT("r.Shadow.MaxCSMResolution"), LowShadowRes);
-		break;
-	case ECedarGraphicsQuality::Medium:
-		SetCVar(TEXT("r.ScreenPercentage"), MediumScreenPercentage);
-		SetCVar(TEXT("r.Shadow.MaxCSMResolution"), MediumShadowRes);
-		break;
-	case ECedarGraphicsQuality::High:
-		break;
+		Pct *= LowScreenScale;
+		Shadow = FMath::Min(Shadow, LowShadowRes);
 	}
+	else if (Settings.Graphics == ECedarGraphicsQuality::Medium)
+	{
+		Pct *= MediumScreenScale;
+		Shadow = FMath::Min(Shadow, MediumShadowRes);
+	}
+	SetCVar(TEXT("r.ScreenPercentage"), Pct);
+	SetCVar(TEXT("r.Shadow.MaxCSMResolution"), static_cast<float>(Shadow));
+}
+
+void ACedarPlayerController::SetTouchOverlayShown(bool bShown)
+{
+	if (TouchOverlay == nullptr)
+	{
+		return;
+	}
+	if (!bShown)
+	{
+		TouchOverlay->ReleaseAllGameplayInputs();
+	}
+	TouchOverlay->SetVisibility(bShown ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 }
 
 void ACedarPlayerController::UpdateTestShot()
@@ -239,7 +259,8 @@ void ACedarPlayerController::UpdateMenuFlow()
 		bEditingControls = false;
 		const ACedarTDMGameMode* Mode = GetCedarMode(GetWorld());
 		const bool bInMatch = Mode && Mode->HasMatchStarted() && !Mode->IsMatchOver();
-		TouchOverlay->SetVisibility(bInMatch ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+		// On the Mac the overlay exists only for editing; it never covers mouse play.
+		SetTouchOverlayShown(bInMatch && bTouchEnabled);
 		if (Menu && !bInMatch)
 		{
 			Menu->ShowMain();
@@ -249,9 +270,10 @@ void ACedarPlayerController::UpdateMenuFlow()
 	{
 		bPostMatchShown = true;
 		Menu->ShowPostMatch();
-		if (TouchOverlay)
+		SetTouchOverlayShown(false);
+		if (APawn* P = GetPawn())
 		{
-			TouchOverlay->SetVisibility(ESlateVisibility::Collapsed);
+			P->DisableInput(this);   // the match is over: no walking or shooting under the scoreboard
 		}
 		SetMenuInputMode(true);
 	}

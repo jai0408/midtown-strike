@@ -20,6 +20,9 @@ DEFINE_LOG_CATEGORY_STATIC(LogCedarMatch, Log, All);
 namespace
 {
 	constexpr float NoiseMemoryS = 1.5f;
+	constexpr float NoEnemyDistanceCm = 100000.f;
+	constexpr double SpawnReuseS = 4.0;
+	constexpr float SpawnReusePenaltyCm = 20000.f;
 	constexpr float ContactMemoryS = 12.f;
 	constexpr float CorpseLifeS = 8.f;
 	constexpr float SpawnHeightCm = 110.f;
@@ -121,6 +124,7 @@ void ACedarTDMGameMode::ClearMatch()
 	Noises.Reset();
 	Feed.Reset();
 	CoverOwners.Reset();
+	SpawnUsedTime.Reset();
 	TeamContactTime[0] = TeamContactTime[1] = -100.0;
 	Scores[0] = Scores[1] = Scores[2] = 0;
 	bMatchOver = false;
@@ -158,30 +162,35 @@ void ACedarTDMGameMode::CreateSlots()
 	}
 }
 
-FVector ACedarTDMGameMode::ChooseSpawn(ECedarTeam Team) const
+FVector ACedarTDMGameMode::ChooseSpawn(ECedarTeam Team)
 {
 	const TArray<FVector>& Points = Team == ECedarTeam::Alpha ? MapInfo->AlphaSpawns : MapInfo->BravoSpawns;
 	// Safest spawn: the one whose nearest living enemy is farthest away (avoids spawning into a firefight).
-	FVector Best = Points[FMath::RandRange(0, Points.Num() - 1)];
-	float BestScore = -1.f;
-	for (const FVector& P : Points)
+	const double Now = GetWorld()->GetTimeSeconds();
+	int32 BestIndex = FMath::RandRange(0, Points.Num() - 1);
+	float BestScore = -TNumericLimits<float>::Max();
+	for (int32 i = 0; i < Points.Num(); ++i)
 	{
-		float Nearest = TNumericLimits<float>::Max();
+		// Finite "no enemy" distance: FLT_MAX + noise == FLT_MAX would make every spawn tie and stack on spawn 0.
+		float Nearest = NoEnemyDistanceCm;
 		for (const ACedarCharacter* S : Soldiers)
 		{
 			if (S && !S->IsDead() && S->GetTeam() != Team)
 			{
-				Nearest = FMath::Min(Nearest, FVector::Dist(P, S->GetActorLocation()));
+				Nearest = FMath::Min(Nearest, FVector::Dist(Points[i], S->GetActorLocation()));
 			}
 		}
-		const float Score = Nearest + FMath::FRandRange(0.f, 500.f);   // a little randomness between equal spawns
+		const double* Used = SpawnUsedTime.Find(Points[i]);
+		const float RecentPenalty = (Used && Now - *Used < SpawnReuseS) ? SpawnReusePenaltyCm : 0.f;
+		const float Score = Nearest - RecentPenalty + FMath::FRandRange(0.f, 500.f);
 		if (Score > BestScore)
 		{
 			BestScore = Score;
-			Best = P;
+			BestIndex = i;
 		}
 	}
-	return Best;
+	SpawnUsedTime.Add(Points[BestIndex], Now);   // teammates spawning together spread over the team's points
+	return Points[BestIndex];
 }
 
 void ACedarTDMGameMode::SpawnSlot(int32 SlotIndex)
@@ -246,6 +255,10 @@ void ACedarTDMGameMode::ReportDamage(ACedarCharacter* Victim, ACedarCharacter* A
 
 void ACedarTDMGameMode::ReportKill(ACedarCharacter* Victim, AController* Killer, bool bHeadshot)
 {
+	if (bMatchOver)
+	{
+		return;   // kills after the final one do not count
+	}
 	const int32 VictimSlot = FindSlot(Victim->GetController());
 	const int32 KillerSlot = FindSlot(Killer);
 	Soldiers.Remove(Victim);

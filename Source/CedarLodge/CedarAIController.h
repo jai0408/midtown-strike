@@ -83,8 +83,9 @@ private:
 	bool TryTakeCover(bool bAwayFromThreat);
 	bool TryFlank();
 	void SetState(ECedarBotState NewState);
-	void MoveToGoal(const FVector& Goal, float AcceptRadius);
+	bool MoveToGoal(const FVector& Goal, float AcceptRadius);   // false when the path finder refuses
 	void ReleaseCover();
+	bool IsAtCover() const;
 	void CheckStuck();
 	float SinceSeen() const;
 	bool HasTarget() const;

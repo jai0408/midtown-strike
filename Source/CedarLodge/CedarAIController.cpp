@@ -20,6 +20,7 @@ namespace
 	constexpr float SniperMinRangeCm = 2500.f;
 	constexpr float KnifeRangeCm = 220.f;
 	constexpr float HearingMemoryS = 1.f;
+	constexpr float SidearmRangeCm = 1500.f;
 }
 
 ACedarAIController::ACedarAIController()
@@ -228,21 +229,24 @@ void ACedarAIController::ChooseWeapon()
 		return;
 	}
 	UCedarWeaponComponent* W = Me->GetWeapons();
+	const bool bFighting = HasTarget() && SinceSeen() < 2.f;
 	const float Dist = HasTarget() ? Me->GetDistanceTo(Target.Get()) : 5000.f;
-	ECedarWeapon Want = (Role == ECedarSquadRole::Overwatch && Dist > SniperMinRangeCm) ? ECedarWeapon::Sniper : ECedarWeapon::Rifle;
-	if (HasTarget() && Dist < KnifeRangeCm)
+	if (bFighting && Dist < KnifeRangeCm)
 	{
-		Want = ECedarWeapon::Knife;
+		W->Equip(ECedarWeapon::Knife);
+		return;
 	}
-	else if (W->GetCurrent() == ECedarWeapon::Rifle && W->IsReloading() && HasTarget() && Dist < 1500.f)
-	{
-		Want = ECedarWeapon::Pistol;   // switching to the sidearm is faster than reloading under fire
-	}
-	else if (W->GetCurrent() == ECedarWeapon::Pistol && W->GetState().Magazine == 0)
-	{
-		Want = ECedarWeapon::Rifle;
-	}
-	W->Equip(Want);
+	const ECedarWeapon Primary = (Role == ECedarSquadRole::Overwatch && Dist > SniperMinRangeCm) ? ECedarWeapon::Sniper : ECedarWeapon::Rifle;
+	const FCedarWeaponState& PrimaryAmmo = W->GetStateOf(Primary);
+	const FCedarWeaponState& PistolAmmo = W->GetStateOf(ECedarWeapon::Pistol);
+	const bool bPrimaryDry = PrimaryAmmo.Magazine == 0 && PrimaryAmmo.Reserve == 0;
+	const bool bPistolLoaded = PistolAmmo.Magazine > 0 || PistolAmmo.Reserve > 0;
+	// Close fight with an empty primary: draw the sidearm and stay on it while it has rounds (a reload under fire
+	// is slower), then go back to the primary, which reloads once equipped.
+	const bool bSidearm = bPistolLoaded && (bPrimaryDry
+		|| (bFighting && Dist < SidearmRangeCm && PrimaryAmmo.Magazine == 0 && (W->GetCurrent() == ECedarWeapon::Pistol || W->IsReloading()))
+		|| (W->GetCurrent() == ECedarWeapon::Pistol && bFighting && Dist < SidearmRangeCm && PistolAmmo.Magazine > 0 && PrimaryAmmo.Magazine == 0));
+	W->Equip(bSidearm ? ECedarWeapon::Pistol : (bPrimaryDry && !bPistolLoaded ? ECedarWeapon::Knife : Primary));
 }
 
 void ACedarAIController::UpdateTrigger()
@@ -258,9 +262,11 @@ void ACedarAIController::UpdateTrigger()
 	bool bFire = ((bVisible && bReacted) || bSuppressing) && !bDucked && Now >= BurstPauseUntil;
 	if (bFire)
 	{
+		// Compare against the aim point with the bot's own wobble allowed: an inaccurate shot still gets fired.
 		const FVector AimDir = GetControlRotation().Vector();
 		const FVector ToAim = (ComputeAimPoint() - Me->GetPawnViewLocation()).GetSafeNormal();
-		bFire = FVector::DotProduct(AimDir, ToAim) > FMath::Cos(FMath::DegreesToRadians(FireConeDeg));
+		const float ConeDeg = FireConeDeg + FMath::Abs(AimJitter.Yaw) + FMath::Abs(AimJitter.Pitch);
+		bFire = FVector::DotProduct(AimDir, ToAim) > FMath::Cos(FMath::DegreesToRadians(ConeDeg));
 	}
 	// Disciplined bursts: after BurstRounds shots, pause before the next burst.
 	if (W->GetShotsFired() - BurstStartShots >= Spec.BurstRounds)
@@ -269,14 +275,14 @@ void ACedarAIController::UpdateTrigger()
 		BurstStartShots = W->GetShotsFired();
 		bFire = false;
 	}
-	if (!bFire)
+	if (!bVisible && !bSuppressing)
 	{
-		BurstStartShots = W->GetShotsFired();
+		BurstStartShots = W->GetShotsFired();   // a new contact starts a fresh burst
 	}
 	W->SetAiming(bVisible && W->GetCurrent() == ECedarWeapon::Sniper);
-	// Semi-automatic weapons need the trigger released between shots.
+	// Semi-automatic weapons need the trigger released between shots: pulse it.
 	const bool bSemi = !W->GetSpec().bAutomatic;
-	W->SetTriggerHeld(bFire && !(bSemi && Now - W->GetLastFireTime() < W->GetSpec().FireIntervalS));
+	W->SetTriggerHeld(bFire && !(bSemi && W->IsTriggerConsumed()));
 	if (!bVisible && W->GetState().Magazine < W->GetSpec().MagazineSize / 2)
 	{
 		W->StartReload();   // top up between fights
@@ -294,6 +300,7 @@ void ACedarAIController::Tick(float DeltaSeconds)
 		{
 			Me->GetWeapons()->SetTriggerHeld(false);
 		}
+		ReleaseCover();   // the dead do not hold cover for the whole respawn delay
 		return;
 	}
 	const double Now = GetWorld()->GetTimeSeconds();

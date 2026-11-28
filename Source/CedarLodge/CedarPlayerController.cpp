@@ -45,6 +45,7 @@ void ACedarPlayerController::BeginPlay()
 void ACedarPlayerController::CreateTouchControls()
 {
 	const bool bWantTouch = PLATFORM_ANDROID || PLATFORM_IOS || FParse::Param(FCommandLine::Get(), TEXT("CedarTouch"));
+	bTouchEnabled = bWantTouch;
 	if (!bWantTouch || !IsLocalController() || TouchOverlay != nullptr)
 	{
 		return;
@@ -93,7 +94,8 @@ void ACedarPlayerController::ShowMobileSkyDome()
 void ACedarPlayerController::OnPossess(APawn* InPawn)
 {
 	Super::OnPossess(InPawn);
-	StartLookGrace();
+	// No look grace here: respawning does not warp the cursor, and freezing aim for a second after every respawn
+	// felt broken (startup, focus regain and leaving the menu still start the grace window).
 	ApplyPitchLimits();
 	ApplySettingsToPawn();   // every respawn is a new pawn
 }

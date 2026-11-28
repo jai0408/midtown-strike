@@ -37,6 +37,9 @@ public:
 	ECedarWeapon GetCurrent() const { return Current; }
 	const FCedarWeaponSpec& GetSpec() const { return CedarGame::GetWeaponSpec(Current); }
 	const FCedarWeaponState& GetState() const { return States[static_cast<int32>(Current)]; }
+	const FCedarWeaponState& GetStateOf(ECedarWeapon Weapon) const { return States[FMath::Clamp(static_cast<int32>(Weapon), 0, static_cast<int32>(ECedarWeapon::Count) - 1)]; }
+	/** True after a semi-automatic shot until the trigger is released. */
+	bool IsTriggerConsumed() const { return bTriggerConsumed; }
 	bool IsReloading() const { return ReloadEndTime > 0.0; }
 	bool IsAiming() const { return bAimingDownSights; }
 	/** Seconds since the last shot or swing; used by the HUD hit marker and by bots for burst pacing. */

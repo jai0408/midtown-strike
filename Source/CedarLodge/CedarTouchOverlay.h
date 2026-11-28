@@ -18,6 +18,9 @@ class CEDARLODGE_API UCedarTouchOverlay : public UUserWidget
 	GENERATED_BODY()
 
 public:
+	/** Lets go of every held control (stick, fire, aim, look). Call before hiding the overlay: a hidden widget never
+	 *  receives the touch-end events, so a finger held when the match ends would stay pressed in the next match. */
+	void ReleaseAllGameplayInputs();
 	explicit UCedarTouchOverlay(const FObjectInitializer& ObjectInitializer);
 
 	UFUNCTION(BlueprintCallable, Category = "Cedar|Touch")
@@ -74,7 +77,6 @@ private:
 	void DispatchControlPress(ECedarTouchControl Control);
 	void DispatchControlRelease(ECedarTouchControl Control);
 	void UpdateMoveStick(const FVector2D& LocalPos, const FVector2D& LocalSize);
-	void ReleaseAllGameplayInputs();
 	bool IsControlActive(ECedarTouchControl Control) const;
 	ICedarTouchInput* GetTouchInput() const;
 

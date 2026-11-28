@@ -74,6 +74,11 @@ private:
 	FCedarPlayerSettings Settings;
 	bool bEditingControls = false;
 	bool bPostMatchShown = false;
+	bool bTouchEnabled = false;   // phone, or -CedarTouch on the Mac
+	float BaselineScreenPercentage = 100.f;
+	int32 BaselineShadowRes = 2048;
+	void CaptureGraphicsBaseline();
+	void SetTouchOverlayShown(bool bShown);
 	/** -CedarShot=<seconds>: save a screenshot with UI at that play time, then quit (headless visual checks). */
 	void UpdateTestShot();
 	float TestShotAtS = 0.f;

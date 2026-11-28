@@ -88,7 +88,7 @@ private:
 	void ReadOptions();
 	void CreateSlots();
 	void SpawnSlot(int32 SlotIndex);
-	FVector ChooseSpawn(ECedarTeam Team) const;
+	FVector ChooseSpawn(ECedarTeam Team);
 	void AddFeed(const FString& Line);
 	void EndMatch(ECedarTeam InWinner);
 	void TickAutoTest();
@@ -102,6 +102,7 @@ private:
 	TArray<FCedarNoise> Noises;
 	TArray<FCedarFeedLine> Feed;
 	TMap<int32, TWeakObjectPtr<AController>> CoverOwners;
+	TMap<FVector, double> SpawnUsedTime;
 	FVector TeamContact[2];
 	double TeamContactTime[2] = { -100.0, -100.0 };
 	int32 Scores[3] = { 0, 0, 0 };

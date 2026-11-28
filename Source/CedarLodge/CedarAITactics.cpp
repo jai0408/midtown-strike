@@ -24,13 +24,16 @@ namespace
 	constexpr float StuckSpeedCm = 40.f;
 	constexpr float StuckTimeS = 3.f;
 	constexpr float NavProjectExtentCm = 400.f;
+	constexpr float AtCoverCm = 150.f;          // close enough to the cover point to count as behind it
 }
 
 void ACedarAIController::SetState(ECedarBotState NewState)
 {
-	if (NewState != State && State == ECedarBotState::InCover)
+	const bool bKeepsCover = NewState == ECedarBotState::TakeCover || NewState == ECedarBotState::InCover
+		|| NewState == ECedarBotState::Retreat;
+	if (!bKeepsCover)
 	{
-		ReleaseCover();
+		ReleaseCover();   // any state that is not using cover gives its spot back to the squad
 	}
 	State = NewState;
 	StateStartTime = GetWorld()->GetTimeSeconds();
@@ -41,7 +44,7 @@ void ACedarAIController::SetState(ECedarBotState NewState)
 	}
 }
 
-void ACedarAIController::MoveToGoal(const FVector& Goal, float AcceptRadius)
+bool ACedarAIController::MoveToGoal(const FVector& Goal, float AcceptRadius)
 {
 	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
 	FVector Dest = Goal;
@@ -56,7 +59,9 @@ void ACedarAIController::MoveToGoal(const FVector& Goal, float AcceptRadius)
 	{
 		++FailedMoves;
 		bMoving = false;
+		return false;
 	}
+	return true;
 }
 
 void ACedarAIController::ReleaseCover()
@@ -189,10 +194,13 @@ bool ACedarAIController::TryTakeCover(bool bAwayFromThreat)
 	}
 	// Change state first: leaving InCover releases the old spot, which must not release the new reservation.
 	ReleaseCover();
+	if (!MoveToGoal(Map->CoverPoints[Best].Location, 60.f))
+	{
+		return false;   // unreachable cover is no cover: keep fighting from here
+	}
 	SetState(bAwayFromThreat ? ECedarBotState::Retreat : ECedarBotState::TakeCover);
 	CoverIndex = Best;
 	Mode->ReserveCover(Best, this);
-	MoveToGoal(Map->CoverPoints[Best].Location, 60.f);
 	return true;
 }
 
@@ -233,7 +241,7 @@ void ACedarAIController::ThinkMoving()
 		return;
 	}
 	bMoving = false;
-	if (State == ECedarBotState::TakeCover && CoverIndex != INDEX_NONE)
+	if (State == ECedarBotState::TakeCover && CoverIndex != INDEX_NONE && IsAtCover())
 	{
 		SetState(ECedarBotState::InCover);
 		NextPeekToggle = GetWorld()->GetTimeSeconds() + FMath::FRandRange(DuckMinS, DuckMaxS);
@@ -324,10 +332,17 @@ void ACedarAIController::ThinkRetreat()
 		return;
 	}
 	bMoving = false;
-	if (CoverIndex != INDEX_NONE && !Me->bIsCrouched)
+	if (CoverIndex != INDEX_NONE && !Me->bIsCrouched && IsAtCover())
 	{
 		GetSoldier()->Crouch();   // at cover: stay low until health regenerates
 	}
+}
+
+bool ACedarAIController::IsAtCover() const
+{
+	const ACedarMapInfo* Map = GetMode() ? GetMode()->GetMapInfo() : nullptr;
+	return Map && Map->CoverPoints.IsValidIndex(CoverIndex)
+		&& FVector::Dist2D(GetSoldier()->GetActorLocation(), Map->CoverPoints[CoverIndex].Location) < AtCoverCm;
 }
 
 void ACedarAIController::CheckStuck()

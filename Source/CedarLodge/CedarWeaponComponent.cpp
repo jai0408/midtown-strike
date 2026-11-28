@@ -86,7 +86,8 @@ void UCedarWeaponComponent::Equip(ECedarWeapon Weapon)
 	}
 	Current = Weapon;
 	ReloadEndTime = 0.0;   // switching cancels a reload, like in most shooters
-	bTriggerConsumed = true;
+	// Holding fire through a swap needs a fresh press; otherwise the next press fires straight away.
+	bTriggerConsumed = bTriggerHeld;
 	UpdateMeshVisibility();
 }
 
@@ -152,7 +153,8 @@ bool UCedarWeaponComponent::CanFire(double Now) const
 		return false;
 	}
 	const ACedarCharacter* Owner = GetCedarOwner();
-	return Owner && !Owner->IsDead();
+	const ACedarTDMGameMode* Mode = GetWorld()->GetAuthGameMode<ACedarTDMGameMode>();
+	return Owner && !Owner->IsDead() && !(Mode && Mode->IsMatchOver());   // no shooting after the final kill
 }
 
 void UCedarWeaponComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
