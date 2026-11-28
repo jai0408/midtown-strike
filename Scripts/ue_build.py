@@ -13,6 +13,7 @@ import ue_controller
 import ue_megascans
 import ue_hillside
 import ue_sky
+import ue_gameplay
 
 SCENERY_DIR = "/Game/CedarLodge/Scenery"
 FOLIAGE_DIR = "/Game/CedarLodge/Foliage"
@@ -326,6 +327,7 @@ def run():
     ue_sub = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
     world = ue_sub.get_editor_world() if ue_sub is not None else unreal.EditorLevelLibrary.get_editor_world()
     _verify_ground_traces(world, lodge_data)
+    ue_gameplay.setup(actor_sub, world, lodge_data)   # TDM: map info, weapons, nav bounds, game mode
     n_inst += ul.add_far_shore_trees(world, hism_map, _unpack_hit)
     if mega:
         n_inst += ue_hillside.add_bank_trees(world, hism_map, _unpack_hit, lodge_data)

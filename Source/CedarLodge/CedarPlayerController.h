@@ -46,6 +46,11 @@ private:
 	void ApplyPitchLimits();
 	/** Unhides the IsSky dome (tag MobileSkyDome) on the mobile renderer only; on desktop it would block Lumen's sky. */
 	void ShowMobileSkyDome();
+	/** Adds the customisable multi-touch overlay on phones (or on the Mac with -CedarTouch). */
+	void CreateTouchControls();
+
+	UPROPERTY()
+	TObjectPtr<class UCedarTouchOverlay> TouchOverlay;
 	void LogStartupRotation(float PrevElapsed);
 
 	double LookGraceEndTime = 0.0;

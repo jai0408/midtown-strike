@@ -4,7 +4,10 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "CedarTouchOverlay.h"
 #include "Framework/Application/SlateApplication.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "HAL/IConsoleManager.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogCedarCamera, Log, All);
@@ -35,6 +38,22 @@ void ACedarPlayerController::BeginPlay()
 	StartLookGrace();
 	ApplyPitchLimits();
 	ShowMobileSkyDome();
+	CreateTouchControls();
+}
+
+void ACedarPlayerController::CreateTouchControls()
+{
+	const bool bWantTouch = PLATFORM_ANDROID || PLATFORM_IOS || FParse::Param(FCommandLine::Get(), TEXT("CedarTouch"));
+	if (!bWantTouch || !IsLocalController() || TouchOverlay != nullptr)
+	{
+		return;
+	}
+	ActivateTouchInterface(nullptr);   // remove the template's virtual joysticks; the overlay replaces them
+	TouchOverlay = CreateWidget<UCedarTouchOverlay>(this, UCedarTouchOverlay::StaticClass());
+	if (TouchOverlay)
+	{
+		TouchOverlay->AddToViewport();
+	}
 }
 
 void ACedarPlayerController::ShowMobileSkyDome()
