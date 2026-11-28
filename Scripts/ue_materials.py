@@ -10,6 +10,13 @@ MAT_DIR = "/Game/CedarLodge/Materials"
 TEX_GAME_DIR = "/Game/CedarLodge/Textures"
 MEL = unreal.MaterialEditingLibrary
 
+# Conifer/birch leaves (MI_fol_leaf): deeper pine greens, less sheen, crown volume; restrained back-light so the
+# lower late-afternoon sun does not turn the cards chartreuse.
+LEAF_SCALARS = {"UseNormal": 1.0, "Roughness": 0.82, "Specular": 0.25, "VarStrength": 1.0, "WindStrength": 3.0,
+                "CrownShade": 0.28, "CrownHeightCm": 1100.0, "CoreShade": 0.35, "CoreRadiusCm": 350.0}
+LEAF_VECTORS = {"Tint": (0.76, 0.84, 0.72, 1.0), "SubsurfaceTint": (0.48, 0.58, 0.24, 1.0),
+                "VarColorA": (0.68, 0.80, 0.72, 1.0), "VarColorB": (0.96, 1.00, 0.84, 1.0)}
+
 
 def _get_or_create_mat(name):
     path = f"{MAT_DIR}/{name}"
@@ -145,6 +152,28 @@ def _build_glass_master():
     return mat
 
 
+def _crown_shade(mat):
+    """Fake crown volume for flat leaf cards: darker near the trunk (CoreShade) and low in the crown (CrownShade).
+
+    Uses WorldPosition - ObjectPositionWS, which is per instance in HISMs. Both strengths default to 0 (no change),
+    so only MI_fol_leaf (conifers and birches) turns it on.
+    """
+    delta = _op(mat, unreal.MaterialExpressionSubtract, (_expr(mat, unreal.MaterialExpressionWorldPosition, -1500, -700), ""), (_expr(mat, unreal.MaterialExpressionObjectPositionWS, -1500, -600), ""), -1350, -650)
+    h = uem._mask(mat, (delta, ""), b=True, x=-1200, y=-700)
+    r = _expr(mat, unreal.MaterialExpressionLength, -1100, -600)
+    _connect(uem._mask(mat, (delta, ""), r=True, g=True, x=-1200, y=-600), "", r, "")
+    crown_t = uem._clamp(mat, (_op(mat, unreal.MaterialExpressionDivide, (_op(mat, unreal.MaterialExpressionSubtract, (h, ""), (_const1(mat, 150.0, -1100, -760), ""), -1000, -720), ""), (_scalar(mat, "CrownHeightCm", 1100.0, -1000, -800), ""), -900, -720), ""), 0, 1, -800, -720)
+    core_t = uem._clamp(mat, (_op(mat, unreal.MaterialExpressionDivide, (r, ""), (_scalar(mat, "CoreRadiusCm", 350.0, -1000, -560), ""), -900, -600), ""), 0, 1, -800, -600)
+    one = _const1(mat, 1.0, -800, -500)
+    crown = _lerp(mat, (_op(mat, unreal.MaterialExpressionSubtract, (one, ""), (_scalar(mat, "CrownShade", 0.0, -800, -860), ""), -680, -820), ""), (one, ""), (crown_t, ""), -560, -760)
+    core = _lerp(mat, (_op(mat, unreal.MaterialExpressionSubtract, (one, ""), (_scalar(mat, "CoreShade", 0.0, -800, -440), ""), -680, -480), ""), (one, ""), (core_t, ""), -560, -560)
+    return _mul(mat, (crown, ""), (core, ""), -420, -660)
+
+
+def _op(mat, cls, a, b, x, y):
+    return uem._op(mat, cls, a, b, x, y)
+
+
 def _build_foliage_master(def_leaf, def_nrm):
     mat = _get_or_create_mat("M_LodgeFoliage")
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
@@ -163,8 +192,11 @@ def _build_foliage_master(def_leaf, def_nrm):
     var_str = _scalar(mat, "VarStrength", 0.85, -720, 560)
     inst_tint = _lerp(mat, (_const3(mat, (1.0, 1.0, 1.0), -720, 420), ""), (_lerp(mat, (var_a, "RGB"), (var_b, "RGB"), (rnd, ""), -700, 300), ""), (var_str, ""), -520, 320)
     bc_base = _mul(mat, (_mul(mat, (tex, "RGB"), (vc, ""), -620, -100), ""), (tint, "RGB"), -420, 20)
-    bc = _mul(mat, (bc_base, ""), (inst_tint, ""), -240, 80)
+    shade = _crown_shade(mat)
+    bc = _mul(mat, (_mul(mat, (bc_base, ""), (inst_tint, ""), -240, 80), ""), (_lerp(mat, (_const1(mat, 0.65, -240, -60), ""), (_const1(mat, 1.0, -240, -20), ""), (shade, ""), -120, -40), ""), -40, 60)
     _connect_prop(bc, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    _connect_prop(shade, "", unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
+    _connect_prop(_scalar(mat, "Specular", 0.5, -240, 440), "", unreal.MaterialProperty.MP_SPECULAR)
     _connect_prop(tex, "A", unreal.MaterialProperty.MP_OPACITY_MASK)
 
     ss_tint = _vector(mat, "SubsurfaceTint", (0.75, 0.90, 0.45, 1.0), -520, 180)
@@ -274,7 +306,7 @@ def build_all_materials(scenery_manifest):
     bark_alb = fab["bark"]["albedo"] if "bark" in fab else tex_map["fol_bark_albedo.png"]
     bark_nrm = fab["bark"]["normal"] if "bark" in fab else tex_map["fol_bark_normal.png"]
     instances["fol_bark"] = _make_mi("MI_fol_bark", m_opaque, textures={"BaseColorTex": bark_alb, "NormalTex": bark_nrm}, scalars={"UseBaseColorTex": 1.0, "UseORM": 0.0, "UseNormal": 1.0, "UseVertexColor": 1.0, "Roughness": 0.88, "Metallic": 0.0}, vectors={"Tint": _hex_lin("#c4beb4")})
-    instances["fol_leaf"] = _make_mi("MI_fol_leaf", m_fol, textures={"BaseColorTex": tex_map["fol_leaf_albedo.png"], "NormalTex": tex_map["fol_leaf_normal.png"]}, scalars={"UseNormal": 1.0, "Roughness": 0.68, "VarStrength": 0.85, "WindStrength": 3.0}, vectors={"Tint": (0.86, 0.92, 0.80, 1.0), "SubsurfaceTint": (0.62, 0.80, 0.36, 1.0)})
+    instances["fol_leaf"] = _make_mi("MI_fol_leaf", m_fol, textures={"BaseColorTex": tex_map["fol_leaf_albedo.png"], "NormalTex": tex_map["fol_leaf_normal.png"]}, scalars=LEAF_SCALARS, vectors=LEAF_VECTORS)
     instances["fol_pl"] = _make_mi("MI_fol_pl", m_fol, textures={"BaseColorTex": tex_map["fol_pl_albedo.png"], "NormalTex": tex_map["fol_pl_normal.png"]}, scalars={"UseNormal": 1.0, "Roughness": 0.70, "VarStrength": 0.90, "WindStrength": 1.8}, vectors={"Tint": (0.76, 0.84, 0.70, 1.0), "SubsurfaceTint": (0.56, 0.74, 0.32, 1.0)})
     instances["fol_rock"] = _make_mi("MI_fol_rock", m_opaque, textures={"BaseColorTex": tex_map["fol_pl_albedo.png"], "NormalTex": tex_map["fol_pl_normal.png"]}, scalars={"UseBaseColorTex": 1.0, "UseORM": 0.0, "UseNormal": 1.0, "UseVertexColor": 1.0, "Roughness": 0.94, "Metallic": 0.0})
     if "sky_clouds.png" in tex_map:

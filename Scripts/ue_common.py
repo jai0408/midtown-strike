@@ -158,6 +158,21 @@ def get_sky_cameras(lodge_data):
     return cams
 
 
+def get_sun_cameras(lodge_data):
+    """Views from the first spawn and the yard centre facing the sun's azimuth through the trees, for checking
+    light shafts and the fog's sun glow (CAPTURE_SET=sun)."""
+    sd = lodge_data["sun"]["dir"]
+    hl = math.hypot(sd[0], sd[2]) or 1.0
+    hx, hz = sd[0] / hl, sd[2] / hl
+    cams = []
+    for name, (x, z) in (("sun_spawn", lodge_data["spawns"][0][0][:2]), ("sun_yard", (0.0, 30.0))):
+        x, z = float(x), float(z)
+        eye_y = sample_height(lodge_data["height"], x, z) + 1.7
+        target = [x + hx * 20.0, eye_y + 6.0, z + hz * 20.0]
+        cams.append({"name": name, "eye_game": [x, eye_y, z], "target_game": target, "hfov": 75.0})
+    return cams
+
+
 def get_capture_cameras(lodge_data):
     """Exact 4 reference views from midtown-strike/tools/capture_views.mjs + src/game/player.js."""
     capture_set = os.environ.get("CAPTURE_SET", "").lower()
@@ -167,6 +182,8 @@ def get_capture_cameras(lodge_data):
         return get_plant_cameras(lodge_data)
     if capture_set == "sky":
         return get_sky_cameras(lodge_data)
+    if capture_set == "sun":
+        return get_sun_cameras(lodge_data)
     sp = lodge_data["spawns"][0][0]
     px, pz = float(sp[0]), float(sp[1])
     hdict = lodge_data["height"]

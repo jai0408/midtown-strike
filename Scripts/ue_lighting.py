@@ -4,16 +4,36 @@ import unreal
 import ue_common as uc
 
 # Outdoor look (2026-11-27 "look better" pass): lift the near-black shade under the conifers, mild grade.
-SKY_LIGHT_INTENSITY = 3.2                      # was 2.6
+SKY_LIGHT_INTENSITY = 3.6                      # was 2.6, then 3.2 before the lower sun
 SKY_LOWER_HEMISPHERE = (0.38, 0.42, 0.32)      # was (0.28, 0.32, 0.22): ground bounce under the canopy
 GRADE_SATURATION = (1.06, 1.06, 1.06, 1.0)
 GRADE_HIGHLIGHT_GAIN = (1.03, 1.00, 0.96, 1.0)  # warm sunlit highlights
-GRADE_SHADOW_GAIN = (0.97, 1.00, 1.04, 1.0)     # slightly cool shade
+GRADE_SHADOW_GAIN = (0.99, 1.00, 1.01, 1.0)     # near-neutral shade: the lower sun's sky fill is already blue
 BLOOM_INTENSITY = 0.35
 VIGNETTE_INTENSITY = 0.18
 # /Engine/BasicShapes/Sphere is 100 cm across -> 1.6 km radius. It must stay just beyond the mountains (farthest
 # corner ~1.15 km): at 30 km the sky atmosphere's aerial perspective hid the clouds completely.
 CLOUD_DOME_SCALE = 3200.0
+# Late-afternoon light (2026-11-28 bundle). UE-only: the three.js game keeps lodge_data's sun. 29 deg clears the
+# south-west ridge (it peaks at ~24 deg along the sun azimuth). At 29 deg the conifers' long shadows still covered the
+# yard and forest (captures 'bundle1' read gloomy blue); 36 deg still left most of the yard in cool shade ('bundle2').
+# 40 deg keeps the warm colour and longer shadows than the original 46 deg without darkening the play spaces.
+SUN_ELEVATION_DEG = 40.0
+SUN_COLOR = (1.0, 0.88, 0.72)
+OUTDOOR_EXPOSURE_MIN_EV = 7.8               # was 8.2: lets auto exposure lift the longer late-afternoon shade
+SHAFT_BLOOM = {"scale": 0.15, "threshold": 2.5, "max_brightness": 2.5, "tint": (255, 224, 180)}
+FOG_START_CM, FOG_MAX_OPACITY = 3000.0, 0.45
+FOG_SUN_GLOW = {"exponent": 8.0, "start_cm": 3000.0, "color": (1.0, 0.82, 0.60)}
+# Second fog layer = low mist hugging the lake (water at -120 cm); steep falloff keeps it off the yard.
+VALLEY_MIST = {"density": 0.010, "falloff": 1.8, "offset_cm": -140.0}
+
+
+def late_afternoon_dir(sun_dir):
+    """Same azimuth as the game's sun (game coords, y up), lowered to SUN_ELEVATION_DEG."""
+    hx, hz = sun_dir[0], sun_dir[2]
+    hl = math.hypot(hx, hz) or 1.0
+    el = math.radians(SUN_ELEVATION_DEG)
+    return [hx / hl * math.cos(el), math.sin(el), hz / hl * math.cos(el)]
 
 
 def spawn_water(actor_sub, water_cfg, water_mi):
@@ -99,7 +119,7 @@ def _spawn_lodge_interior(actor_sub):
 
 
 def spawn_atmosphere_and_interior(actor_sub, sun_dir):
-    sun_rot = uc.game_to_ue_look_rotator(sun_dir, [0.0, 0.0, 0.0])
+    sun_rot = uc.game_to_ue_look_rotator(late_afternoon_dir(sun_dir), [0.0, 0.0, 0.0])
     sun = actor_sub.spawn_actor_from_class(unreal.DirectionalLight, unreal.Vector(0, 0, 2000), sun_rot)
     sun.set_actor_label("SunLight")
     sun.set_folder_path("Lighting")
@@ -107,8 +127,14 @@ def spawn_atmosphere_and_interior(actor_sub, sun_dir):
     dl.set_mobility(unreal.ComponentMobility.MOVABLE)
     dl.set_intensity(4500.0)
     dl.set_indirect_lighting_intensity(2.5)
-    dl.set_light_color(unreal.LinearColor(1.0, 0.93, 0.82, 1.0))
+    dl.set_light_color(unreal.LinearColor(*SUN_COLOR, 1.0))
     dl.set_atmosphere_sun_light(True)
+    dl.set_enable_light_shaft_bloom(True)
+    dl.set_bloom_scale(SHAFT_BLOOM["scale"])
+    dl.set_bloom_threshold(SHAFT_BLOOM["threshold"])
+    dl.set_bloom_max_brightness(SHAFT_BLOOM["max_brightness"])
+    tr, tg, tb = SHAFT_BLOOM["tint"]
+    dl.set_bloom_tint(unreal.Color(r=tr, g=tg, b=tb, a=255))   # keywords: unreal.Color is (b, g, r, a) positionally
 
     sky_atm = actor_sub.spawn_actor_from_class(unreal.SkyAtmosphere, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
     sky_atm.set_folder_path("Lighting")
@@ -133,10 +159,15 @@ def spawn_atmosphere_and_interior(actor_sub, sun_dir):
     fc.set_editor_property("enable_volumetric_fog", False)
     fc.set_fog_density(0.0024)
     fc.set_fog_height_falloff(0.07)
-    fc.set_start_distance(5500.0)
-    fc.set_fog_max_opacity(0.36)
+    fc.set_start_distance(FOG_START_CM)
+    fc.set_fog_max_opacity(FOG_MAX_OPACITY)
+    fc.set_directional_inscattering_exponent(FOG_SUN_GLOW["exponent"])
+    fc.set_directional_inscattering_start_distance(FOG_SUN_GLOW["start_cm"])
+    fc.set_second_fog_density(VALLEY_MIST["density"])
+    fc.set_second_fog_height_falloff(VALLEY_MIST["falloff"])
+    fc.set_second_fog_height_offset(VALLEY_MIST["offset_cm"])
     fc.set_fog_inscattering_color(unreal.LinearColor(0.46, 0.62, 0.86, 1.0))
-    fc.set_directional_inscattering_color(unreal.LinearColor(0.95, 0.88, 0.74, 1.0))
+    fc.set_directional_inscattering_color(unreal.LinearColor(*FOG_SUN_GLOW["color"], 1.0))
 
     ppv = actor_sub.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
     ppv.set_actor_label("PPV_CedarLodge")
@@ -146,7 +177,7 @@ def spawn_atmosphere_and_interior(actor_sub, sun_dir):
     s.set_editor_property("override_auto_exposure_method", True)
     s.set_editor_property("auto_exposure_method", unreal.AutoExposureMethod.AEM_HISTOGRAM)
     s.set_editor_property("override_auto_exposure_min_brightness", True)
-    s.set_editor_property("auto_exposure_min_brightness", 8.2)
+    s.set_editor_property("auto_exposure_min_brightness", OUTDOOR_EXPOSURE_MIN_EV)
     s.set_editor_property("override_auto_exposure_max_brightness", True)
     s.set_editor_property("auto_exposure_max_brightness", 11.5)
     s.set_editor_property("override_auto_exposure_bias", True)

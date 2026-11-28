@@ -75,6 +75,14 @@ Performance tuning, measured against a build without Megascans (packaged, 1280x7
 - **Trees:** about 90 extra conifers in the existing spruce and pine HISMs, so no new draw calls. They go mostly on the two lake flanks, with the rest on the outer ridges. Placement is deterministic and stays off the playable area, the water and slopes over 48 degrees, at least 6 m from other trees. Each tree is sunk 60 cm into the slope.
 - **Cost:** about 1 ms GPU per frame (A/B ×3 on battery: 35.0 → 36.0 ms).
 
+## Leaves, mist and late-afternoon sun
+
+- **Leaves** (`MI_fol_leaf`, conifers and birches): deeper pine greens, less sheen (roughness 0.82, specular 0.25) and a restrained back-light. `_crown_shade` in `ue_materials.py` fakes crown volume on the flat leaf cards by darkening them near the trunk and low in the crown, using the instance position. It feeds the base colour (gently) and ambient occlusion. Its strengths default to 0, so bushes, ferns and litter are unchanged.
+- **Sun:** same direction as the three.js game, but lowered from 46 to 40 degrees, and warmer, with light shafts. This applies to the UE build only. 29 and 36 degrees put most of the yard in cool shade; the captures are kept in `Saved/Captures/bundle1` and `bundle2`.
+- **Fog:** starts at 30 m, glows warm towards the sun, and has a second layer of low mist that stays on the lake. Sky light is 3.6 and the outdoor exposure minimum is EV 7.8, to lift the longer shade.
+- **Capture:** `CAPTURE_SET=sun` shoots two views facing the sun, to check the light shafts.
+- **Cost:** about 1.3 ms GPU (A/B ×3 on battery: 35.4 → 36.7 ms).
+
 ## Startup camera fix (C++)
 
 `Source/CedarLodge/CedarPlayerController` is the project's only C++. On Mac, capturing the mouse warps the cursor to the viewport centre, and the warp arrived as one huge look delta that pitched the camera straight up or down at startup. The controller ignores look input for 1 s and at least 30 frames after the first frame, and again after the app regains focus. It also clamps camera pitch to -70..50 degrees. The packaged log (`~/Library/Containers/com.YourCompany.CedarLodge/Data/Library/Logs/CedarLodge/CedarLodge.log`) prints `CEDAR_CAMERA` lines at 0.5, 2, 5 and 12 s with the pitch and the amount of dropped look input.
