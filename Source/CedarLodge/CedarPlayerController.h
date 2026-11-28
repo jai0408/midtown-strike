@@ -44,6 +44,8 @@ private:
 	bool IsLookSuppressed() const;
 	void StartLookGrace();
 	void ApplyPitchLimits();
+	/** Unhides the IsSky dome (tag MobileSkyDome) on the mobile renderer only; on desktop it would block Lumen's sky. */
+	void ShowMobileSkyDome();
 	void LogStartupRotation(float PrevElapsed);
 
 	double LookGraceEndTime = 0.0;

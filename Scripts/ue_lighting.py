@@ -21,6 +21,7 @@ CLOUD_DOME_SCALE = 3200.0
 SUN_ELEVATION_DEG = 40.0
 SUN_COLOR = (1.0, 0.88, 0.72)
 OUTDOOR_EXPOSURE_MIN_EV = 7.8               # was 8.2: lets auto exposure lift the longer late-afternoon shade
+MOBILE_CSM = {"distance_cm": 8000.0, "cascades": 3, "distribution": 3.5, "transition": 0.1, "bias": 0.35}
 SHAFT_BLOOM = {"scale": 0.15, "threshold": 2.5, "max_brightness": 2.5, "tint": (255, 224, 180)}
 FOG_START_CM, FOG_MAX_OPACITY = 3000.0, 0.45
 FOG_SUN_GLOW = {"exponent": 8.0, "start_cm": 3000.0, "color": (1.0, 0.82, 0.60)}
@@ -129,6 +130,14 @@ def spawn_atmosphere_and_interior(actor_sub, sun_dir):
     dl.set_indirect_lighting_intensity(2.5)
     dl.set_light_color(unreal.LinearColor(*SUN_COLOR, 1.0))
     dl.set_atmosphere_sun_light(True)
+    # Mobile CSM only (the Mac uses virtual shadow maps, which ignore these): 3 cascades packed near the player
+    # over 80 m instead of the 200 m default, so tree and vehicle shadows stay sharp on the phone.
+    dl.set_dynamic_shadow_distance_movable_light(MOBILE_CSM["distance_cm"])
+    dl.set_dynamic_shadow_cascades(MOBILE_CSM["cascades"])
+    dl.set_cascade_distribution_exponent(MOBILE_CSM["distribution"])
+    dl.set_cascade_transition_fraction(MOBILE_CSM["transition"])
+    dl.set_shadow_bias(MOBILE_CSM["bias"])
+    dl.set_shadow_slope_bias(MOBILE_CSM["bias"])
     dl.set_enable_light_shaft_bloom(True)
     dl.set_bloom_scale(SHAFT_BLOOM["scale"])
     dl.set_bloom_threshold(SHAFT_BLOOM["threshold"])

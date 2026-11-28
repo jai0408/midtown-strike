@@ -12,6 +12,7 @@ import ue_materials as um
 import ue_controller
 import ue_megascans
 import ue_hillside
+import ue_sky
 
 SCENERY_DIR = "/Game/CedarLodge/Scenery"
 FOLIAGE_DIR = "/Game/CedarLodge/Foliage"
@@ -317,6 +318,7 @@ def run():
         n_inst += m_inst
     ul.spawn_water(actor_sub, lodge_data["water"], mat_insts["water"])
     ul.spawn_atmosphere_and_interior(actor_sub, lodge_data["sun"]["dir"])
+    ue_sky.spawn_sky_dome(actor_sub)   # mobile renderer needs an IsSky mesh to draw the atmosphere
     if "sky_clouds" in mat_insts:
         ul.spawn_sky_clouds(actor_sub, mat_insts["sky_clouds"])
     n_cols = _spawn_gameplay_and_colliders(actor_sub, lodge_data)
