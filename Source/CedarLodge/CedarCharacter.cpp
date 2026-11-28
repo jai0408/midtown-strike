@@ -233,24 +233,37 @@ float ACedarCharacter::ComputeAimAssistScale() const
 	return FMath::Lerp(1.f, Best, AimAssistStrength);
 }
 
+void ACedarCharacter::ClearHeldInput()
+{
+	TouchAxis = FVector2D::ZeroVector;
+	KeyForwardValue = KeyBackValue = KeyLeftValue = KeyRightValue = 0.f;
+	Weapons->SetTriggerHeld(false);
+	Weapons->SetAiming(false);
+}
+
 void ACedarCharacter::TouchMove(const FVector2D& Axis) { TouchAxis = Axis; }
 
 void ACedarCharacter::TouchLook(const FVector2D& DeltaPixels)
 {
+	if (IsDead())
+	{
+		return;
+	}
 	const float Scale = LookSensitivity / PixelsPerSensitivityUnit * ComputeAimAssistScale()
 		* (Weapons->IsAiming() ? Weapons->GetSpec().AdsFov / HipFov : 1.f);   // slower when zoomed
 	AddControllerYawInput(DeltaPixels.X * Scale);
 	AddControllerPitchInput(DeltaPixels.Y * Scale);
 }
 
-void ACedarCharacter::TouchFire(bool bPressed) { Weapons->SetTriggerHeld(bPressed); }
-void ACedarCharacter::TouchAim(bool bPressed) { Weapons->SetAiming(bPressed); }
-void ACedarCharacter::TouchCrouch() { bIsCrouched ? UnCrouch() : Crouch(); }
-void ACedarCharacter::TouchJump() { Jump(); }
-void ACedarCharacter::TouchReload() { Weapons->StartReload(); }
-void ACedarCharacter::TouchSwapWeapon() { Weapons->CycleGun(); }
-void ACedarCharacter::TouchKnife() { Weapons->QuickKnife(); }
-void ACedarCharacter::TouchToggleView() { SetFirstPerson(!bFirstPerson); }
+// Dead soldiers (ragdolling until respawn) ignore every action.
+void ACedarCharacter::TouchFire(bool bPressed) { Weapons->SetTriggerHeld(bPressed && !IsDead()); }
+void ACedarCharacter::TouchAim(bool bPressed) { Weapons->SetAiming(bPressed && !IsDead()); }
+void ACedarCharacter::TouchCrouch() { if (!IsDead()) { bIsCrouched ? UnCrouch() : Crouch(); } }
+void ACedarCharacter::TouchJump() { if (!IsDead()) { Jump(); } }
+void ACedarCharacter::TouchReload() { if (!IsDead()) { Weapons->StartReload(); } }
+void ACedarCharacter::TouchSwapWeapon() { if (!IsDead()) { Weapons->CycleGun(); } }
+void ACedarCharacter::TouchKnife() { if (!IsDead()) { Weapons->QuickKnife(); } }
+void ACedarCharacter::TouchToggleView() { if (!IsDead()) { SetFirstPerson(!bFirstPerson); } }
 
 void ACedarCharacter::MouseYaw(float Value)
 {

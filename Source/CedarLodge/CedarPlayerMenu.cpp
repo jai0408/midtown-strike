@@ -88,8 +88,14 @@ void ACedarPlayerController::SetMenuInputMode(bool bMenu)
 			SetViewTarget(MenuCamera);
 		}
 	}
-	bShowMouseCursor = bMenu;
+	// Desktop touch testing (-CedarTouch) needs the cursor to drive the on-screen controls during play too.
+	const bool bDesktopTouch = bTouchEnabled && !(PLATFORM_ANDROID || PLATFORM_IOS);
+	bShowMouseCursor = bMenu || bDesktopTouch;
 	if (bMenu)
+	{
+		SetInputMode(FInputModeGameAndUI());
+	}
+	else if (bDesktopTouch)
 	{
 		SetInputMode(FInputModeGameAndUI());
 	}
@@ -271,9 +277,10 @@ void ACedarPlayerController::UpdateMenuFlow()
 		bPostMatchShown = true;
 		Menu->ShowPostMatch();
 		SetTouchOverlayShown(false);
-		if (APawn* P = GetPawn())
+		if (ACedarCharacter* Soldier = Cast<ACedarCharacter>(GetPawn()))
 		{
-			P->DisableInput(this);   // the match is over: no walking or shooting under the scoreboard
+			Soldier->ClearHeldInput();       // release events are lost once input is disabled
+			Soldier->DisableInput(this);     // the match is over: no walking or shooting under the scoreboard
 		}
 		SetMenuInputMode(true);
 	}

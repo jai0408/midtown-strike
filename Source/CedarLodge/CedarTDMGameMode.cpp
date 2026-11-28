@@ -22,7 +22,7 @@ namespace
 	constexpr float NoiseMemoryS = 1.5f;
 	constexpr float NoEnemyDistanceCm = 100000.f;
 	constexpr double SpawnReuseS = 4.0;
-	constexpr float SpawnReusePenaltyCm = 20000.f;
+	constexpr float SpawnReusePenaltyCm = 1500.f;   // tie-breaker only: enemy distance must still dominate
 	constexpr float ContactMemoryS = 12.f;
 	constexpr float CorpseLifeS = 8.f;
 	constexpr float SpawnHeightCm = 110.f;

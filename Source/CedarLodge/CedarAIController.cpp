@@ -51,6 +51,8 @@ void ACedarAIController::OnPossess(APawn* InPawn)
 	LastProgressPos = InPawn ? InPawn->GetActorLocation() : FVector::ZeroVector;
 	LastProgressTime = GetWorld()->GetTimeSeconds();
 	bFlankRolled = false;
+	BurstStartShots = 0;     // the new pawn's weapon starts counting shots from zero
+	BurstPauseUntil = 0.0;
 	ChooseWeapon();
 }
 
@@ -236,17 +238,23 @@ void ACedarAIController::ChooseWeapon()
 		W->Equip(ECedarWeapon::Knife);
 		return;
 	}
-	const ECedarWeapon Primary = (Role == ECedarSquadRole::Overwatch && Dist > SniperMinRangeCm) ? ECedarWeapon::Sniper : ECedarWeapon::Rifle;
+	const auto IsDry = [W](ECedarWeapon Weapon) { const FCedarWeaponState& A = W->GetStateOf(Weapon); return A.Magazine == 0 && A.Reserve == 0; };
+	// Overwatch carries the sniper for long angles; an empty sniper falls back to the rifle, not the sidearm.
+	const bool bWantSniper = Role == ECedarSquadRole::Overwatch && Dist > SniperMinRangeCm && !IsDry(ECedarWeapon::Sniper);
+	const ECedarWeapon Primary = bWantSniper ? ECedarWeapon::Sniper : ECedarWeapon::Rifle;
 	const FCedarWeaponState& PrimaryAmmo = W->GetStateOf(Primary);
 	const FCedarWeaponState& PistolAmmo = W->GetStateOf(ECedarWeapon::Pistol);
-	const bool bPrimaryDry = PrimaryAmmo.Magazine == 0 && PrimaryAmmo.Reserve == 0;
-	const bool bPistolLoaded = PistolAmmo.Magazine > 0 || PistolAmmo.Reserve > 0;
-	// Close fight with an empty primary: draw the sidearm and stay on it while it has rounds (a reload under fire
-	// is slower), then go back to the primary, which reloads once equipped.
-	const bool bSidearm = bPistolLoaded && (bPrimaryDry
-		|| (bFighting && Dist < SidearmRangeCm && PrimaryAmmo.Magazine == 0 && (W->GetCurrent() == ECedarWeapon::Pistol || W->IsReloading()))
-		|| (W->GetCurrent() == ECedarWeapon::Pistol && bFighting && Dist < SidearmRangeCm && PistolAmmo.Magazine > 0 && PrimaryAmmo.Magazine == 0));
-	W->Equip(bSidearm ? ECedarWeapon::Pistol : (bPrimaryDry && !bPistolLoaded ? ECedarWeapon::Knife : Primary));
+	const bool bPrimaryDry = IsDry(Primary);
+	// Close fight with an empty primary magazine: draw the sidearm if it has rounds in it (a reload under fire is
+	// slower) and stay on it while it does; then go back to the primary, which reloads once equipped.
+	const bool bCloseFight = bFighting && Dist < SidearmRangeCm;
+	const bool bSidearm = PistolAmmo.Magazine > 0 && (bPrimaryDry || (bCloseFight && PrimaryAmmo.Magazine == 0));
+	if (!bSidearm && bPrimaryDry && IsDry(ECedarWeapon::Pistol))
+	{
+		W->Equip(ECedarWeapon::Knife);   // nothing left to shoot
+		return;
+	}
+	W->Equip(bSidearm ? ECedarWeapon::Pistol : Primary);
 }
 
 void ACedarAIController::UpdateTrigger()

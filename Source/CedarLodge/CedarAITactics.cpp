@@ -192,12 +192,11 @@ bool ACedarAIController::TryTakeCover(bool bAwayFromThreat)
 	{
 		return false;
 	}
-	// Change state first: leaving InCover releases the old spot, which must not release the new reservation.
-	ReleaseCover();
 	if (!MoveToGoal(Map->CoverPoints[Best].Location, 60.f))
 	{
-		return false;   // unreachable cover is no cover: keep fighting from here
+		return false;   // unreachable cover is no cover: keep the current spot and fight from here
 	}
+	ReleaseCover();   // only now give up the old spot
 	SetState(bAwayFromThreat ? ECedarBotState::Retreat : ECedarBotState::TakeCover);
 	CoverIndex = Best;
 	Mode->ReserveCover(Best, this);
@@ -253,6 +252,12 @@ void ACedarAIController::ThinkMoving()
 void ACedarAIController::ThinkInCover()
 {
 	ACedarCharacter* Me = GetSoldier();
+	const ACedarMapInfo* Map = GetMode()->GetMapInfo();
+	if (Map == nullptr || !Map->CoverPoints.IsValidIndex(CoverIndex))
+	{
+		SetState(ECedarBotState::Engage);   // lost the cover spot: fight in the open
+		return;
+	}
 	const double Now = GetWorld()->GetTimeSeconds();
 	const bool bReloading = Me->GetWeapons()->IsReloading();
 	if (Now >= NextPeekToggle || (bPeeking && bReloading))
@@ -260,7 +265,7 @@ void ACedarAIController::ThinkInCover()
 		// Peek to fire, then duck: duck through every reload and between bursts.
 		bPeeking = !bPeeking && !bReloading;
 		NextPeekToggle = Now + (bPeeking ? FMath::FRandRange(PeekMinS, PeekMaxS) : FMath::FRandRange(DuckMinS, DuckMaxS));
-		const FCedarCoverPoint& C = GetMode()->GetMapInfo()->CoverPoints[CoverIndex];
+		const FCedarCoverPoint& C = Map->CoverPoints[CoverIndex];
 		if (!C.bStanding)
 		{
 			bPeeking ? Me->UnCrouch() : Me->Crouch();

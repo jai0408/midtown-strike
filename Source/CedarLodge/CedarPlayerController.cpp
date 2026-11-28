@@ -157,11 +157,14 @@ bool ACedarPlayerController::IsLookSuppressed() const
 
 void ACedarPlayerController::StartLookGrace()
 {
+	// The grace window exists for the Mac's cursor warp; touch screens have none, so phones never freeze look.
+#if !(PLATFORM_ANDROID || PLATFORM_IOS)
 	LookGraceFramesLeft = LookGraceFrames;
 	if (const UWorld* World = GetWorld())
 	{
 		LookGraceEndTime = World->GetRealTimeSeconds() + LookGraceSeconds;
 	}
+#endif
 }
 
 void ACedarPlayerController::ApplyPitchLimits()

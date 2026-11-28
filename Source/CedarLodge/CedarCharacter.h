@@ -40,6 +40,8 @@ public:
 	void ApplyRecoil(float PitchDeg);
 	void ReceiveHit(float Damage, bool bHeadshot, AController* InstigatorController, ACedarCharacter* Attacker);
 	bool IsFirstPerson() const { return bFirstPerson; }
+	/** Lets go of every held key, stick and trigger (before input is disabled, release events never arrive). */
+	void ClearHeldInput();
 
 	// ICedarTouchInput
 	virtual void TouchMove(const FVector2D& Axis) override;
