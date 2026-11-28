@@ -83,6 +83,12 @@ public:
 	ECedarDifficulty GetDifficulty() const { return Difficulty; }
 	const TArray<FCedarSlot>& GetSlots() const { return Slots; }
 	const TArray<FCedarFeedLine>& GetFeed() const { return Feed; }
+	const FString& GetLastPlayerKilledBy() const { return LastPlayerKilledBy; }
+	double GetPlayerDeathTime() const { return PlayerDeathTime; }
+	bool WasPlayerKilledByHeadshot() const { return bPlayerKilledByHeadshot; }
+	const FString& GetLastPlayerVictim() const { return LastPlayerVictim; }
+	double GetPlayerKillTime() const { return PlayerKillTime; }
+	bool WasPlayerKillHeadshot() const { return bPlayerKillHeadshot; }
 
 private:
 	void ReadOptions();
@@ -112,6 +118,12 @@ private:
 	bool bQuickStart = false;
 	ECedarTeam Winner = ECedarTeam::None;
 	ECedarDifficulty Difficulty = ECedarDifficulty::Normal;
+	FString LastPlayerKilledBy;
+	double PlayerDeathTime = -100.0;
+	bool bPlayerKilledByHeadshot = false;
+	FString LastPlayerVictim;
+	double PlayerKillTime = -100.0;
+	bool bPlayerKillHeadshot = false;
 	float AutoTestSeconds = 0.f;
 	double NextAutoTestLog = 0.0;
 };

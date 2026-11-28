@@ -41,12 +41,15 @@ public:
 	/** True after a semi-automatic shot until the trigger is released. */
 	bool IsTriggerConsumed() const { return bTriggerConsumed; }
 	bool IsReloading() const { return ReloadEndTime > 0.0; }
+	float GetReloadProgress() const;
 	bool IsAiming() const { return bAimingDownSights; }
 	/** Seconds since the last shot or swing; used by the HUD hit marker and by bots for burst pacing. */
 	double GetLastFireTime() const { return LastFireTime; }
 	double GetLastHitTime() const { return LastHitTime; }
+	bool WasLastHitHeadshot() const { return bLastHitHeadshot; }
 	int32 GetShotsFired() const { return ShotsFired; }
 	int32 GetShotsHit() const { return ShotsHit; }
+	FVector GetMuzzleWorldLocation() const;
 
 protected:
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
@@ -60,6 +63,9 @@ private:
 	void ApplyDamageToHit(const FHitResult& Hit, const FCedarWeaponSpec& Spec, float DistanceCm);
 	void FinishReload();
 	void UpdateMeshVisibility();
+	void UpdateWeaponTransform(float DeltaTime);
+	void DrawShotVisuals(const FVector& Muzzle, const FVector& EndPoint, bool bHit, bool bHitSoldier) const;
+	void PlayWeaponAudio() const;
 
 	FCedarWeaponState States[static_cast<int32>(ECedarWeapon::Count)];
 	UPROPERTY()
@@ -70,8 +76,11 @@ private:
 	bool bTriggerHeld = false;
 	bool bTriggerConsumed = false;   // semi-automatic weapons fire once per press
 	bool bAimingDownSights = false;
+	bool bLastHitHeadshot = false;
+	float WeaponKickCm = 0.f;
 	double LastFireTime = -100.0;
 	double LastHitTime = -100.0;
+	double ReloadStartTime = 0.0;
 	double ReloadEndTime = 0.0;
 	int32 ShotsFired = 0;
 	int32 ShotsHit = 0;

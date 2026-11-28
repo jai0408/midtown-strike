@@ -180,9 +180,9 @@ FVector ACedarAIController::ComputeAimPoint() const
 	{
 		return LastKnown + FVector(0.f, 0.f, ChestHeightCm);
 	}
-	// A fixed share of engagements aim for the head (trained shooters do; recruits aim centre mass).
+	// Roll headshot bias per aim-jitter window so a single engagement never locks onto the head permanently.
 	const float HeadBias = CedarGame::GetDifficultySpec(Difficulty).HeadshotBias;
-	const bool bHead = FMath::Frac(static_cast<float>(TrackStartTime) * 7.31f) < HeadBias;
+	const bool bHead = FMath::Frac(static_cast<float>(NextAimJitterTime) * 7.31f) < HeadBias;
 	return T->GetActorLocation() + FVector(0.f, 0.f, bHead ? HeadHeightCm : ChestHeightCm);
 }
 

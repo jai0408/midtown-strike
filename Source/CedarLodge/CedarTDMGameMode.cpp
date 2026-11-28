@@ -1,6 +1,7 @@
 #include "CedarTDMGameMode.h"
 
 #include "CedarAIController.h"
+#include "CedarAudioSubsystem.h"
 #include "CedarCharacter.h"
 #include "CedarHUD.h"
 #include "CedarHealthComponent.h"
@@ -130,6 +131,12 @@ void ACedarTDMGameMode::ClearMatch()
 	bMatchOver = false;
 	bMatchStarted = false;
 	Winner = ECedarTeam::None;
+	LastPlayerKilledBy.Reset();
+	PlayerDeathTime = -100.0;
+	bPlayerKilledByHeadshot = false;
+	LastPlayerVictim.Reset();
+	PlayerKillTime = -100.0;
+	bPlayerKillHeadshot = false;
 }
 
 void ACedarTDMGameMode::CreateSlots()
@@ -266,6 +273,12 @@ void ACedarTDMGameMode::ReportKill(ACedarCharacter* Victim, AController* Killer,
 	if (Slots.IsValidIndex(VictimSlot))
 	{
 		++Slots[VictimSlot].Deaths;
+		if (Victim->IsPlayerControlled())
+		{
+			LastPlayerKilledBy = Slots.IsValidIndex(KillerSlot) ? Slots[KillerSlot].Name : TEXT("Enemy");
+			PlayerDeathTime = GetWorld()->GetTimeSeconds();
+			bPlayerKilledByHeadshot = bHeadshot;
+		}
 		FTimerHandle Handle;
 		GetWorldTimerManager().SetTimer(Handle, FTimerDelegate::CreateUObject(this, &ACedarTDMGameMode::SpawnSlot, VictimSlot),
 			CedarGame::RespawnDelayS, false);
@@ -277,6 +290,16 @@ void ACedarTDMGameMode::ReportKill(ACedarCharacter* Victim, AController* Killer,
 		K.Headshots += bHeadshot ? 1 : 0;
 		++Scores[TeamIndex(K.Team)];
 		AddFeed(FString::Printf(TEXT("%s %s %s"), *K.Name, bHeadshot ? TEXT("[HEADSHOT]") : TEXT(">"), *Slots[VictimSlot].Name));
+		if (Killer && Killer->IsPlayerController())
+		{
+			LastPlayerVictim = Slots[VictimSlot].Name;
+			PlayerKillTime = GetWorld()->GetTimeSeconds();
+			bPlayerKillHeadshot = bHeadshot;
+			if (UCedarAudioSubsystem* Audio = GetWorld()->GetSubsystem<UCedarAudioSubsystem>())
+			{
+				Audio->Play2D(ECedarSound::KillConfirm, 0.7f);
+			}
+		}
 		if (Scores[TeamIndex(K.Team)] >= CedarGame::KillsToWin)
 		{
 			EndMatch(K.Team);

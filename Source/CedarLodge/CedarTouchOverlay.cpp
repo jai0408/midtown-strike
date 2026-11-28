@@ -437,7 +437,8 @@ TOptional<ECedarTouchControl> UCedarTouchOverlay::HitTestGameplay(const FVector2
 	const FVector2D MoveCenter = GetControlCenter(ECedarTouchControl::MoveStick, LocalSize);
 	const double MoveBaseRadius = GetControlPixelSize(ECedarTouchControl::MoveStick, LocalSize).X * 0.5;
 	const double MoveZoneRadius = MoveBaseRadius * static_cast<double>(MoveZoneRadiusMultiplier);
-	if (!bMoveStickActive && FVector2D::DistSquared(LocalPos, MoveCenter) <= MoveZoneRadius * MoveZoneRadius)
+	const bool bInLeftPlayArea = LocalPos.X < LocalSize.X * 0.45 && LocalPos.Y > LocalSize.Y * 0.20;
+	if (!bMoveStickActive && (bInLeftPlayArea || FVector2D::DistSquared(LocalPos, MoveCenter) <= MoveZoneRadius * MoveZoneRadius))
 	{
 		return ECedarTouchControl::MoveStick;
 	}
@@ -623,7 +624,7 @@ void UCedarTouchOverlay::DispatchControlPress(ECedarTouchControl Control)
 	switch (Control)
 	{
 	case ECedarTouchControl::Fire:       Input->TouchFire(true); break;
-	case ECedarTouchControl::Aim:        Input->TouchAim(true); break;
+	case ECedarTouchControl::Aim:        Input->TouchAim(!Input->IsTouchAiming()); break;
 	case ECedarTouchControl::Crouch:     Input->TouchCrouch(); break;
 	case ECedarTouchControl::Jump:       Input->TouchJump(); break;
 	case ECedarTouchControl::Reload:     Input->TouchReload(); break;
@@ -641,11 +642,9 @@ void UCedarTouchOverlay::DispatchControlRelease(ECedarTouchControl Control)
 	{
 		return;
 	}
-	switch (Control)
+	if (Control == ECedarTouchControl::Fire)
 	{
-	case ECedarTouchControl::Fire: Input->TouchFire(false); break;
-	case ECedarTouchControl::Aim:  Input->TouchAim(false); break;
-	default: break;
+		Input->TouchFire(false);
 	}
 }
 
@@ -851,6 +850,11 @@ void UCedarTouchOverlay::ClearEditPointers()
 
 int32 UCedarTouchOverlay::DrawLookPad(const FGeometry& Geom, FSlateWindowElementList& OutDrawElements, int32 LayerId) const
 {
+	if (!bEditMode)
+	{
+		// Keep the look drag zone invisible during gameplay so no faint rectangle line cuts the screen.
+		return LayerId;
+	}
 	const FVector2D LocalSize = Geom.GetLocalSize();
 	const FVector2D Center = GetControlCenter(ECedarTouchControl::LookPad, LocalSize);
 	const FVector2D Size = GetControlPixelSize(ECedarTouchControl::LookPad, LocalSize);
@@ -930,7 +934,10 @@ int32 UCedarTouchOverlay::DrawActionButton(ECedarTouchControl Control, const FGe
 
 	const float Opacity = GetControlOpacity(Control);
 	const bool bSelected = bEditMode && SelectedControl.IsSet() && SelectedControl.GetValue() == Control;
-	const bool bPressed = !bEditMode && IsControlActive(Control);
+	const ICedarTouchInput* Input = !bEditMode ? GetTouchInput() : nullptr;
+	const bool bToggledOn = Input != nullptr && ((Control == ECedarTouchControl::Aim && Input->IsTouchAiming())
+		|| (Control == ECedarTouchControl::Crouch && Input->IsTouchCrouching()));
+	const bool bPressed = (!bEditMode && IsControlActive(Control)) || bToggledOn;
 	const bool bIsFire = (Control == ECedarTouchControl::Fire);
 	const FSlateBrush* Brush = bSelected ? &CircleHighlightBrush : &CircleBrush;
 

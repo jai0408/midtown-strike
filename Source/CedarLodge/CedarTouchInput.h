@@ -45,4 +45,6 @@ public:
 	virtual void TouchSwapWeapon() = 0;
 	virtual void TouchKnife() = 0;
 	virtual void TouchToggleView() = 0;
+	virtual bool IsTouchAiming() const { return false; }
+	virtual bool IsTouchCrouching() const { return false; }
 };
