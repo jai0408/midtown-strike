@@ -63,6 +63,7 @@ private:
 	void ApplyDamageToHit(const FHitResult& Hit, const FCedarWeaponSpec& Spec, float DistanceCm);
 	void FinishReload();
 	void UpdateMeshVisibility();
+	void UpdateWeaponAttachment(bool bWantFpsAttach, ACedarCharacter* Owner, int32 ActiveIdx);
 	void UpdateWeaponTransform(float DeltaTime);
 	void DrawShotVisuals(const FVector& Muzzle, const FVector& EndPoint, bool bHit, bool bHitSoldier) const;
 	void PlayWeaponAudio() const;
@@ -77,6 +78,8 @@ private:
 	bool bTriggerConsumed = false;   // semi-automatic weapons fire once per press
 	bool bAimingDownSights = false;
 	bool bLastHitHeadshot = false;
+	bool bAttachedToFpsCamera = false;
+	FVector CurrentFpsOffset = FVector(48.f, 17.f, -15.f);
 	float WeaponKickCm = 0.f;
 	double LastFireTime = -100.0;
 	double LastHitTime = -100.0;

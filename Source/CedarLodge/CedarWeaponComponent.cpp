@@ -9,6 +9,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 
 namespace
 {
@@ -18,24 +19,28 @@ namespace
 	constexpr float GunMeshScale = 1.f;     // the glTF importer already converts metres to centimetres
 	constexpr float CrouchSpreadScale = 0.75f;
 	constexpr float KickRecoverySpeed = 35.f;
-	constexpr float ReloadDipPitchDeg = -22.f;
+	constexpr float FpsAdsInterpSpeed = 14.f;
+	constexpr float ReloadDipPitchDeg = -20.f;
+	constexpr float MovingReloadTiltDeg = -18.f;
+	constexpr float KnifeSlashDurationS = 0.30f;
+	constexpr float MaxShotFxDistSq = 4000.f * 4000.f;
 
 	// Muzzle distances along weapon +X (matches SourceAssets/weapons/weapons_manifest.json).
 	constexpr float MuzzleLengthsCm[] = { 57.6f, 15.6f, 74.4f, 24.6f };
 	constexpr float ShotKickCm[] = { 3.8f, 4.8f, 9.0f, 0.f };
 
-	// First-person viewmodel offsets relative to FirstPersonCamera (X forward, Y right, Z up).
+	// First-person viewmodel offsets relative to FirstPersonCamera (X forward clears the rifle buttstock past the near plane).
 	const FVector FpsHipOffsets[] = {
-		FVector(38.f, 17.f, -15.f),   // Rifle
-		FVector(36.f, 15.f, -14.f),   // Pistol
-		FVector(42.f, 18.f, -16.f),   // Sniper
-		FVector(34.f, 15.f, -14.f)    // Knife
+		FVector(48.f, 17.f, -15.f),   // Rifle
+		FVector(38.f, 14.f, -13.f),   // Pistol
+		FVector(58.f, 18.f, -16.f),   // Sniper
+		FVector(36.f, 15.f, -14.f)    // Knife
 	};
 	const FVector FpsAdsOffsets[] = {
-		FVector(32.f, 3.f, -11.f),
-		FVector(32.f, 2.f, -10.f),
-		FVector(32.f, 2.f, -11.f),
-		FVector(34.f, 15.f, -14.f)
+		FVector(49.f, 0.f, -11.5f),
+		FVector(34.f, 0.f, -9.5f),
+		FVector(50.f, 0.f, -11.5f),
+		FVector(36.f, 15.f, -14.f)
 	};
 }
 
@@ -56,6 +61,7 @@ void UCedarWeaponComponent::InitLoadout(const TArray<UStaticMesh*>& WeaponMeshes
 	{
 		return;
 	}
+	bAttachedToFpsCamera = false;
 	for (int32 i = 0; i < WeaponMeshes.Num() && i < static_cast<int32>(ECedarWeapon::Count); ++i)
 	{
 		UStaticMeshComponent* Comp = NewObject<UStaticMeshComponent>(Owner);
@@ -64,7 +70,7 @@ void UCedarWeaponComponent::InitLoadout(const TArray<UStaticMesh*>& WeaponMeshes
 		Comp->SetCastShadow(false);   // the body already casts the soldier's shadow; saves phone shadow cost
 		Comp->SetRelativeScale3D(FVector(GunMeshScale));
 		Comp->RegisterComponent();
-		// UpdateWeaponTransform drives world placement directly from hand_r / camera with forward aim rotation.
+		// UpdateWeaponTransform drives world placement from hand_r in 3P or attaches directly to FirstPersonCamera in 1P.
 		Comp->AttachToComponent(Owner->GetRootComponent(), FAttachmentTransformRules::KeepWorldTransform);
 		MeshComponents.Add(Comp);
 	}
@@ -85,6 +91,7 @@ void UCedarWeaponComponent::ResetAmmo()
 	ReloadEndTime = 0.0;
 	Current = ECedarWeapon::Rifle;
 	LastGun = ECedarWeapon::Rifle;
+	CurrentFpsOffset = FpsHipOffsets[0];
 	UpdateMeshVisibility();
 }
 
@@ -126,6 +133,8 @@ void UCedarWeaponComponent::Equip(ECedarWeapon Weapon)
 	ReloadEndTime = 0.0;   // switching cancels a reload, like in most shooters
 	// Holding fire through a swap needs a fresh press; otherwise the next press fires straight away.
 	bTriggerConsumed = bTriggerHeld;
+	const int32 Idx = FMath::Clamp(static_cast<int32>(Current), 0, static_cast<int32>(ECedarWeapon::Count) - 1);
+	CurrentFpsOffset = bAimingDownSights ? FpsAdsOffsets[Idx] : FpsHipOffsets[Idx];
 	UpdateMeshVisibility();
 	if (ACedarCharacter* Owner = GetCedarOwner())
 	{
@@ -202,7 +211,11 @@ void UCedarWeaponComponent::UpdateMeshVisibility()
 	{
 		if (MeshComponents[i])
 		{
-			MeshComponents[i]->SetVisibility(!bHideAll && i == static_cast<int32>(Current));
+			const bool bWantVisible = !bHideAll && i == static_cast<int32>(Current);
+			if (MeshComponents[i]->IsVisible() != bWantVisible)
+			{
+				MeshComponents[i]->SetVisibility(bWantVisible);
+			}
 		}
 	}
 }
@@ -222,57 +235,101 @@ FVector UCedarWeaponComponent::GetMuzzleWorldLocation() const
 	return FVector::ZeroVector;
 }
 
+void UCedarWeaponComponent::UpdateWeaponAttachment(bool bWantFpsAttach, ACedarCharacter* Owner, int32 ActiveIdx)
+{
+	if (bWantFpsAttach == bAttachedToFpsCamera || Owner == nullptr)
+	{
+		return;
+	}
+	USceneComponent* TargetParent = bWantFpsAttach
+		? static_cast<USceneComponent*>(Owner->GetFirstPersonCamera())
+		: static_cast<USceneComponent*>(Owner->GetRootComponent());
+	if (TargetParent == nullptr)
+	{
+		return;
+	}
+	const FAttachmentTransformRules Rules = bWantFpsAttach
+		? FAttachmentTransformRules::KeepRelativeTransform
+		: FAttachmentTransformRules::KeepWorldTransform;
+	for (UStaticMeshComponent* Comp : MeshComponents)
+	{
+		if (Comp)
+		{
+			Comp->AttachToComponent(TargetParent, Rules);
+		}
+	}
+	bAttachedToFpsCamera = bWantFpsAttach;
+	if (bWantFpsAttach)
+	{
+		CurrentFpsOffset = bAimingDownSights ? FpsAdsOffsets[ActiveIdx] : FpsHipOffsets[ActiveIdx];
+	}
+}
+
 void UCedarWeaponComponent::UpdateWeaponTransform(float DeltaTime)
 {
 	WeaponKickCm = FMath::FInterpTo(WeaponKickCm, 0.f, DeltaTime, KickRecoverySpeed);
 	UpdateMeshVisibility();
 
 	const int32 Idx = static_cast<int32>(Current);
-	if (!MeshComponents.IsValidIndex(Idx) || MeshComponents[Idx] == nullptr || !MeshComponents[Idx]->IsVisible())
-	{
-		return;
-	}
 	ACedarCharacter* Owner = GetCedarOwner();
-	if (Owner == nullptr)
+	if (Owner == nullptr || !MeshComponents.IsValidIndex(Idx) || MeshComponents[Idx] == nullptr)
 	{
 		return;
 	}
+
+	const bool bWantFps = Owner->IsFirstPerson() && Owner->IsPlayerControlled();
+	UpdateWeaponAttachment(bWantFps, Owner, Idx);
 
 	UStaticMeshComponent* ActiveMesh = MeshComponents[Idx];
-	if (Owner->IsFirstPerson() && Owner->IsPlayerControlled())
+	if (!ActiveMesh->IsVisible())
 	{
-		if (const UCameraComponent* Cam = Owner->GetFirstPersonCamera())
-		{
-			const FVector CamLoc = Cam->GetComponentLocation();
-			const FRotator CamRot = Cam->GetComponentRotation();
-			const FVector Offset = bAimingDownSights ? FpsAdsOffsets[Idx] : FpsHipOffsets[Idx];
-			const FVector Fwd = CamRot.Vector();
-			const FVector Right = FRotationMatrix(CamRot).GetScaledAxis(EAxis::Y);
-			const FVector Up = FRotationMatrix(CamRot).GetScaledAxis(EAxis::Z);
-			const FVector Pos = CamLoc + Fwd * (Offset.X - WeaponKickCm) + Right * Offset.Y + Up * Offset.Z;
-			FRotator Rot = CamRot;
-			if (IsReloading())
-			{
-				Rot.Pitch += ReloadDipPitchDeg;
-			}
-			ActiveMesh->SetWorldLocationAndRotation(Pos, Rot);
-			return;
-		}
+		return;
 	}
 
-	// Third person: place at hand_r socket, but orient barrel (+X) forward along the soldier's aim.
+	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	const float SlashElapsed = static_cast<float>(Now - LastFireTime);
+	const bool bSlashing = (Current == ECedarWeapon::Knife) && SlashElapsed >= 0.f && SlashElapsed < KnifeSlashDurationS;
+	const float SlashT = bSlashing ? (SlashElapsed / KnifeSlashDurationS) : 0.f;
+	const float SlashSwing = bSlashing ? FMath::Sin(PI * SlashT) : 0.f;
+
+	if (bWantFps)
+	{
+		// Attached directly to FirstPersonCamera so local offsets move in lockstep with camera updates (zero jitter).
+		const FVector TargetOff = bAimingDownSights ? FpsAdsOffsets[Idx] : FpsHipOffsets[Idx];
+		CurrentFpsOffset = (DeltaTime > 0.f) ? FMath::VInterpTo(CurrentFpsOffset, TargetOff, DeltaTime, FpsAdsInterpSpeed) : TargetOff;
+		FVector RelPos = CurrentFpsOffset - FVector(WeaponKickCm, 0.f, 0.f);
+		FRotator RelRot(IsReloading() ? ReloadDipPitchDeg : 0.f, 0.f, 0.f);
+		if (bSlashing)
+		{
+			RelPos += FVector(12.f * SlashSwing, -18.f * (SlashT - 0.5f) * 2.f * SlashSwing, -4.f * SlashSwing);
+			RelRot += FRotator(FMath::Lerp(25.f, -25.f, SlashT) * SlashSwing,
+				FMath::Lerp(55.f, -55.f, SlashT) * SlashSwing, 40.f * SlashSwing);
+		}
+		ActiveMesh->SetRelativeLocationAndRotation(RelPos, RelRot);
+		return;
+	}
+
+	// Third person: seat grip squarely in hand_r and point barrel (+X) along the soldier's aim.
 	const USkeletalMeshComponent* Skel = Owner->GetMesh();
 	const AController* C = Owner->GetController();
 	const FRotator RawAim = C ? C->GetControlRotation() : Owner->GetActorRotation();
-	const FRotator AimRot(FMath::Clamp(RawAim.Pitch, -45.f, 45.f), RawAim.Yaw, 0.f);
-	const FVector Fwd = AimRot.Vector();
-	const FVector Right = FRotationMatrix(AimRot).GetScaledAxis(EAxis::Y);
+	FRotator WeaponRot(FMath::Clamp(RawAim.Pitch, -45.f, 45.f), RawAim.Yaw, 0.f);
+	const FVector Fwd = WeaponRot.Vector();
+	const FVector Right = FRotationMatrix(WeaponRot).GetScaledAxis(EAxis::Y);
 	const FVector HandPos = (Skel && Skel->DoesSocketExist(HandSocket))
 		? Skel->GetSocketLocation(HandSocket)
 		: (Owner->GetActorLocation() + FVector(0.f, 0.f, 20.f) + Right * 20.f);
-	// Slight outward nudge keeps long rifles from clipping the torso while sprinting unarmed.
-	const FVector Pos = HandPos + Right * 5.f - Fwd * WeaponKickCm;
-	ActiveMesh->SetWorldLocationAndRotation(Pos, AimRot);
+	if (IsReloading() && !Owner->IsPlayingActionAnim())
+	{
+		WeaponRot.Pitch += MovingReloadTiltDeg;
+	}
+	if (bSlashing)
+	{
+		WeaponRot.Pitch += FMath::Lerp(25.f, -25.f, SlashT) * SlashSwing;
+		WeaponRot.Yaw += FMath::Lerp(55.f, -55.f, SlashT) * SlashSwing;
+		WeaponRot.Roll += 40.f * SlashSwing;
+	}
+	ActiveMesh->SetWorldLocationAndRotation(HandPos - Fwd * WeaponKickCm, WeaponRot);
 }
 
 bool UCedarWeaponComponent::CanFire(double Now) const
@@ -383,31 +440,38 @@ void UCedarWeaponComponent::DrawShotVisuals(const FVector& Muzzle, const FVector
 	const bool bAlpha = Owner && Owner->GetTeam() == ECedarTeam::Alpha;
 	const bool bSniper = Current == ECedarWeapon::Sniper;
 	const FLinearColor TracerColor = bAlpha ? FLinearColor(1.f, 0.92f, 0.50f, 1.f) : FLinearColor(1.f, 0.35f, 0.14f, 1.f);
-	const float TracerLife = bSniper ? 0.18f : 0.08f;
+	const float TracerLife = bSniper ? 0.16f : 0.08f;
 	const float TracerWidth = bSniper ? 2.6f : 1.6f;
 
-	// Tracer starts at the visible muzzle when it sits in front of the shot path, otherwise slightly ahead of the camera.
-	const FVector ShotDir = (EndPoint - Muzzle).GetSafeNormal();
 	Lines->DrawLine(Muzzle, EndPoint, TracerColor, SDPG_World, TracerWidth, TracerLife);
 
-	// Compact 3-axis muzzle flash cross at the barrel tip.
-	if (!Owner || !(Owner->IsPlayerControlled() && Owner->IsSniperScoped()))
+	bool bNearPlayer = Owner && Owner->IsPlayerControlled();
+	if (!bNearPlayer)
 	{
-		const FLinearColor FlashColor(1.f, 0.88f, 0.35f, 1.f);
-		const float FlashR = bSniper ? 16.f : 11.f;
-		Lines->DrawLine(Muzzle - FVector(FlashR, 0.f, 0.f), Muzzle + FVector(FlashR, 0.f, 0.f), FlashColor, SDPG_World, 2.8f, 0.045f);
-		Lines->DrawLine(Muzzle - FVector(0.f, FlashR, 0.f), Muzzle + FVector(0.f, FlashR, 0.f), FlashColor, SDPG_World, 2.8f, 0.045f);
-		Lines->DrawLine(Muzzle - FVector(0.f, 0.f, FlashR), Muzzle + FVector(0.f, 0.f, FlashR), FlashColor, SDPG_World, 2.8f, 0.045f);
+		if (const APlayerController* PC = World->GetFirstPlayerController())
+		{
+			FVector CamLoc;
+			FRotator CamRot;
+			PC->GetPlayerViewPoint(CamLoc, CamRot);
+			bNearPlayer = FVector::DistSquared(CamLoc, Muzzle) <= MaxShotFxDistSq
+				|| FVector::DistSquared(CamLoc, EndPoint) <= MaxShotFxDistSq;
+		}
+	}
+	if (!bNearPlayer)
+	{
+		return;
 	}
 
+	const FVector ShotDir = (EndPoint - Muzzle).GetSafeNormal();
+	if (!Owner || !(Owner->IsPlayerControlled() && Owner->IsSniperScoped()))
+	{
+		const float FlashLen = bSniper ? 24.f : 16.f;
+		Lines->DrawLine(Muzzle, Muzzle + ShotDir * FlashLen, FLinearColor(1.f, 0.88f, 0.35f, 1.f), SDPG_World, 3.0f, 0.045f);
+	}
 	if (bHit)
 	{
 		const FLinearColor SparkColor = bHitSoldier ? FLinearColor(1.f, 0.15f, 0.12f, 1.f) : FLinearColor(1.f, 0.78f, 0.25f, 1.f);
-		const float SparkR = 12.f;
-		const FVector Back = EndPoint - ShotDir * SparkR;
-		Lines->DrawLine(Back, EndPoint + FVector(0.f, 0.f, SparkR), SparkColor, SDPG_World, 2.2f, 0.12f);
-		Lines->DrawLine(Back, EndPoint + FVector(SparkR * 0.7f, -SparkR * 0.7f, 0.f), SparkColor, SDPG_World, 2.2f, 0.12f);
-		Lines->DrawLine(Back, EndPoint + FVector(-SparkR * 0.7f, SparkR * 0.7f, 0.f), SparkColor, SDPG_World, 2.2f, 0.12f);
+		Lines->DrawLine(EndPoint - ShotDir * 12.f, EndPoint + FVector(0.f, 0.f, 12.f), SparkColor, SDPG_World, 2.2f, 0.11f);
 	}
 }
 

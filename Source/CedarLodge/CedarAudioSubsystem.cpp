@@ -1,19 +1,22 @@
 #include "CedarAudioSubsystem.h"
 
 #include "Components/AudioComponent.h"
+#include "Components/SceneComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
+#include "GameFramework/Actor.h"
 #include "GameFramework/PlayerController.h"
-#include "Kismet/GameplayStatics.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundWaveProcedural.h"
 
 namespace
 {
-	constexpr int32 AudioSampleRate = 22050;
-	constexpr int32 AudioVoicePoolSize = 32;
+	constexpr int32 AudioSampleRate = 48000;   // native Android/Mac mixer rate: avoids software resampling
+	constexpr int32 Pool2DSize = 4;
+	constexpr int32 Pool3DSize = 10;
 	constexpr int32 AudioQuantumBytes = 2048;
-	constexpr double VoiceReuseSafetyMarginS = 0.75;
+	constexpr double VoiceReuseSafetyMarginS = 0.50;
+	constexpr double MinBotShotAudioIntervalS = 0.055;
 	constexpr float MaxAudibleDistanceCm = 7500.f;
 	constexpr float AttenuationInnerRadiusCm = 600.f;
 	constexpr float AttenuationFalloffCm = 7000.f;
@@ -56,10 +59,9 @@ namespace
 		{
 			const float T = static_cast<float>(i) / static_cast<float>(AudioSampleRate);
 			const float White = AudioHashNoise(Rng);
-			// Band-shaped noise for the supersonic crack + low-passed body thump.
 			const float HpNoise = White - PrevNoise * 0.55f;
 			PrevNoise = White;
-			LpState = LpState * 0.86f + White * 0.14f;
+			LpState = LpState * 0.90f + White * 0.10f;
 
 			const float CrackEnv = FMath::Exp(-T * CrackDecay);
 			const float PunchEnv = FMath::Exp(-T * PunchDecay);
@@ -84,7 +86,7 @@ namespace
 			const float T = static_cast<float>(i) / static_cast<float>(AudioSampleRate);
 			const float Norm = T / DurationS;
 			const float Env = FMath::Sin(PI * Norm);
-			const float Alpha = FMath::Lerp(0.12f, 0.42f, Env);
+			const float Alpha = FMath::Lerp(0.06f, 0.24f, Env);
 			Lp = Lp * (1.f - Alpha) + AudioHashNoise(Rng) * Alpha;
 			WritePcmSample(Bytes, Lp * Env * 0.85f);
 		}
@@ -135,7 +137,7 @@ namespace
 		for (int32 i = 0; i < Count; ++i)
 		{
 			const float T = static_cast<float>(i) / static_cast<float>(AudioSampleRate);
-			Lp = Lp * 0.85f + AudioHashNoise(Rng) * 0.15f;
+			Lp = Lp * 0.90f + AudioHashNoise(Rng) * 0.10f;
 			const float Env = FMath::Exp(-T * 24.f);
 			const float Thud = FMath::Sin(2.f * PI * 95.f * T) * 0.7f;
 			WritePcmSample(Bytes, FMath::Tanh((Thud + Lp * 0.6f) * Env * 1.4f));
@@ -154,7 +156,6 @@ void UCedarAudioSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
 	BuildSoundBank();
-	InitVoicePool();
 
 	ShotAttenuation = NewObject<USoundAttenuation>(this);
 	if (ShotAttenuation)
@@ -167,18 +168,39 @@ void UCedarAudioSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	}
 }
 
+void UCedarAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
+{
+	Super::OnWorldBeginPlay(InWorld);
+	EnsurePoolsReady();
+}
+
 void UCedarAudioSubsystem::Deinitialize()
 {
-	for (TWeakObjectPtr<UAudioComponent>& Comp : VoiceComponents)
+	for (TObjectPtr<UAudioComponent>& Comp : Comps2D)
 	{
-		if (UAudioComponent* AudioComp = Comp.Get())
+		if (IsValid(Comp))
 		{
-			AudioComp->Stop();
+			Comp->Stop();
 		}
 	}
-	VoiceComponents.Reset();
-	VoiceFreeAfterTime.Reset();
-	VoicePool.Reset();
+	for (TObjectPtr<UAudioComponent>& Comp : Comps3D)
+	{
+		if (IsValid(Comp))
+		{
+			Comp->Stop();
+		}
+	}
+	if (IsValid(AudioHost))
+	{
+		AudioHost->Destroy();
+	}
+	AudioHost = nullptr;
+	Comps2D.Reset();
+	Waves2D.Reset();
+	FreeAfter2D.Reset();
+	Comps3D.Reset();
+	Waves3D.Reset();
+	FreeAfter3D.Reset();
 	PcmBank.Reset();
 	ShotAttenuation = nullptr;
 	Super::Deinitialize();
@@ -204,82 +226,143 @@ void UCedarAudioSubsystem::BuildSoundBank()
 	}
 }
 
-void UCedarAudioSubsystem::InitVoicePool()
+void UCedarAudioSubsystem::EnsurePoolsReady()
 {
-	VoicePool.Reserve(AudioVoicePoolSize);
-	for (int32 i = 0; i < AudioVoicePoolSize; ++i)
+	if (IsValid(AudioHost) && Comps2D.Num() > 0 && Comps3D.Num() > 0)
 	{
-		USoundWaveProcedural* Voice = NewObject<USoundWaveProcedural>(this);
-		if (Voice)
-		{
-			Voice->SetSampleRate(AudioSampleRate);
-			Voice->NumChannels = 1;
-			Voice->bLooping = false;
-			Voice->SoundGroup = SOUNDGROUP_Effects;
-			Voice->bCanProcessAsync = false;
-			VoicePool.Add(Voice);
-		}
+		return;
 	}
-	VoiceComponents.SetNum(VoicePool.Num());
-	VoiceFreeAfterTime.Init(0.0, VoicePool.Num());
+	UWorld* World = GetWorld();
+	if (World == nullptr)
+	{
+		return;
+	}
+	FActorSpawnParameters Params;
+	Params.ObjectFlags = RF_Transient;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AudioHost = World->SpawnActor<AActor>(AActor::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, Params);
+	if (!IsValid(AudioHost))
+	{
+		return;
+	}
+	USceneComponent* Root = NewObject<USceneComponent>(AudioHost);
+	Root->RegisterComponent();
+	AudioHost->SetRootComponent(Root);
+
+	CreateVoicePool(Pool2DSize, false, Waves2D, Comps2D, FreeAfter2D);
+	CreateVoicePool(Pool3DSize, true, Waves3D, Comps3D, FreeAfter3D);
 }
 
-int32 UCedarAudioSubsystem::AcquireIdleVoice(ECedarSound Sound)
+void UCedarAudioSubsystem::CreateVoicePool(int32 Count, bool bSpatialize,
+	TArray<TObjectPtr<USoundWaveProcedural>>& OutWaves, TArray<TObjectPtr<UAudioComponent>>& OutComps,
+	TArray<double>& OutFreeAfter)
 {
-	if (!GEngine || !GEngine->UseSound() || VoicePool.Num() == 0)
+	OutWaves.Reset();
+	OutComps.Reset();
+	OutFreeAfter.Reset();
+	for (int32 i = 0; i < Count; ++i)
 	{
-		return INDEX_NONE;
-	}
-	const int32 SoundIdx = static_cast<int32>(Sound);
-	if (!PcmBank.IsValidIndex(SoundIdx) || PcmBank[SoundIdx].Num() == 0)
-	{
-		return INDEX_NONE;
-	}
-
-	const UWorld* World = GetWorld();
-	const double Now = World ? World->GetRealTimeSeconds() : 0.0;
-	const int32 PoolCount = VoicePool.Num();
-	int32 ChosenIdx = INDEX_NONE;
-	for (int32 Offset = 0; Offset < PoolCount; ++Offset)
-	{
-		const int32 Idx = (NextVoiceIndex + Offset) % PoolCount;
-		const UAudioComponent* ActiveComp = VoiceComponents[Idx].Get();
-		// Never reset or reuse a USoundWaveProcedural while the audio mixer thread may still be reading from it.
-		if (VoicePool[Idx] != nullptr && (!ActiveComp || !ActiveComp->IsPlaying()) && Now >= VoiceFreeAfterTime[Idx])
+		USoundWaveProcedural* Wave = NewObject<USoundWaveProcedural>(this);
+		UAudioComponent* Comp = NewObject<UAudioComponent>(AudioHost);
+		if (Wave && Comp)
 		{
-			ChosenIdx = Idx;
-			break;
+			Wave->SetSampleRate(AudioSampleRate);
+			Wave->NumChannels = 1;
+			Wave->bLooping = false;
+			Wave->SoundGroup = SOUNDGROUP_Effects;
+			Wave->bCanProcessAsync = false;
+
+			Comp->bAutoDestroy = false;
+			Comp->bAutoActivate = false;
+			Comp->bAllowSpatialization = bSpatialize;
+			Comp->bIsUISound = !bSpatialize;
+			if (bSpatialize && ShotAttenuation)
+			{
+				Comp->AttenuationSettings = ShotAttenuation;
+			}
+			Comp->SetSound(Wave);
+			Comp->AttachToComponent(AudioHost->GetRootComponent(), FAttachmentTransformRules::KeepWorldTransform);
+			Comp->RegisterComponent();
+
+			OutWaves.Add(Wave);
+			OutComps.Add(Comp);
+			OutFreeAfter.Add(0.0);
 		}
 	}
-	if (ChosenIdx == INDEX_NONE)
+}
+
+int32 UCedarAudioSubsystem::AcquireIdleSlot(const TArray<TObjectPtr<USoundWaveProcedural>>& Waves,
+	const TArray<TObjectPtr<UAudioComponent>>& Comps, const TArray<double>& FreeAfter, int32& InOutNextIdx) const
+{
+	const UWorld* World = GetWorld();
+	const int32 PoolCount = FMath::Min3(Waves.Num(), Comps.Num(), FreeAfter.Num());
+	if (World == nullptr || PoolCount <= 0)
 	{
 		return INDEX_NONE;
 	}
+	const double Now = World->GetRealTimeSeconds();
+	for (int32 Offset = 0; Offset < PoolCount; ++Offset)
+	{
+		const int32 Idx = (InOutNextIdx + Offset) % PoolCount;
+		const UAudioComponent* Comp = Comps[Idx].Get();
+		// Never reuse a USoundWaveProcedural while its UAudioComponent or mixer thread may still read from it.
+		if (IsValid(Waves[Idx]) && IsValid(Comp) && !Comp->IsPlaying() && Now >= FreeAfter[Idx])
+		{
+			InOutNextIdx = (Idx + 1) % PoolCount;
+			return Idx;
+		}
+	}
+	return INDEX_NONE;
+}
 
-	NextVoiceIndex = (ChosenIdx + 1) % PoolCount;
-	USoundWaveProcedural* Voice = VoicePool[ChosenIdx];
+void UCedarAudioSubsystem::TriggerVoice(ECedarSound Sound, USoundWaveProcedural* Wave, UAudioComponent* Comp,
+	double& OutFreeAfter, double Now, float Volume, float Pitch, const FVector* Location3D)
+{
+	const int32 SoundIdx = static_cast<int32>(Sound);
+	if (!PcmBank.IsValidIndex(SoundIdx) || PcmBank[SoundIdx].Num() == 0 || !IsValid(Wave) || !IsValid(Comp))
+	{
+		return;
+	}
 	const TArray<uint8>& Pcm = PcmBank[SoundIdx];
-	Voice->ResetAudio();
-	Voice->Duration = static_cast<float>(Pcm.Num() / 2) / static_cast<float>(AudioSampleRate);
-	Voice->QueueAudio(Pcm.GetData(), Pcm.Num());
-	VoiceFreeAfterTime[ChosenIdx] = Now + static_cast<double>(Voice->Duration) + VoiceReuseSafetyMarginS;
-	return ChosenIdx;
+	Wave->ResetAudio();
+	Wave->Duration = static_cast<float>(Pcm.Num() / 2) / static_cast<float>(AudioSampleRate);
+	Wave->QueueAudio(Pcm.GetData(), Pcm.Num());
+	OutFreeAfter = Now + static_cast<double>(Wave->Duration) + VoiceReuseSafetyMarginS;
+
+	if (Location3D)
+	{
+		Comp->SetWorldLocation(*Location3D);
+	}
+	Comp->SetVolumeMultiplier(Volume);
+	Comp->SetPitchMultiplier(Pitch);
+	Comp->Play(0.f);
 }
 
 void UCedarAudioSubsystem::Play2D(ECedarSound Sound, float Volume, float Pitch)
 {
-	const int32 Idx = AcquireIdleVoice(Sound);
+	if (!GEngine || !GEngine->UseSound())
+	{
+		return;
+	}
+	EnsurePoolsReady();
+	const int32 Idx = AcquireIdleSlot(Waves2D, Comps2D, FreeAfter2D, NextIdx2D);
 	if (Idx == INDEX_NONE)
 	{
 		return;
 	}
-	VoiceComponents[Idx] = UGameplayStatics::SpawnSound2D(GetWorld(), VoicePool[Idx], Volume, Pitch, 0.f, nullptr, false, true);
+	const double Now = GetWorld()->GetRealTimeSeconds();
+	TriggerVoice(Sound, Waves2D[Idx].Get(), Comps2D[Idx].Get(), FreeAfter2D[Idx], Now, Volume, Pitch, nullptr);
 }
 
 void UCedarAudioSubsystem::PlayAtLocation(ECedarSound Sound, const FVector& Location, float Volume, float Pitch)
 {
 	const UWorld* World = GetWorld();
-	if (World == nullptr)
+	if (World == nullptr || !GEngine || !GEngine->UseSound())
+	{
+		return;
+	}
+	const double Now = World->GetRealTimeSeconds();
+	if (Now - LastBotShotAudioTime < MinBotShotAudioIntervalS)
 	{
 		return;
 	}
@@ -293,11 +376,12 @@ void UCedarAudioSubsystem::PlayAtLocation(ECedarSound Sound, const FVector& Loca
 			return;
 		}
 	}
-	const int32 Idx = AcquireIdleVoice(Sound);
+	EnsurePoolsReady();
+	const int32 Idx = AcquireIdleSlot(Waves3D, Comps3D, FreeAfter3D, NextIdx3D);
 	if (Idx == INDEX_NONE)
 	{
 		return;
 	}
-	VoiceComponents[Idx] = UGameplayStatics::SpawnSoundAtLocation(
-		World, VoicePool[Idx], Location, FRotator::ZeroRotator, Volume, Pitch, 0.f, ShotAttenuation, nullptr, true);
+	LastBotShotAudioTime = Now;
+	TriggerVoice(Sound, Waves3D[Idx].Get(), Comps3D[Idx].Get(), FreeAfter3D[Idx], Now, Volume, Pitch, &Location);
 }

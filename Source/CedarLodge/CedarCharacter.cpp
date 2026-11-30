@@ -24,9 +24,9 @@ namespace
 	constexpr float AdsArmLength = 155.f;
 	constexpr float HipFov = 90.f;
 	constexpr float CameraBlendSpeed = 12.f;
+	constexpr float StandingEyeZ = 64.f;
+	constexpr float CrouchedEyeZ = 36.f;
 	const FVector ShoulderOffset(0.f, 62.f, 68.f);       // over the right shoulder
-	const FName HeadSocket(TEXT("head"));
-	const FName HeadBone(TEXT("head"));
 	const FName DefaultAnimSlot(TEXT("DefaultSlot"));
 	const FName TeamTintParam(TEXT("Paint Tint"));
 	const FLinearColor AlphaTeamTint(0.22f, 0.52f, 0.90f, 1.f);
@@ -34,7 +34,13 @@ namespace
 	const FLinearColor HitFlashTint(1.f, 0.85f, 0.35f, 1.f);
 	constexpr float HitFlashDurationS = 0.14f;
 	constexpr float DamageMarkerLifeS = 2.0f;
-	constexpr float IdlePoseMoveThresholdCmS = 25.f;
+	constexpr float IdleSpeedThresholdCmS = 25.f;
+	constexpr float ActionMoveThresholdCmS = 40.f;
+	constexpr float ActionCancelSpeedCmS = 60.f;
+	constexpr float WalkCycleSpeedThresholdCmS = 320.f;
+	constexpr float RefWalkCycleSpeedCmS = 260.f;
+	constexpr float RefJogCycleSpeedCmS = 460.f;
+	constexpr float DirHysteresisDeg = 10.f;
 	constexpr float PixelsPerSensitivityUnit = 100.f;
 	constexpr float AimAssistConeDeg = 4.f;              // slow the crosshair within this angle of an enemy
 	constexpr float AimAssistMinScale = 0.55f;
@@ -42,12 +48,29 @@ namespace
 	constexpr float MouseDegPerUnit = 1.f;
 	constexpr float RecoilToPitchInput = 0.5f;           // AddPitchInput scales by the controller's pitch scale
 	constexpr float WalkSpeed = 520.f;
+	constexpr float AdsWalkSpeed = 310.f;
 	constexpr float CrouchSpeed = 260.f;
+
+	const TCHAR* DirSuffixes[] = {
+		TEXT("Fwd"), TEXT("Fwd_Right"), TEXT("Right"), TEXT("Bwd_Right"),
+		TEXT("Bwd"), TEXT("Bwd_Left"), TEXT("Left"), TEXT("Fwd_Left")
+	};
+	static_assert(UE_ARRAY_COUNT(DirSuffixes) == static_cast<int32>(ECedarMoveDir::Count), "one suffix per direction");
 
 	UAnimSequence* LoadOptionalAnim(const TCHAR* Path)
 	{
 		ConstructorHelpers::FObjectFinder<UAnimSequence> Finder(Path);
 		return Finder.Succeeded() ? Finder.Object : nullptr;
+	}
+
+	void LoadDirectionalAnims(const TCHAR* Prefix, TArray<TObjectPtr<UAnimSequence>>& OutArray)
+	{
+		OutArray.SetNum(static_cast<int32>(ECedarMoveDir::Count));
+		for (int32 i = 0; i < static_cast<int32>(ECedarMoveDir::Count); ++i)
+		{
+			const FString Path = FString::Printf(TEXT("%s%s"), Prefix, DirSuffixes[i]);
+			OutArray[i] = LoadOptionalAnim(*Path);
+		}
 	}
 }
 
@@ -80,22 +103,33 @@ ACedarCharacter::ACedarCharacter()
 	CameraBoom->bUsePawnControlRotation = true;
 	ThirdPersonCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("ThirdPersonCamera"));
 	ThirdPersonCamera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
+
+	// Attach FirstPersonCamera to the capsule rather than the head bone so idle breathing never shakes the aim.
 	FirstPersonCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FirstPersonCamera"));
-	FirstPersonCamera->SetupAttachment(GetMesh(), HeadSocket);
+	FirstPersonCamera->SetupAttachment(RootComponent);
+	FirstPersonCamera->SetRelativeLocation(FVector(0.f, 0.f, StandingEyeZ));
 	FirstPersonCamera->bUsePawnControlRotation = true;
 	FirstPersonCamera->SetAutoActivate(false);
 
 	Health = CreateDefaultSubobject<UCedarHealthComponent>(TEXT("Health"));
 	Weapons = CreateDefaultSubobject<UCedarWeaponComponent>(TEXT("Weapons"));
 
-	// Load non-additive UE5 mannequin sequences for idle stances, reloads, equips, and melee.
+	// Load non-additive UE5 mannequin sequences for two-handed rifle/pistol locomotion, reloads, equips, and melee.
 	RifleIdleAdsAnim = LoadOptionalAnim(TEXT("/Game/Characters/Mannequins/Anims/Rifle/MF_Rifle_Idle_ADS"));
 	RifleReloadAnim = LoadOptionalAnim(TEXT("/Game/Characters/Mannequins/Anims/Rifle/MM_Rifle_Reload"));
 	RifleEquipAnim = LoadOptionalAnim(TEXT("/Game/Characters/Mannequins/Anims/Rifle/MM_Rifle_Equip"));
+	RifleJumpFallAnim = LoadOptionalAnim(TEXT("/Game/Characters/Mannequins/Anims/Rifle/Jump/MM_Rifle_Jump_Fall_Loop"));
+	LoadDirectionalAnims(TEXT("/Game/Characters/Mannequins/Anims/Rifle/Jog/MF_Rifle_Jog_"), RifleJogAnims);
+	LoadDirectionalAnims(TEXT("/Game/Characters/Mannequins/Anims/Rifle/Walk/MF_Rifle_Walk_"), RifleWalkAnims);
+
 	PistolIdleAdsAnim = LoadOptionalAnim(TEXT("/Game/Characters/Mannequins/Anims/Pistol/MF_Pistol_Idle_ADS"));
 	PistolReloadAnim = LoadOptionalAnim(TEXT("/Game/Characters/Mannequins/Anims/Pistol/MM_Pistol_Reload"));
 	PistolEquipAnim = LoadOptionalAnim(TEXT("/Game/Characters/Mannequins/Anims/Pistol/MM_Pistol_Equip"));
-	KnifeAttackAnim = LoadOptionalAnim(TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Attack/MM_Attack_01"));
+	PistolJumpFallAnim = LoadOptionalAnim(TEXT("/Game/Characters/Mannequins/Anims/Pistol/Jump/MM_Pistol_Jump_Fall_Loop"));
+	LoadDirectionalAnims(TEXT("/Game/Characters/Mannequins/Anims/Pistol/Jog/MF_Pistol_Jog_"), PistolJogAnims);
+	LoadDirectionalAnims(TEXT("/Game/Characters/Mannequins/Anims/Pistol/Walk/MF_Pistol_Walk_"), PistolWalkAnims);
+
+	KnifeAttackAnim = LoadOptionalAnim(TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Attack/MM_Attack_02"));
 }
 
 void ACedarCharacter::InitSoldier(ECedarTeam InTeam, const FCedarSoldierLook& Look)
@@ -108,6 +142,10 @@ void ACedarCharacter::InitSoldier(ECedarTeam InTeam, const FCedarSoldierLook& Lo
 	if (Look.AnimClass)
 	{
 		GetMesh()->SetAnimInstanceClass(Look.AnimClass);
+	}
+	if (UAnimInstance* Anim = GetMesh()->GetAnimInstance())
+	{
+		Anim->SetRootMotionMode(ERootMotionMode::IgnoreRootMotion);
 	}
 	InitTeamMaterials();
 	Weapons->InitLoadout(Look.WeaponMeshes);
@@ -152,6 +190,11 @@ bool ACedarCharacter::IsDead() const
 bool ACedarCharacter::IsSniperScoped() const
 {
 	return Weapons && Weapons->IsAiming() && Weapons->GetCurrent() == ECedarWeapon::Sniper;
+}
+
+bool ACedarCharacter::HasTwoHandedStance() const
+{
+	return Weapons && Weapons->GetCurrent() != ECedarWeapon::Knife;
 }
 
 bool ACedarCharacter::IsTouchAiming() const
@@ -218,13 +261,13 @@ void ACedarCharacter::HandleDeath(AController* Killer, bool bHeadshot)
 	StopActionAnim();
 	if (UAnimInstance* Anim = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr)
 	{
-		if (ActiveIdleMontage.IsValid())
+		if (ActiveLocoMontage.IsValid())
 		{
-			Anim->Montage_Stop(0.05f, ActiveIdleMontage.Get());
+			Anim->Montage_Stop(0.05f, ActiveLocoMontage.Get());
 		}
 	}
-	ActiveIdleMontage.Reset();
-	if (GetMesh())
+	ActiveLocoMontage.Reset();
+	if (GetMesh() && GetMesh()->bOwnerNoSee)
 	{
 		GetMesh()->SetOwnerNoSee(false);
 	}
@@ -276,24 +319,40 @@ bool ACedarCharacter::IsPlayingActionAnim() const
 	return Anim && ActiveActionMontage.IsValid() && Anim->Montage_IsPlaying(ActiveActionMontage.Get());
 }
 
-void ACedarCharacter::PlayActionMontage(UAnimSequence* Seq, float PlayRate, float BlendTime)
+void ACedarCharacter::PlayActionMontage(UAnimSequence* Seq, float PlayRate, float BlendTime, bool bIsKnife)
 {
 	UAnimInstance* Anim = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
 	if (Anim == nullptr || Seq == nullptr || IsDead())
 	{
 		return;
 	}
-	if (ActiveIdleMontage.IsValid())
+	if (ActiveLocoMontage.IsValid())
 	{
-		Anim->Montage_Stop(BlendTime, ActiveIdleMontage.Get());
-		ActiveIdleMontage.Reset();
-		IdleStanceWeapon = ECedarWeapon::Count;
+		Anim->Montage_Stop(BlendTime, ActiveLocoMontage.Get());
+		ActiveLocoMontage.Reset();
 	}
-	ActiveActionMontage = Anim->PlaySlotAnimationAsDynamicMontage(Seq, DefaultAnimSlot, BlendTime, BlendTime, PlayRate);
+	bActionIsKnife = bIsKnife;
+	if (TObjectPtr<UAnimMontage>* Found = CachedOneShotMontages.Find(Seq); Found && IsValid(*Found))
+	{
+		Anim->Montage_Play(Found->Get(), PlayRate, EMontagePlayReturnType::MontageLength, 0.f, true);
+		ActiveActionMontage = Found->Get();
+		return;
+	}
+	UAnimMontage* Created = Anim->PlaySlotAnimationAsDynamicMontage(Seq, DefaultAnimSlot, BlendTime, BlendTime, PlayRate, 1);
+	if (Created)
+	{
+		CachedOneShotMontages.Add(Seq, Created);
+		ActiveActionMontage = Created;
+	}
 }
 
 void ACedarCharacter::PlayReloadAnim(ECedarWeapon Weapon, float DurationS)
 {
+	// Skip full-body reload montages while moving or airborne so legs never freeze into a skate.
+	if (GetVelocity().Size2D() >= ActionMoveThresholdCmS || GetCharacterMovement()->IsFalling())
+	{
+		return;
+	}
 	UAnimSequence* Seq = (Weapon == ECedarWeapon::Pistol) ? PistolReloadAnim.Get() : RifleReloadAnim.Get();
 	if (Seq == nullptr)
 	{
@@ -301,7 +360,7 @@ void ACedarCharacter::PlayReloadAnim(ECedarWeapon Weapon, float DurationS)
 	}
 	const float SeqLen = Seq->GetPlayLength();
 	const float Rate = (DurationS > 0.1f && SeqLen > 0.1f) ? (SeqLen / DurationS) : 1.f;
-	PlayActionMontage(Seq, Rate, 0.12f);
+	PlayActionMontage(Seq, Rate, 0.12f, false);
 }
 
 void ACedarCharacter::PlayEquipAnim(ECedarWeapon Weapon)
@@ -311,13 +370,17 @@ void ACedarCharacter::PlayEquipAnim(ECedarWeapon Weapon)
 		StopActionAnim();
 		return;
 	}
+	if (GetVelocity().Size2D() >= ActionMoveThresholdCmS || GetCharacterMovement()->IsFalling())
+	{
+		return;
+	}
 	UAnimSequence* Seq = (Weapon == ECedarWeapon::Pistol) ? PistolEquipAnim.Get() : RifleEquipAnim.Get();
-	PlayActionMontage(Seq, 1.35f, 0.10f);
+	PlayActionMontage(Seq, 1.35f, 0.10f, false);
 }
 
 void ACedarCharacter::PlayKnifeAnim()
 {
-	PlayActionMontage(KnifeAttackAnim.Get(), 1.4f, 0.08f);
+	PlayActionMontage(KnifeAttackAnim.Get(), 1.5f, 0.08f, true);
 }
 
 void ACedarCharacter::StopActionAnim()
@@ -328,6 +391,22 @@ void ACedarCharacter::StopActionAnim()
 		Anim->Montage_Stop(0.10f, ActiveActionMontage.Get());
 	}
 	ActiveActionMontage.Reset();
+	bActionIsKnife = false;
+}
+
+ECedarMoveDir ACedarCharacter::ComputeMoveDir(const FVector& Velocity)
+{
+	const FVector LocalVel = GetActorRotation().UnrotateVector(Velocity);
+	const float AngleDeg = FMath::RadiansToDegrees(FMath::Atan2(LocalVel.Y, LocalVel.X));
+	const float LastCenterDeg = static_cast<float>(LastMoveDir) * 45.f;
+	if (FMath::Abs(FMath::FindDeltaAngleDegrees(AngleDeg, LastCenterDeg)) <= 22.5f + DirHysteresisDeg)
+	{
+		return LastMoveDir;
+	}
+	const float Wrapped = FMath::Fmod(AngleDeg + 360.f, 360.f);
+	const int32 Sector = FMath::RoundToInt(Wrapped / 45.f) % static_cast<int32>(ECedarMoveDir::Count);
+	LastMoveDir = static_cast<ECedarMoveDir>(Sector);
+	return LastMoveDir;
 }
 
 void ACedarCharacter::UpdateWeaponStance()
@@ -337,29 +416,88 @@ void ACedarCharacter::UpdateWeaponStance()
 	{
 		return;
 	}
-	const ECedarWeapon Current = Weapons->GetCurrent();
-	const bool bStationary = GetVelocity().Size2D() < IdlePoseMoveThresholdCmS;
-	const bool bGrounded = !GetCharacterMovement()->IsFalling();
-	const bool bWantIdlePose = bStationary && bGrounded && !IsPlayingActionAnim() && Current != ECedarWeapon::Knife;
+	Anim->SetRootMotionMode(ERootMotionMode::IgnoreRootMotion);
 
-	if (!bWantIdlePose)
+	const float Speed2D = GetVelocity().Size2D();
+	const bool bFalling = GetCharacterMovement()->IsFalling();
+	if (IsPlayingActionAnim() && !bActionIsKnife && (Speed2D >= ActionCancelSpeedCmS || bFalling))
 	{
-		if (ActiveIdleMontage.IsValid())
+		StopActionAnim();
+	}
+
+	const ECedarWeapon Current = Weapons->GetCurrent();
+	if (IsPlayingActionAnim() || Current == ECedarWeapon::Knife)
+	{
+		if (ActiveLocoMontage.IsValid())
 		{
-			Anim->Montage_Stop(0.15f, ActiveIdleMontage.Get());
-			ActiveIdleMontage.Reset();
+			Anim->Montage_Stop(0.12f, ActiveLocoMontage.Get());
+			ActiveLocoMontage.Reset();
 		}
-		IdleStanceWeapon = ECedarWeapon::Count;
 		return;
 	}
 
 	const bool bPistol = (Current == ECedarWeapon::Pistol);
-	UAnimSequence* DesiredSeq = bPistol ? PistolIdleAdsAnim.Get() : RifleIdleAdsAnim.Get();
-	const bool bSameWeaponFamily = (IdleStanceWeapon == ECedarWeapon::Pistol) == bPistol && IdleStanceWeapon != ECedarWeapon::Count;
-	if (DesiredSeq && (!bSameWeaponFamily || !ActiveIdleMontage.IsValid() || !Anim->Montage_IsPlaying(ActiveIdleMontage.Get())))
+	const bool bWalk = Weapons->IsAiming() || bIsCrouched || Speed2D < WalkCycleSpeedThresholdCmS;
+	UAnimSequence* DesiredSeq = nullptr;
+	float PlayRate = 1.f;
+	bool bMovingCycle = false;
+
+	if (bFalling)
 	{
-		ActiveIdleMontage = Anim->PlaySlotAnimationAsDynamicMontage(DesiredSeq, DefaultAnimSlot, 0.15f, 0.15f, 1.f, 999);
-		IdleStanceWeapon = Current;
+		DesiredSeq = bPistol ? PistolJumpFallAnim.Get() : RifleJumpFallAnim.Get();
+	}
+	else if (Speed2D < IdleSpeedThresholdCmS)
+	{
+		DesiredSeq = bPistol ? PistolIdleAdsAnim.Get() : RifleIdleAdsAnim.Get();
+	}
+	else
+	{
+		bMovingCycle = true;
+		const ECedarMoveDir Dir = ComputeMoveDir(GetVelocity());
+		const int32 DirIdx = static_cast<int32>(Dir);
+		const TArray<TObjectPtr<UAnimSequence>>& Set = bPistol
+			? (bWalk ? PistolWalkAnims : PistolJogAnims)
+			: (bWalk ? RifleWalkAnims : RifleJogAnims);
+		DesiredSeq = Set.IsValidIndex(DirIdx) ? Set[DirIdx].Get() : nullptr;
+		PlayRate = FMath::Clamp(Speed2D / (bWalk ? RefWalkCycleSpeedCmS : RefJogCycleSpeedCmS), 0.6f, 1.3f);
+	}
+
+	if (DesiredSeq == nullptr)
+	{
+		return;
+	}
+
+	TObjectPtr<UAnimMontage>* Found = CachedLoopMontages.Find(DesiredSeq);
+	UAnimMontage* DesiredMontage = Found ? Found->Get() : nullptr;
+	if (IsValid(DesiredMontage) && ActiveLocoMontage.Get() == DesiredMontage && Anim->Montage_IsPlaying(DesiredMontage))
+	{
+		Anim->Montage_SetPlayRate(DesiredMontage, PlayRate);
+		return;
+	}
+
+	float SyncPos = 0.f;
+	if (bMovingCycle && ActiveLocoMontage.IsValid() && Anim->Montage_IsPlaying(ActiveLocoMontage.Get()))
+	{
+		const float PrevLen = ActiveLocoMontage->GetPlayLength();
+		const float PrevPos = Anim->Montage_GetPosition(ActiveLocoMontage.Get());
+		if (PrevLen > KINDA_SMALL_NUMBER && IsValid(DesiredMontage) && DesiredMontage->GetPlayLength() > KINDA_SMALL_NUMBER)
+		{
+			SyncPos = (PrevPos / PrevLen) * DesiredMontage->GetPlayLength();
+		}
+	}
+
+	if (IsValid(DesiredMontage))
+	{
+		Anim->Montage_Play(DesiredMontage, PlayRate, EMontagePlayReturnType::MontageLength, SyncPos, true);
+		ActiveLocoMontage = DesiredMontage;
+		return;
+	}
+
+	UAnimMontage* Created = Anim->PlaySlotAnimationAsDynamicMontage(DesiredSeq, DefaultAnimSlot, 0.14f, 0.14f, PlayRate, 999);
+	if (Created)
+	{
+		CachedLoopMontages.Add(DesiredSeq, Created);
+		ActiveLocoMontage = Created;
 	}
 }
 
@@ -380,11 +518,19 @@ void ACedarCharacter::UpdateCamera(float DeltaSeconds)
 {
 	const bool bAds = Weapons->IsAiming();
 	const bool bScoped = IsSniperScoped();
-	if (GetMesh())
+	const bool bHideOwnBody = bFirstPerson || bScoped;
+	if (GetMesh() && GetMesh()->bOwnerNoSee != bHideOwnBody)
 	{
-		// Hide the player's own body when looking through the sniper scope so the shoulder never blocks the view.
-		GetMesh()->SetOwnerNoSee(bScoped);
+		// Hide the player's own 3P mannequin in 1P and when sniper-scoped so hands/shoulders never clip the lens.
+		GetMesh()->SetOwnerNoSee(bHideOwnBody);
 	}
+	GetCharacterMovement()->MaxWalkSpeed = bAds ? AdsWalkSpeed : WalkSpeed;
+
+	const float TargetEyeZ = bIsCrouched ? CrouchedEyeZ : StandingEyeZ;
+	FVector FpsLoc = FirstPersonCamera->GetRelativeLocation();
+	FpsLoc.Z = FMath::FInterpTo(FpsLoc.Z, TargetEyeZ, DeltaSeconds, CameraBlendSpeed);
+	FirstPersonCamera->SetRelativeLocation(FpsLoc);
+
 	const float TargetArm = bScoped ? 0.f : (bAds ? AdsArmLength : HipArmLength);
 	const float TargetFov = bAds ? Weapons->GetSpec().AdsFov : HipFov;
 	CameraBoom->TargetArmLength = FMath::FInterpTo(CameraBoom->TargetArmLength, TargetArm, DeltaSeconds, CameraBlendSpeed);
@@ -397,14 +543,9 @@ void ACedarCharacter::SetFirstPerson(bool bEnable)
 	bFirstPerson = bEnable;
 	ThirdPersonCamera->SetActive(!bEnable);
 	FirstPersonCamera->SetActive(bEnable);
-	// Hide the head so it does not fill the first-person view; bots and shadows still see the full body.
-	if (bEnable)
+	if (GetMesh())
 	{
-		GetMesh()->HideBoneByName(HeadBone, EPhysBodyOp::PBO_None);
-	}
-	else
-	{
-		GetMesh()->UnHideBoneByName(HeadBone);
+		GetMesh()->SetOwnerNoSee(bEnable || IsSniperScoped());
 	}
 }
 

@@ -4,6 +4,7 @@
 #include "Subsystems/WorldSubsystem.h"
 #include "CedarAudioSubsystem.generated.h"
 
+class AActor;
 class UAudioComponent;
 class USoundAttenuation;
 class USoundWaveProcedural;
@@ -25,8 +26,8 @@ enum class ECedarSound : uint8
 };
 
 /**
- * Pure-C++ procedural sound bank using pooled USoundWaveProcedural voices and 3D spatial attenuation.
- * Synthesizes 16-bit mono 22050 Hz PCM waveforms once at world startup.
+ * Pure-C++ procedural sound bank using persistent 2D/3D UAudioComponents paired 1:1 with
+ * USoundWaveProcedural voices at 48 kHz (zero runtime component allocations or resampling).
  */
 UCLASS()
 class CEDARLODGE_API UCedarAudioSubsystem : public UWorldSubsystem
@@ -36,6 +37,7 @@ class CEDARLODGE_API UCedarAudioSubsystem : public UWorldSubsystem
 public:
 	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
 	virtual void Deinitialize() override;
 
 	void Play2D(ECedarSound Sound, float Volume = 1.f, float Pitch = 1.f);
@@ -43,18 +45,34 @@ public:
 
 private:
 	void BuildSoundBank();
-	void InitVoicePool();
-	int32 AcquireIdleVoice(ECedarSound Sound);
+	void EnsurePoolsReady();
+	void CreateVoicePool(int32 Count, bool bSpatialize, TArray<TObjectPtr<USoundWaveProcedural>>& OutWaves,
+		TArray<TObjectPtr<UAudioComponent>>& OutComps, TArray<double>& OutFreeAfter);
+	int32 AcquireIdleSlot(const TArray<TObjectPtr<USoundWaveProcedural>>& Waves,
+		const TArray<TObjectPtr<UAudioComponent>>& Comps, const TArray<double>& FreeAfter, int32& InOutNextIdx) const;
+	void TriggerVoice(ECedarSound Sound, USoundWaveProcedural* Wave, UAudioComponent* Comp, double& OutFreeAfter,
+		double Now, float Volume, float Pitch, const FVector* Location3D);
 
 	TArray<TArray<uint8>> PcmBank;
 
 	UPROPERTY()
-	TArray<TObjectPtr<USoundWaveProcedural>> VoicePool;
-
+	TObjectPtr<AActor> AudioHost;
 	UPROPERTY()
 	TObjectPtr<USoundAttenuation> ShotAttenuation;
 
-	TArray<TWeakObjectPtr<UAudioComponent>> VoiceComponents;
-	TArray<double> VoiceFreeAfterTime;
-	int32 NextVoiceIndex = 0;
+	UPROPERTY()
+	TArray<TObjectPtr<USoundWaveProcedural>> Waves2D;
+	UPROPERTY()
+	TArray<TObjectPtr<UAudioComponent>> Comps2D;
+	TArray<double> FreeAfter2D;
+	int32 NextIdx2D = 0;
+
+	UPROPERTY()
+	TArray<TObjectPtr<USoundWaveProcedural>> Waves3D;
+	UPROPERTY()
+	TArray<TObjectPtr<UAudioComponent>> Comps3D;
+	TArray<double> FreeAfter3D;
+	int32 NextIdx3D = 0;
+
+	double LastBotShotAudioTime = -100.0;
 };

@@ -23,6 +23,20 @@ struct FCedarDamageMarker
 	float Damage = 0.f;
 };
 
+/** 8-way horizontal locomotion sectors relative to character facing. */
+enum class ECedarMoveDir : uint8
+{
+	Fwd,
+	FwdRight,
+	Right,
+	BwdRight,
+	Bwd,
+	BwdLeft,
+	Left,
+	FwdLeft,
+	Count
+};
+
 /** Assets the game mode hands every soldier (they come from ACedarMapInfo so they get cooked with the map). */
 struct FCedarSoldierLook
 {
@@ -53,12 +67,13 @@ public:
 	void ReceiveHit(float Damage, bool bHeadshot, AController* InstigatorController, ACedarCharacter* Attacker);
 	bool IsFirstPerson() const { return bFirstPerson; }
 	bool IsSniperScoped() const;
+	bool HasTwoHandedStance() const;
 	const TArray<FCedarDamageMarker>& GetRecentDamage() const { return RecentDamage; }
 	double GetLastDamagedTime() const { return LastDamagedTime; }
 	/** Lets go of every held key, stick and trigger (before input is disabled, release events never arrive). */
 	void ClearHeldInput();
 
-	// Upper-body weapon & combat montages on ABP_Unarmed's DefaultSlot
+	// Upper-body / slot weapon montages on ABP_Unarmed's DefaultSlot
 	void PlayReloadAnim(ECedarWeapon Weapon, float DurationS);
 	void PlayEquipAnim(ECedarWeapon Weapon);
 	void PlayKnifeAnim();
@@ -97,7 +112,8 @@ private:
 	void ApplyTeamTint(const FLinearColor& Tint);
 	void UpdateHitFlash(float DeltaSeconds);
 	void UpdateWeaponStance();
-	void PlayActionMontage(UAnimSequence* Seq, float PlayRate = 1.f, float BlendTime = 0.12f);
+	void PlayActionMontage(UAnimSequence* Seq, float PlayRate = 1.f, float BlendTime = 0.12f, bool bIsKnife = false);
+	ECedarMoveDir ComputeMoveDir(const FVector& Velocity);
 
 	// Keyboard + mouse (Mac testing)
 	void MouseYaw(float Value);
@@ -127,20 +143,40 @@ private:
 	UPROPERTY()
 	TObjectPtr<UAnimSequence> RifleEquipAnim;
 	UPROPERTY()
+	TObjectPtr<UAnimSequence> RifleJumpFallAnim;
+	UPROPERTY()
+	TArray<TObjectPtr<UAnimSequence>> RifleJogAnims;
+	UPROPERTY()
+	TArray<TObjectPtr<UAnimSequence>> RifleWalkAnims;
+
+	UPROPERTY()
 	TObjectPtr<UAnimSequence> PistolIdleAdsAnim;
 	UPROPERTY()
 	TObjectPtr<UAnimSequence> PistolReloadAnim;
 	UPROPERTY()
 	TObjectPtr<UAnimSequence> PistolEquipAnim;
 	UPROPERTY()
+	TObjectPtr<UAnimSequence> PistolJumpFallAnim;
+	UPROPERTY()
+	TArray<TObjectPtr<UAnimSequence>> PistolJogAnims;
+	UPROPERTY()
+	TArray<TObjectPtr<UAnimSequence>> PistolWalkAnims;
+
+	UPROPERTY()
 	TObjectPtr<UAnimSequence> KnifeAttackAnim;
 
+	UPROPERTY()
+	TMap<TObjectPtr<UAnimSequence>, TObjectPtr<UAnimMontage>> CachedLoopMontages;
+	UPROPERTY()
+	TMap<TObjectPtr<UAnimSequence>, TObjectPtr<UAnimMontage>> CachedOneShotMontages;
+
 	TWeakObjectPtr<UAnimMontage> ActiveActionMontage;
-	TWeakObjectPtr<UAnimMontage> ActiveIdleMontage;
+	TWeakObjectPtr<UAnimMontage> ActiveLocoMontage;
 	TArray<FCedarDamageMarker> RecentDamage;
 	double LastDamagedTime = -100.0;
 	float HitFlashRemaining = 0.f;
-	ECedarWeapon IdleStanceWeapon = ECedarWeapon::Count;
+	bool bActionIsKnife = false;
+	ECedarMoveDir LastMoveDir = ECedarMoveDir::Fwd;
 
 	ECedarTeam Team = ECedarTeam::None;
 	FVector2D TouchAxis = FVector2D::ZeroVector;
