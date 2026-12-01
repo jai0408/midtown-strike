@@ -114,6 +114,8 @@ private:
 	void HandleDeath(AController* Killer, bool bHeadshot);
 	void UpdateCamera(float DeltaSeconds);
 	void UpdateMovementSpeed();
+	void UpdateProneGroundAlign(float DeltaSeconds);
+	float ProbeGroundZ(const FVector& At) const;
 	void ApplyMoveInput();
 	float ComputeAimAssistScale() const;
 	bool CanFitCapsuleHalfHeight(float TargetHalfHeight) const;
@@ -217,6 +219,7 @@ private:
 	float DefaultCapsuleHalfHeight = 88.f;
 	float DefaultMeshRelativeZ = -90.f;
 	FVector2D TouchAxis = FVector2D::ZeroVector;
+	float ProneGroundPitch = 0.f;   // current slope tilt of the lying body (degrees, nose up positive)
 	float ProneTurnInput = 0.f;   // -1..1 stick sideways while prone (turns in place, picks the turn clip)
 	float KeyForwardValue = 0.f;
 	float KeyBackValue = 0.f;

@@ -58,7 +58,12 @@ namespace
 	constexpr float WalkSpeed = 520.f;
 	constexpr float AdsWalkSpeed = 310.f;
 	constexpr float CrouchSpeed = 260.f;
-	constexpr float ProneSpeed = 140.f;
+	constexpr float ProneSpeed = 60.f;               // a real army crawl; matches the Mixamo crawl's ~50 cm/s pull
+	constexpr float RefCrawlCycleSpeedCmS = 50.f;    // ground speed at which the crawl clip plays at rate 1
+	constexpr float ProneMeshLiftCm = 5.f;           // retargeted shins/toes sit ~0-5 cm above the root: keep skin out of the ground
+	constexpr float ProneGroundProbeCm = 80.f;       // ground samples ahead (head) and behind (feet) of the pelvis
+	constexpr float ProneMaxPitchDeg = 25.f;
+	constexpr float ProneAlignBlendSpeed = 6.f;
 	constexpr float ProneTurnRateDegS = 70.f;        // stick left/right while prone turns the soldier in place
 	constexpr float ProneTurnAnimThreshold = 0.3f;   // stick deflection that plays the prone turn clip
 	constexpr int32 DirIdxRight = 2;                 // indices into DirSuffixes
@@ -343,6 +348,7 @@ void ACedarCharacter::Tick(float DeltaSeconds)
 	}
 	UpdateHitFlash(DeltaSeconds);
 	ApplyMoveInput();
+	UpdateProneGroundAlign(DeltaSeconds);
 	UpdateMovementSpeed();
 	UpdateWeaponStance();
 	if (IsPlayerControlled())
@@ -555,7 +561,9 @@ void ACedarCharacter::UpdateWeaponStance()
 				: (bWalk ? RifleWalkAnims : RifleJogAnims);
 			DesiredSeq = Set.IsValidIndex(DirIdx) ? Set[DirIdx].Get() : nullptr;
 		}
-		PlayRate = FMath::Clamp(Speed2D / (bWalk ? RefWalkCycleSpeedCmS : RefJogCycleSpeedCmS), 0.6f, 1.3f);
+		const float RefCycleSpeed = (Stance == ECedarStance::Prone) ? RefCrawlCycleSpeedCmS
+			: (bWalk ? RefWalkCycleSpeedCmS : RefJogCycleSpeedCmS);
+		PlayRate = FMath::Clamp(Speed2D / RefCycleSpeed, 0.6f, 1.4f);
 	}
 
 	if (DesiredSeq == nullptr)
@@ -646,6 +654,51 @@ void ACedarCharacter::OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeight
 	}
 }
 
+float ACedarCharacter::ProbeGroundZ(const FVector& At) const
+{
+	const UWorld* World = GetWorld();
+	if (World == nullptr)
+	{
+		return At.Z;
+	}
+	FHitResult Hit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(CedarProneGround), false, this);
+	const FVector Start = At + FVector(0.f, 0.f, ProneGroundProbeCm);
+	const FVector End = At - FVector(0.f, 0.f, ProneGroundProbeCm * 2.f);
+	return World->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params) ? Hit.ImpactPoint.Z : At.Z;
+}
+
+void ACedarCharacter::UpdateProneGroundAlign(float DeltaSeconds)
+{
+	USkeletalMeshComponent* Body = GetMesh();
+	if (Body == nullptr)
+	{
+		return;
+	}
+	float TargetPitch = 0.f;
+	if (Stance == ECedarStance::Prone)
+	{
+		// The lying body spans ~1.7 m: tilt it to the slope between the ground under the head and under the feet.
+		const FVector Fwd = GetActorForwardVector().GetSafeNormal2D();
+		const FVector Base = GetActorLocation() - FVector(0.f, 0.f, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+		const float FrontZ = ProbeGroundZ(Base + Fwd * ProneGroundProbeCm);
+		const float BackZ = ProbeGroundZ(Base - Fwd * ProneGroundProbeCm);
+		TargetPitch = FMath::Clamp(FMath::RadiansToDegrees(FMath::Atan2(FrontZ - BackZ, 2.f * ProneGroundProbeCm)),
+			-ProneMaxPitchDeg, ProneMaxPitchDeg);
+	}
+	ProneGroundPitch = FMath::FInterpTo(ProneGroundPitch, TargetPitch, DeltaSeconds, ProneAlignBlendSpeed);
+	if (Stance != ECedarStance::Prone && FMath::IsNearlyZero(ProneGroundPitch, 0.01f))
+	{
+		ProneGroundPitch = 0.f;
+	}
+	// Mesh faces the capsule's +X after its -90 yaw; pitch about the capsule's right axis (nose up = positive).
+	const FQuat Rel = FQuat(FRotator(ProneGroundPitch, 0.f, 0.f)) * FQuat(FRotator(0.f, -90.f, 0.f));
+	if (!Body->GetRelativeRotation().Quaternion().Equals(Rel, 1e-4f))
+	{
+		Body->SetRelativeRotation(Rel);
+	}
+}
+
 bool ACedarCharacter::CanFitCapsuleHalfHeight(float TargetHalfHeight) const
 {
 	const UWorld* World = GetWorld();
@@ -711,7 +764,7 @@ bool ACedarCharacter::EnterProne()
 	if (GetMesh())
 	{
 		// Keep feet grounded against the smaller capsule bottom until dedicated prone animations are imported.
-		const float MeshZ = DefaultMeshRelativeZ + (DefaultCapsuleHalfHeight - SafeHalfHeight);
+		const float MeshZ = DefaultMeshRelativeZ + (DefaultCapsuleHalfHeight - SafeHalfHeight) + ProneMeshLiftCm;
 		GetMesh()->SetRelativeLocationAndRotation(FVector(0.f, 0.f, MeshZ), FRotator(0.f, -90.f, 0.f));
 	}
 	UpdateMovementSpeed();
