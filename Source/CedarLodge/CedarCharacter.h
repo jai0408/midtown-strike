@@ -66,7 +66,11 @@ public:
 	void ApplyRecoil(float PitchDeg);
 	void ReceiveHit(float Damage, bool bHeadshot, AController* InstigatorController, ACedarCharacter* Attacker);
 	bool IsFirstPerson() const { return bFirstPerson; }
+	void SetFirstPerson(bool bEnable);
 	bool IsSniperScoped() const;
+	bool IsProne() const { return Stance == ECedarStance::Prone; }
+	ECedarStance GetStance() const { return Stance; }
+	bool SetStance(ECedarStance Desired);
 	bool HasTwoHandedStance() const;
 	const TArray<FCedarDamageMarker>& GetRecentDamage() const { return RecentDamage; }
 	double GetLastDamagedTime() const { return LastDamagedTime; }
@@ -86,6 +90,7 @@ public:
 	virtual void TouchFire(bool bPressed) override;
 	virtual void TouchAim(bool bPressed) override;
 	virtual void TouchCrouch() override;
+	virtual void TouchProne() override;
 	virtual void TouchJump() override;
 	virtual void TouchReload() override;
 	virtual void TouchSwapWeapon() override;
@@ -93,6 +98,7 @@ public:
 	virtual void TouchToggleView() override;
 	virtual bool IsTouchAiming() const override;
 	virtual bool IsTouchCrouching() const override { return bIsCrouched; }
+	virtual bool IsTouchProning() const override { return Stance == ECedarStance::Prone; }
 
 	/** Touch look sensitivity (degrees per 100 px) and aim-assist strength 0..1, set from settings. */
 	float LookSensitivity = 9.f;
@@ -101,13 +107,19 @@ public:
 protected:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
+	virtual void OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
+	virtual void OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
 
 private:
 	void HandleDeath(AController* Killer, bool bHeadshot);
 	void UpdateCamera(float DeltaSeconds);
+	void UpdateMovementSpeed();
 	void ApplyMoveInput();
 	float ComputeAimAssistScale() const;
-	void SetFirstPerson(bool bEnable);
+	bool CanFitCapsuleHalfHeight(float TargetHalfHeight) const;
+	bool ApplyCapsuleHalfHeight(float TargetHalfHeight);
+	bool EnterProne();
+	bool ExitProne(ECedarStance TargetStance);
 	void InitTeamMaterials();
 	void ApplyTeamTint(const FLinearColor& Tint);
 	void UpdateHitFlash(float DeltaSeconds);
@@ -165,6 +177,24 @@ private:
 	UPROPERTY()
 	TObjectPtr<UAnimSequence> KnifeAttackAnim;
 
+	// Optional drop-in crouch & prone animations (loaded when imported at the paths defined in CedarCharacter.cpp).
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> RifleCrouchIdleAnim;
+	UPROPERTY()
+	TArray<TObjectPtr<UAnimSequence>> RifleCrouchWalkAnims;
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> PistolCrouchIdleAnim;
+	UPROPERTY()
+	TArray<TObjectPtr<UAnimSequence>> PistolCrouchWalkAnims;
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> RifleProneIdleAnim;
+	UPROPERTY()
+	TArray<TObjectPtr<UAnimSequence>> RifleProneCrawlAnims;
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> PistolProneIdleAnim;
+	UPROPERTY()
+	TArray<TObjectPtr<UAnimSequence>> PistolProneCrawlAnims;
+
 	UPROPERTY()
 	TMap<TObjectPtr<UAnimSequence>, TObjectPtr<UAnimMontage>> CachedLoopMontages;
 	UPROPERTY()
@@ -179,6 +209,9 @@ private:
 	ECedarMoveDir LastMoveDir = ECedarMoveDir::Fwd;
 
 	ECedarTeam Team = ECedarTeam::None;
+	ECedarStance Stance = ECedarStance::Standing;
+	float DefaultCapsuleHalfHeight = 88.f;
+	float DefaultMeshRelativeZ = -90.f;
 	FVector2D TouchAxis = FVector2D::ZeroVector;
 	float KeyForwardValue = 0.f;
 	float KeyBackValue = 0.f;

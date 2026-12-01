@@ -91,6 +91,7 @@ namespace
 		ECedarTouchControl::Fire,
 		ECedarTouchControl::Aim,
 		ECedarTouchControl::Crouch,
+		ECedarTouchControl::Prone,
 		ECedarTouchControl::Jump,
 		ECedarTouchControl::Reload,
 		ECedarTouchControl::SwapWeapon,
@@ -107,6 +108,7 @@ namespace
 		case ECedarTouchControl::Fire:       return TEXT("FIRE");
 		case ECedarTouchControl::Aim:        return TEXT("AIM");
 		case ECedarTouchControl::Crouch:     return TEXT("CROUCH");
+		case ECedarTouchControl::Prone:      return TEXT("PRONE");
 		case ECedarTouchControl::Jump:       return TEXT("JUMP");
 		case ECedarTouchControl::Reload:     return TEXT("RELOAD");
 		case ECedarTouchControl::SwapWeapon: return TEXT("SWAP");
@@ -626,6 +628,7 @@ void UCedarTouchOverlay::DispatchControlPress(ECedarTouchControl Control)
 	case ECedarTouchControl::Fire:       Input->TouchFire(true); break;
 	case ECedarTouchControl::Aim:        Input->TouchAim(!Input->IsTouchAiming()); break;
 	case ECedarTouchControl::Crouch:     Input->TouchCrouch(); break;
+	case ECedarTouchControl::Prone:      Input->TouchProne(); break;
 	case ECedarTouchControl::Jump:       Input->TouchJump(); break;
 	case ECedarTouchControl::Reload:     Input->TouchReload(); break;
 	case ECedarTouchControl::SwapWeapon: Input->TouchSwapWeapon(); break;
@@ -936,7 +939,8 @@ int32 UCedarTouchOverlay::DrawActionButton(ECedarTouchControl Control, const FGe
 	const bool bSelected = bEditMode && SelectedControl.IsSet() && SelectedControl.GetValue() == Control;
 	const ICedarTouchInput* Input = !bEditMode ? GetTouchInput() : nullptr;
 	const bool bToggledOn = Input != nullptr && ((Control == ECedarTouchControl::Aim && Input->IsTouchAiming())
-		|| (Control == ECedarTouchControl::Crouch && Input->IsTouchCrouching()));
+		|| (Control == ECedarTouchControl::Crouch && Input->IsTouchCrouching())
+		|| (Control == ECedarTouchControl::Prone && Input->IsTouchProning()));
 	const bool bPressed = (!bEditMode && IsControlActive(Control)) || bToggledOn;
 	const bool bIsFire = (Control == ECedarTouchControl::Fire);
 	const FSlateBrush* Brush = bSelected ? &CircleHighlightBrush : &CircleBrush;

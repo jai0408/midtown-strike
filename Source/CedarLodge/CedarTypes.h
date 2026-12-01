@@ -31,6 +31,14 @@ enum class ECedarDifficulty : uint8
 	VeryHard
 };
 
+UENUM(BlueprintType)
+enum class ECedarStance : uint8
+{
+	Standing,
+	Crouching,
+	Prone
+};
+
 /** Static weapon tuning. Guns are hitscan; the knife is a short sphere sweep. */
 struct FCedarWeaponSpec
 {

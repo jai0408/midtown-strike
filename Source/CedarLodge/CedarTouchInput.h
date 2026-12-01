@@ -18,6 +18,7 @@ enum class ECedarTouchControl : uint8
 	SwapWeapon,
 	Knife,
 	ToggleView,
+	Prone,
 	Count UMETA(Hidden)
 };
 
@@ -40,6 +41,7 @@ public:
 	virtual void TouchFire(bool bPressed) = 0;
 	virtual void TouchAim(bool bPressed) = 0;
 	virtual void TouchCrouch() = 0;
+	virtual void TouchProne() = 0;
 	virtual void TouchJump() = 0;
 	virtual void TouchReload() = 0;
 	virtual void TouchSwapWeapon() = 0;
@@ -47,4 +49,5 @@ public:
 	virtual void TouchToggleView() = 0;
 	virtual bool IsTouchAiming() const { return false; }
 	virtual bool IsTouchCrouching() const { return false; }
+	virtual bool IsTouchProning() const { return false; }
 };

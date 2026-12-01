@@ -16,6 +16,7 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "InputCoreTypes.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/PackageName.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
@@ -24,9 +25,16 @@ namespace
 	constexpr float AdsArmLength = 155.f;
 	constexpr float HipFov = 90.f;
 	constexpr float CameraBlendSpeed = 12.f;
+	constexpr float StandingHalfHeightCm = 88.f;
+	constexpr float CrouchedHalfHeightCm = 60.f;
+	constexpr float ProneHalfHeightCm = 36.f;
 	constexpr float StandingEyeZ = 64.f;
 	constexpr float CrouchedEyeZ = 36.f;
-	const FVector ShoulderOffset(0.f, 62.f, 68.f);       // over the right shoulder
+	constexpr float ProneEyeZ = 16.f;
+	constexpr float StandingBoomZ = 68.f;
+	constexpr float CrouchedBoomZ = 42.f;
+	constexpr float ProneBoomZ = 20.f;
+	const FVector ShoulderOffset(0.f, 62.f, StandingBoomZ);       // over the right shoulder
 	const FName DefaultAnimSlot(TEXT("DefaultSlot"));
 	const FName TeamTintParam(TEXT("Paint Tint"));
 	const FLinearColor AlphaTeamTint(0.22f, 0.52f, 0.90f, 1.f);
@@ -50,6 +58,17 @@ namespace
 	constexpr float WalkSpeed = 520.f;
 	constexpr float AdsWalkSpeed = 310.f;
 	constexpr float CrouchSpeed = 260.f;
+	constexpr float ProneSpeed = 140.f;
+
+	// Drop-in asset paths for optional Fab / retargeted crouch and prone animations on SK_Mannequin.
+	constexpr const TCHAR* AnimPath_RifleCrouchIdle = TEXT("/Game/Characters/Mannequins/Anims/Rifle/Crouch/MF_Rifle_Crouch_Idle");
+	constexpr const TCHAR* AnimPath_RifleCrouchWalkPrefix = TEXT("/Game/Characters/Mannequins/Anims/Rifle/Crouch/MF_Rifle_Crouch_Walk_");
+	constexpr const TCHAR* AnimPath_PistolCrouchIdle = TEXT("/Game/Characters/Mannequins/Anims/Pistol/Crouch/MF_Pistol_Crouch_Idle");
+	constexpr const TCHAR* AnimPath_PistolCrouchWalkPrefix = TEXT("/Game/Characters/Mannequins/Anims/Pistol/Crouch/MF_Pistol_Crouch_Walk_");
+	constexpr const TCHAR* AnimPath_RifleProneIdle = TEXT("/Game/Characters/Mannequins/Anims/Rifle/Prone/MF_Rifle_Prone_Idle");
+	constexpr const TCHAR* AnimPath_RifleProneCrawlPrefix = TEXT("/Game/Characters/Mannequins/Anims/Rifle/Prone/MF_Rifle_Prone_Crawl_");
+	constexpr const TCHAR* AnimPath_PistolProneIdle = TEXT("/Game/Characters/Mannequins/Anims/Pistol/Prone/MF_Pistol_Prone_Idle");
+	constexpr const TCHAR* AnimPath_PistolProneCrawlPrefix = TEXT("/Game/Characters/Mannequins/Anims/Pistol/Prone/MF_Pistol_Prone_Crawl_");
 
 	const TCHAR* DirSuffixes[] = {
 		TEXT("Fwd"), TEXT("Fwd_Right"), TEXT("Right"), TEXT("Bwd_Right"),
@@ -59,6 +78,10 @@ namespace
 
 	UAnimSequence* LoadOptionalAnim(const TCHAR* Path)
 	{
+		if (Path == nullptr || !FPackageName::DoesPackageExist(Path))
+		{
+			return nullptr;   // skip unimported drop-in paths cleanly with zero CDO finder errors
+		}
 		ConstructorHelpers::FObjectFinder<UAnimSequence> Finder(Path);
 		return Finder.Succeeded() ? Finder.Object : nullptr;
 	}
@@ -84,8 +107,15 @@ ACedarCharacter::ACedarCharacter()
 	GetCharacterMovement()->GetNavMovementProperties()->bUseAccelerationForPaths = true;
 	GetCharacterMovement()->MaxWalkSpeed = WalkSpeed;
 	GetCharacterMovement()->MaxWalkSpeedCrouched = CrouchSpeed;
+	GetCharacterMovement()->SetCrouchedHalfHeight(CrouchedHalfHeightCm);
 	GetCharacterMovement()->NavAgentProps.bCanCrouch = true;
 	GetCharacterMovement()->bUseRVOAvoidance = true;   // ten soldiers must not shove each other through doors
+	CrouchedEyeHeight = CrouchedEyeZ;
+	DefaultCapsuleHalfHeight = GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight();
+	if (DefaultCapsuleHalfHeight < StandingHalfHeightCm)
+	{
+		DefaultCapsuleHalfHeight = StandingHalfHeightCm;
+	}
 
 	// Bullets trace the Visibility channel: the capsule ignores it and the mesh's physics bodies block it,
 	// so hits report the exact bone (head for headshots).
@@ -129,7 +159,19 @@ ACedarCharacter::ACedarCharacter()
 	LoadDirectionalAnims(TEXT("/Game/Characters/Mannequins/Anims/Pistol/Jog/MF_Pistol_Jog_"), PistolJogAnims);
 	LoadDirectionalAnims(TEXT("/Game/Characters/Mannequins/Anims/Pistol/Walk/MF_Pistol_Walk_"), PistolWalkAnims);
 
+	DefaultMeshRelativeZ = GetMesh()->GetRelativeLocation().Z;
+
 	KnifeAttackAnim = LoadOptionalAnim(TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Attack/MM_Attack_02"));
+
+	// Optional crouch & prone locomotion animations (drop into the paths at the top of this file).
+	RifleCrouchIdleAnim = LoadOptionalAnim(AnimPath_RifleCrouchIdle);
+	LoadDirectionalAnims(AnimPath_RifleCrouchWalkPrefix, RifleCrouchWalkAnims);
+	PistolCrouchIdleAnim = LoadOptionalAnim(AnimPath_PistolCrouchIdle);
+	LoadDirectionalAnims(AnimPath_PistolCrouchWalkPrefix, PistolCrouchWalkAnims);
+	RifleProneIdleAnim = LoadOptionalAnim(AnimPath_RifleProneIdle);
+	LoadDirectionalAnims(AnimPath_RifleProneCrawlPrefix, RifleProneCrawlAnims);
+	PistolProneIdleAnim = LoadOptionalAnim(AnimPath_PistolProneIdle);
+	LoadDirectionalAnims(AnimPath_PistolProneCrawlPrefix, PistolProneCrawlAnims);
 }
 
 void ACedarCharacter::InitSoldier(ECedarTeam InTeam, const FCedarSoldierLook& Look)
@@ -258,6 +300,7 @@ void ACedarCharacter::ReceiveHit(float Damage, bool bHeadshot, AController* Inst
 
 void ACedarCharacter::HandleDeath(AController* Killer, bool bHeadshot)
 {
+	Stance = ECedarStance::Standing;
 	StopActionAnim();
 	if (UAnimInstance* Anim = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr)
 	{
@@ -292,6 +335,7 @@ void ACedarCharacter::Tick(float DeltaSeconds)
 	}
 	UpdateHitFlash(DeltaSeconds);
 	ApplyMoveInput();
+	UpdateMovementSpeed();
 	UpdateWeaponStance();
 	if (IsPlayerControlled())
 	{
@@ -448,17 +492,41 @@ void ACedarCharacter::UpdateWeaponStance()
 	}
 	else if (Speed2D < IdleSpeedThresholdCmS)
 	{
-		DesiredSeq = bPistol ? PistolIdleAdsAnim.Get() : RifleIdleAdsAnim.Get();
+		if (Stance == ECedarStance::Prone)
+		{
+			DesiredSeq = bPistol ? PistolProneIdleAnim.Get() : RifleProneIdleAnim.Get();
+		}
+		else if (bIsCrouched)
+		{
+			DesiredSeq = bPistol ? PistolCrouchIdleAnim.Get() : RifleCrouchIdleAnim.Get();
+		}
+		if (DesiredSeq == nullptr)
+		{
+			DesiredSeq = bPistol ? PistolIdleAdsAnim.Get() : RifleIdleAdsAnim.Get();
+		}
 	}
 	else
 	{
 		bMovingCycle = true;
 		const ECedarMoveDir Dir = ComputeMoveDir(GetVelocity());
 		const int32 DirIdx = static_cast<int32>(Dir);
-		const TArray<TObjectPtr<UAnimSequence>>& Set = bPistol
-			? (bWalk ? PistolWalkAnims : PistolJogAnims)
-			: (bWalk ? RifleWalkAnims : RifleJogAnims);
-		DesiredSeq = Set.IsValidIndex(DirIdx) ? Set[DirIdx].Get() : nullptr;
+		if (Stance == ECedarStance::Prone)
+		{
+			const TArray<TObjectPtr<UAnimSequence>>& ProneSet = bPistol ? PistolProneCrawlAnims : RifleProneCrawlAnims;
+			DesiredSeq = ProneSet.IsValidIndex(DirIdx) ? ProneSet[DirIdx].Get() : nullptr;
+		}
+		else if (bIsCrouched)
+		{
+			const TArray<TObjectPtr<UAnimSequence>>& CrouchSet = bPistol ? PistolCrouchWalkAnims : RifleCrouchWalkAnims;
+			DesiredSeq = CrouchSet.IsValidIndex(DirIdx) ? CrouchSet[DirIdx].Get() : nullptr;
+		}
+		if (DesiredSeq == nullptr)
+		{
+			const TArray<TObjectPtr<UAnimSequence>>& Set = bPistol
+				? (bWalk ? PistolWalkAnims : PistolJogAnims)
+				: (bWalk ? RifleWalkAnims : RifleJogAnims);
+			DesiredSeq = Set.IsValidIndex(DirIdx) ? Set[DirIdx].Get() : nullptr;
+		}
 		PlayRate = FMath::Clamp(Speed2D / (bWalk ? RefWalkCycleSpeedCmS : RefJogCycleSpeedCmS), 0.6f, 1.3f);
 	}
 
@@ -514,6 +582,157 @@ void ACedarCharacter::ApplyMoveInput()
 	AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::Y), Axis.X);
 }
 
+void ACedarCharacter::UpdateMovementSpeed()
+{
+	if (Stance == ECedarStance::Prone)
+	{
+		GetCharacterMovement()->MaxWalkSpeed = ProneSpeed;
+		return;
+	}
+	const bool bAds = Weapons && Weapons->IsAiming();
+	GetCharacterMovement()->MaxWalkSpeed = bAds ? AdsWalkSpeed : WalkSpeed;
+}
+
+void ACedarCharacter::OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust)
+{
+	Super::OnStartCrouch(HalfHeightAdjust, ScaledHalfHeightAdjust);
+	Stance = ECedarStance::Crouching;
+}
+
+void ACedarCharacter::OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust)
+{
+	Super::OnEndCrouch(HalfHeightAdjust, ScaledHalfHeightAdjust);
+	if (Stance == ECedarStance::Crouching)
+	{
+		Stance = ECedarStance::Standing;
+	}
+}
+
+bool ACedarCharacter::CanFitCapsuleHalfHeight(float TargetHalfHeight) const
+{
+	const UWorld* World = GetWorld();
+	const UCapsuleComponent* Cap = GetCapsuleComponent();
+	if (World == nullptr || Cap == nullptr)
+	{
+		return false;
+	}
+	const float CurrentHalfHeight = Cap->GetUnscaledCapsuleHalfHeight();
+	const float Radius = Cap->GetUnscaledCapsuleRadius();
+	const float SafeTarget = FMath::Max(TargetHalfHeight, Radius + 1.f);
+	const float Delta = SafeTarget - CurrentHalfHeight;
+	if (Delta <= KINDA_SMALL_NUMBER)
+	{
+		return true;
+	}
+	const FVector TestCenter = GetActorLocation() + FVector(0.f, 0.f, Delta);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(CedarStanceFit), false, this);
+	return !World->OverlapBlockingTestByChannel(TestCenter, FQuat::Identity, Cap->GetCollisionObjectType(),
+		FCollisionShape::MakeCapsule(Radius, SafeTarget), Params);
+}
+
+bool ACedarCharacter::ApplyCapsuleHalfHeight(float TargetHalfHeight)
+{
+	UCapsuleComponent* Cap = GetCapsuleComponent();
+	if (Cap == nullptr)
+	{
+		return false;
+	}
+	const float CurrentHalfHeight = Cap->GetUnscaledCapsuleHalfHeight();
+	const float SafeTarget = FMath::Max(TargetHalfHeight, Cap->GetUnscaledCapsuleRadius() + 1.f);
+	const float Delta = SafeTarget - CurrentHalfHeight;
+	if (Delta > KINDA_SMALL_NUMBER && !CanFitCapsuleHalfHeight(SafeTarget))
+	{
+		return false;
+	}
+	if (FMath::Abs(Delta) > KINDA_SMALL_NUMBER)
+	{
+		AddActorWorldOffset(FVector(0.f, 0.f, Delta), false);
+		Cap->SetCapsuleHalfHeight(SafeTarget, true);
+	}
+	return true;
+}
+
+bool ACedarCharacter::EnterProne()
+{
+	if (Stance == ECedarStance::Prone || GetCharacterMovement()->IsFalling())
+	{
+		return Stance == ECedarStance::Prone;
+	}
+	if (bIsCrouched)
+	{
+		bIsCrouched = false;
+		GetCharacterMovement()->bWantsToCrouch = false;
+	}
+	if (!ApplyCapsuleHalfHeight(ProneHalfHeightCm))
+	{
+		return false;
+	}
+	Stance = ECedarStance::Prone;
+	BaseEyeHeight = ProneEyeZ;
+	const float SafeHalfHeight = GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight();
+	if (GetMesh())
+	{
+		// Keep feet grounded against the smaller capsule bottom until dedicated prone animations are imported.
+		const float MeshZ = DefaultMeshRelativeZ + (DefaultCapsuleHalfHeight - SafeHalfHeight);
+		GetMesh()->SetRelativeLocationAndRotation(FVector(0.f, 0.f, MeshZ), FRotator(0.f, -90.f, 0.f));
+	}
+	UpdateMovementSpeed();
+	return true;
+}
+
+bool ACedarCharacter::ExitProne(ECedarStance TargetStance)
+{
+	if (Stance != ECedarStance::Prone)
+	{
+		return true;
+	}
+	const float TargetHeight = (TargetStance == ECedarStance::Crouching) ? CrouchedHalfHeightCm : DefaultCapsuleHalfHeight;
+	if (!ApplyCapsuleHalfHeight(TargetHeight))
+	{
+		return false;
+	}
+	if (GetMesh())
+	{
+		const float SafeHalfHeight = GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight();
+		const float MeshZ = DefaultMeshRelativeZ + (DefaultCapsuleHalfHeight - SafeHalfHeight);
+		GetMesh()->SetRelativeLocationAndRotation(FVector(0.f, 0.f, MeshZ), FRotator(0.f, -90.f, 0.f));
+	}
+	Stance = ECedarStance::Standing;
+	BaseEyeHeight = StandingEyeZ;
+	if (TargetStance == ECedarStance::Crouching)
+	{
+		bIsCrouched = true;
+		GetCharacterMovement()->bWantsToCrouch = true;
+		Stance = ECedarStance::Crouching;
+		BaseEyeHeight = CrouchedEyeZ;
+	}
+	UpdateMovementSpeed();
+	return true;
+}
+
+bool ACedarCharacter::SetStance(ECedarStance Desired)
+{
+	if (IsDead() || Desired == Stance)
+	{
+		return Desired == Stance;
+	}
+	if (Desired == ECedarStance::Prone)
+	{
+		return EnterProne();
+	}
+	if (Stance == ECedarStance::Prone)
+	{
+		return ExitProne(Desired);
+	}
+	if (Desired == ECedarStance::Crouching)
+	{
+		Crouch();
+		return bIsCrouched;
+	}
+	UnCrouch();
+	return !bIsCrouched;
+}
+
 void ACedarCharacter::UpdateCamera(float DeltaSeconds)
 {
 	const bool bAds = Weapons->IsAiming();
@@ -524,12 +743,18 @@ void ACedarCharacter::UpdateCamera(float DeltaSeconds)
 		// Hide the player's own 3P mannequin in 1P and when sniper-scoped so hands/shoulders never clip the lens.
 		GetMesh()->SetOwnerNoSee(bHideOwnBody);
 	}
-	GetCharacterMovement()->MaxWalkSpeed = bAds ? AdsWalkSpeed : WalkSpeed;
 
-	const float TargetEyeZ = bIsCrouched ? CrouchedEyeZ : StandingEyeZ;
+	const float TargetEyeZ = (Stance == ECedarStance::Prone) ? ProneEyeZ
+		: (bIsCrouched ? CrouchedEyeZ : StandingEyeZ);
 	FVector FpsLoc = FirstPersonCamera->GetRelativeLocation();
 	FpsLoc.Z = FMath::FInterpTo(FpsLoc.Z, TargetEyeZ, DeltaSeconds, CameraBlendSpeed);
 	FirstPersonCamera->SetRelativeLocation(FpsLoc);
+
+	const float TargetBoomZ = (Stance == ECedarStance::Prone) ? ProneBoomZ
+		: (bIsCrouched ? CrouchedBoomZ : StandingBoomZ);
+	FVector BoomOffset = CameraBoom->SocketOffset;
+	BoomOffset.Z = FMath::FInterpTo(BoomOffset.Z, TargetBoomZ, DeltaSeconds, CameraBlendSpeed);
+	CameraBoom->SocketOffset = BoomOffset;
 
 	const float TargetArm = bScoped ? 0.f : (bAds ? AdsArmLength : HipArmLength);
 	const float TargetFov = bAds ? Weapons->GetSpec().AdsFov : HipFov;
@@ -620,8 +845,55 @@ void ACedarCharacter::TouchLook(const FVector2D& DeltaPixels)
 // Dead soldiers (ragdolling until respawn) ignore every action.
 void ACedarCharacter::TouchFire(bool bPressed) { Weapons->SetTriggerHeld(bPressed && !IsDead()); }
 void ACedarCharacter::TouchAim(bool bPressed) { Weapons->SetAiming(bPressed && !IsDead() && Weapons->GetCurrent() != ECedarWeapon::Knife); }
-void ACedarCharacter::TouchCrouch() { if (!IsDead()) { bIsCrouched ? UnCrouch() : Crouch(); } }
-void ACedarCharacter::TouchJump() { if (!IsDead()) { Jump(); } }
+void ACedarCharacter::TouchCrouch()
+{
+	if (IsDead())
+	{
+		return;
+	}
+	if (Stance == ECedarStance::Prone)
+	{
+		SetStance(ECedarStance::Crouching);
+		return;
+	}
+	bIsCrouched ? UnCrouch() : Crouch();
+}
+
+void ACedarCharacter::TouchProne()
+{
+	if (IsDead())
+	{
+		return;
+	}
+	if (Stance == ECedarStance::Prone)
+	{
+		if (!SetStance(ECedarStance::Standing))
+		{
+			SetStance(ECedarStance::Crouching);
+		}
+		return;
+	}
+	SetStance(ECedarStance::Prone);
+}
+
+void ACedarCharacter::TouchJump()
+{
+	if (IsDead())
+	{
+		return;
+	}
+	if (Stance == ECedarStance::Prone)
+	{
+		SetStance(ECedarStance::Standing);
+		return;
+	}
+	if (bIsCrouched)
+	{
+		UnCrouch();
+		return;
+	}
+	Jump();
+}
 void ACedarCharacter::TouchReload() { if (!IsDead()) { Weapons->StartReload(); } }
 void ACedarCharacter::TouchSwapWeapon() { if (!IsDead()) { Weapons->CycleGun(); } }
 void ACedarCharacter::TouchKnife() { if (!IsDead()) { Weapons->QuickKnife(); } }
@@ -661,6 +933,7 @@ void ACedarCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Input->BindKey(EKeys::RightMouseButton, IE_Released, this, &ACedarCharacter::AimReleased);
 	Input->BindKey(EKeys::SpaceBar, IE_Pressed, this, &ACedarCharacter::TouchJump);
 	Input->BindKey(EKeys::C, IE_Pressed, this, &ACedarCharacter::TouchCrouch);
+	Input->BindKey(EKeys::Z, IE_Pressed, this, &ACedarCharacter::TouchProne);
 	Input->BindKey(EKeys::R, IE_Pressed, this, &ACedarCharacter::TouchReload);
 	Input->BindKey(EKeys::Q, IE_Pressed, this, &ACedarCharacter::TouchSwapWeapon);
 	Input->BindKey(EKeys::E, IE_Pressed, this, &ACedarCharacter::TouchKnife);

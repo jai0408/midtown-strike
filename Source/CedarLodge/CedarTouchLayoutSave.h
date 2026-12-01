@@ -31,7 +31,7 @@ class CEDARLODGE_API UCedarTouchLayoutSave : public USaveGame
 	GENERATED_BODY()
 
 public:
-	static constexpr int32 CurrentVersion = 1;
+	static constexpr int32 CurrentVersion = 2;
 	static constexpr int32 UserIndex = 0;
 	static constexpr const TCHAR* SlotName = TEXT("CedarTouchLayout");
 

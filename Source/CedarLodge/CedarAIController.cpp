@@ -15,12 +15,30 @@ namespace
 	constexpr float SettledErrorFraction = 0.33f;
 	constexpr float ReferenceRangeCm = 3000.f;   // aim error is specified at 30 m and grows a little with range
 	constexpr float FireConeDeg = 6.f;           // only pull the trigger when roughly on target
-	constexpr float ChestHeightCm = 30.f;        // above the capsule centre
+	constexpr float ChestHeightCm = 30.f;        // above the capsule centre (standing)
 	constexpr float HeadHeightCm = 70.f;
+	constexpr float CrouchedChestCm = 20.f;
+	constexpr float CrouchedHeadCm = 48.f;
+	constexpr float ProneChestCm = 8.f;
+	constexpr float ProneHeadCm = 18.f;
 	constexpr float SniperMinRangeCm = 2500.f;
 	constexpr float KnifeRangeCm = 220.f;
 	constexpr float HearingMemoryS = 1.f;
 	constexpr float SidearmRangeCm = 1500.f;
+
+	float TargetChestOffsetZ(const ACedarCharacter* Target)
+	{
+		if (Target && Target->IsProne()) { return ProneChestCm; }
+		if (Target && Target->bIsCrouched) { return CrouchedChestCm; }
+		return ChestHeightCm;
+	}
+
+	float TargetHeadOffsetZ(const ACedarCharacter* Target)
+	{
+		if (Target && Target->IsProne()) { return ProneHeadCm; }
+		if (Target && Target->bIsCrouched) { return CrouchedHeadCm; }
+		return HeadHeightCm;
+	}
 }
 
 ACedarAIController::ACedarAIController()
@@ -94,7 +112,7 @@ bool ACedarAIController::CanSee(const ACedarCharacter* Other) const
 	const ACedarCharacter* Me = GetSoldier();
 	const FCedarDifficultySpec& Spec = CedarGame::GetDifficultySpec(Difficulty);
 	const FVector Eyes = Me->GetPawnViewLocation();
-	const FVector Chest = Other->GetActorLocation() + FVector(0.f, 0.f, ChestHeightCm);
+	const FVector Chest = Other->GetActorLocation() + FVector(0.f, 0.f, TargetChestOffsetZ(Other));
 	const FVector To = Chest - Eyes;
 	const float Dist = To.Size();
 	if (Dist > Spec.SightRangeCm)
@@ -183,7 +201,7 @@ FVector ACedarAIController::ComputeAimPoint() const
 	// Roll headshot bias per aim-jitter window so a single engagement never locks onto the head permanently.
 	const float HeadBias = CedarGame::GetDifficultySpec(Difficulty).HeadshotBias;
 	const bool bHead = FMath::Frac(static_cast<float>(NextAimJitterTime) * 7.31f) < HeadBias;
-	return T->GetActorLocation() + FVector(0.f, 0.f, bHead ? HeadHeightCm : ChestHeightCm);
+	return T->GetActorLocation() + FVector(0.f, 0.f, bHead ? TargetHeadOffsetZ(T) : TargetChestOffsetZ(T));
 }
 
 void ACedarAIController::UpdateAim(float DeltaSeconds)

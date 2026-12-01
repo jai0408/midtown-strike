@@ -6,14 +6,22 @@
 #include "CedarSettingsSave.h"
 #include "CedarTDMGameMode.h"
 #include "CedarTouchOverlay.h"
+#include "CedarWeaponComponent.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
+#include "Animation/AnimSequenceBase.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "UnrealClient.h"
 #include "Misc/Paths.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogCedarGrip, Log, All);
 
 namespace
 {
@@ -50,6 +58,7 @@ void ACedarPlayerController::CreateMenu()
 	Settings = UCedarSettingsSave::LoadOrDefault();
 	CaptureGraphicsBaseline();
 	FParse::Value(FCommandLine::Get(), TEXT("CedarShot="), TestShotAtS);
+	InitGripCamOptions();
 	ApplyGraphics();
 	const ACedarTDMGameMode* Mode = GetCedarMode(GetWorld());
 	// Tests (-CedarAutoTest, -CedarQuickStart) start the match without the menu. Check the command line too:
@@ -235,6 +244,103 @@ void ACedarPlayerController::SetTouchOverlayShown(bool bShown)
 	TouchOverlay->SetVisibility(bShown ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 }
 
+void ACedarPlayerController::InitGripCamOptions()
+{
+	const TCHAR* Cmd = FCommandLine::Get();
+	bGripCam = FParse::Param(Cmd, TEXT("CedarGripCam"));
+	if (!bGripCam)
+	{
+		return;
+	}
+	int32 MoveFlag = 0;
+	FParse::Value(Cmd, TEXT("CedarGripMove="), MoveFlag);
+	bGripCamMove = (MoveFlag != 0);
+	FParse::Value(Cmd, TEXT("CedarGripView="), GripView);
+
+	FString WeaponStr;
+	if (FParse::Value(Cmd, TEXT("CedarGripWeapon="), WeaponStr))
+	{
+		if (WeaponStr.Equals(TEXT("Pistol"), ESearchCase::IgnoreCase)) { GripWeapon = ECedarWeapon::Pistol; }
+		else if (WeaponStr.Equals(TEXT("Sniper"), ESearchCase::IgnoreCase)) { GripWeapon = ECedarWeapon::Sniper; }
+		else if (WeaponStr.Equals(TEXT("Knife"), ESearchCase::IgnoreCase)) { GripWeapon = ECedarWeapon::Knife; }
+		else { GripWeapon = ECedarWeapon::Rifle; }
+	}
+
+	FString StanceStr;
+	if (FParse::Value(Cmd, TEXT("CedarGripStance="), StanceStr))
+	{
+		if (StanceStr.Equals(TEXT("Crouch"), ESearchCase::IgnoreCase)) { GripStance = ECedarStance::Crouching; }
+		else if (StanceStr.Equals(TEXT("Prone"), ESearchCase::IgnoreCase)) { GripStance = ECedarStance::Prone; }
+		else { GripStance = ECedarStance::Standing; }
+	}
+}
+
+void ACedarPlayerController::UpdateGripCam()
+{
+	if (!bGripCam)
+	{
+		return;
+	}
+	ACedarCharacter* Soldier = Cast<ACedarCharacter>(GetPawn());
+	if (Soldier == nullptr || Soldier->GetWeapons() == nullptr)
+	{
+		return;
+	}
+	if (!bGripCamSetupApplied)
+	{
+		bGripCamSetupApplied = true;
+		Soldier->GetWeapons()->Equip(GripWeapon);
+		Soldier->SetStance(GripStance);
+		const bool bWantFps = GripView.StartsWith(TEXT("1p"), ESearchCase::IgnoreCase);
+		const bool bWantAds = GripView.Equals(TEXT("1pAds"), ESearchCase::IgnoreCase);
+		Soldier->SetFirstPerson(bWantFps);
+		Soldier->GetWeapons()->SetAiming(bWantAds);
+	}
+	if (bGripCamMove && !bTestShotTaken)
+	{
+		Soldier->TouchMove(FVector2D(0.f, 1.f));
+	}
+	if (GripView.Equals(TEXT("3pBack"), ESearchCase::IgnoreCase) || GripView.StartsWith(TEXT("1p"), ESearchCase::IgnoreCase))
+	{
+		return;
+	}
+
+	const FVector Loc = Soldier->GetActorLocation();
+	const float HalfHeight = Soldier->GetCapsuleComponent()
+		? Soldier->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()
+		: 88.f;
+	const float FeetZ = Loc.Z - HalfHeight;
+	const bool bCrouched = (GripStance == ECedarStance::Crouching);
+	const float TargetZ = FeetZ + (bCrouched ? 60.f : 86.f);
+	const FRotator YawRot(0.f, Soldier->GetActorRotation().Yaw, 0.f);
+	const FVector Fwd = YawRot.Vector();
+	const FVector Right = FRotationMatrix(YawRot).GetScaledAxis(EAxis::Y);
+	const FVector Target = FVector(Loc.X, Loc.Y, TargetZ) + Fwd * 16.f + Right * 4.f;
+	const FVector CamPos = GripView.Equals(TEXT("3pSide"), ESearchCase::IgnoreCase)
+		? (FVector(Loc.X, Loc.Y, TargetZ) + Fwd * 22.f + Right * (bCrouched ? 195.f : 250.f))
+		: (FVector(Loc.X, Loc.Y, TargetZ + 8.f) + Fwd * 210.f + Right * 95.f);
+	const FRotator CamRot = (Target - CamPos).Rotation();
+
+	if (GripCamera == nullptr)
+	{
+		GripCamera = GetWorld()->SpawnActor<ACameraActor>(CamPos, CamRot);
+		if (GripCamera)
+		{
+			GripCamera->GetCameraComponent()->SetConstraintAspectRatio(false);
+			GripCamera->GetCameraComponent()->SetFieldOfView(74.f);
+			SetViewTarget(GripCamera);
+		}
+	}
+	else
+	{
+		GripCamera->SetActorLocationAndRotation(CamPos, CamRot);
+		if (GetViewTarget() != GripCamera)
+		{
+			SetViewTarget(GripCamera);
+		}
+	}
+}
+
 void ACedarPlayerController::UpdateTestShot()
 {
 	constexpr float QuitAfterShotS = 3.f;
@@ -245,6 +351,44 @@ void ACedarPlayerController::UpdateTestShot()
 	const float Now = GetWorld()->GetTimeSeconds();
 	if (!bTestShotTaken && Now >= TestShotAtS)
 	{
+		if (bGripCam)
+		{
+			if (const ACedarCharacter* Soldier = Cast<ACedarCharacter>(GetPawn()))
+			{
+				const USkeletalMeshComponent* Skel = Soldier->GetMesh();
+				const float HalfHeight = Soldier->GetCapsuleComponent()
+					? Soldier->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()
+					: 88.f;
+				const float FeetZ = Soldier->GetActorLocation().Z - HalfHeight;
+				const FVector FootL = (Skel && Skel->DoesSocketExist(TEXT("foot_l"))) ? Skel->GetSocketLocation(TEXT("foot_l")) : FVector::ZeroVector;
+				const FVector FootR = (Skel && Skel->DoesSocketExist(TEXT("foot_r"))) ? Skel->GetSocketLocation(TEXT("foot_r")) : FVector::ZeroVector;
+				const FVector Pelvis = (Skel && Skel->DoesSocketExist(TEXT("pelvis"))) ? Skel->GetSocketLocation(TEXT("pelvis")) : FVector::ZeroVector;
+				const FVector Head = (Skel && Skel->DoesSocketExist(TEXT("head"))) ? Skel->GetSocketLocation(TEXT("head")) : FVector::ZeroVector;
+				const FVector HandR = (Skel && Skel->DoesSocketExist(TEXT("hand_r"))) ? Skel->GetSocketLocation(TEXT("hand_r")) : FVector::ZeroVector;
+				const FVector HandL = (Skel && Skel->DoesSocketExist(TEXT("hand_l"))) ? Skel->GetSocketLocation(TEXT("hand_l")) : FVector::ZeroVector;
+				const FVector Muzzle = Soldier->GetWeapons() ? Soldier->GetWeapons()->GetMuzzleWorldLocation() : FVector::ZeroVector;
+				FString AnimName(TEXT("None"));
+				if (const UAnimInstance* Anim = Skel ? Skel->GetAnimInstance() : nullptr)
+				{
+					if (const UAnimMontage* Montage = Anim->GetCurrentActiveMontage())
+					{
+						AnimName = Montage->GetName();
+						if (Montage->SlotAnimTracks.Num() > 0 && Montage->SlotAnimTracks[0].AnimTrack.AnimSegments.Num() > 0)
+						{
+							if (const UAnimSequenceBase* Seq = Montage->SlotAnimTracks[0].AnimTrack.AnimSegments[0].GetAnimReference())
+							{
+								AnimName = Seq->GetName();
+							}
+						}
+					}
+				}
+				UE_LOG(LogCedarGrip, Warning,
+					TEXT("CEDAR_GRIP view=%s stance=%d weapon=%d anim=%s feetZ=%.1f footLZ=%.1f footRZ=%.1f pelvisZ=%.1f headZ=%.1f headH=%.1f handDist=%.1fcm handR=(%.1f,%.1f,%.1f) handL=(%.1f,%.1f,%.1f) muzzle=(%.1f,%.1f,%.1f)"),
+					*GripView, static_cast<int32>(Soldier->GetStance()), static_cast<int32>(GripWeapon), *AnimName,
+					FeetZ, FootL.Z, FootR.Z, Pelvis.Z, Head.Z, Head.Z - FeetZ, FVector::Dist(HandR, HandL),
+					HandR.X, HandR.Y, HandR.Z, HandL.X, HandL.Y, HandL.Z, Muzzle.X, Muzzle.Y, Muzzle.Z);
+			}
+		}
 		const FString Path = FPaths::ProjectSavedDir() / TEXT("Screenshots") / TEXT("cedar_shot.png");
 		FScreenshotRequest::RequestScreenshot(Path, true /*bShowUI*/, false /*bAddFilenameSuffix*/);
 		bTestShotTaken = true;
@@ -258,6 +402,7 @@ void ACedarPlayerController::UpdateTestShot()
 
 void ACedarPlayerController::UpdateMenuFlow()
 {
+	UpdateGripCam();
 	UpdateTestShot();
 	if (bEditingControls && TouchOverlay && !TouchOverlay->IsEditMode())
 	{

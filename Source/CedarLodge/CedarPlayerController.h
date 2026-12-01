@@ -71,14 +71,24 @@ private:
 	TObjectPtr<class UCedarMainMenu> Menu;
 	UPROPERTY()
 	TObjectPtr<class ACameraActor> MenuCamera;   // scenic view behind the menu while no soldier is possessed
+	UPROPERTY()
+	TObjectPtr<class ACameraActor> GripCamera;   // close-up inspection camera for -CedarGripCam shots
 	FCedarPlayerSettings Settings;
 	bool bEditingControls = false;
 	bool bPostMatchShown = false;
 	bool bTouchEnabled = false;   // phone, or -CedarTouch on the Mac
+	bool bGripCam = false;
+	bool bGripCamMove = false;
+	bool bGripCamSetupApplied = false;
+	ECedarWeapon GripWeapon = ECedarWeapon::Rifle;
+	ECedarStance GripStance = ECedarStance::Standing;
+	FString GripView = TEXT("3pFront");
 	float BaselineScreenPercentage = 100.f;
 	int32 BaselineShadowRes = 2048;
 	void CaptureGraphicsBaseline();
 	void SetTouchOverlayShown(bool bShown);
+	void InitGripCamOptions();
+	void UpdateGripCam();
 	/** -CedarShot=<seconds>: save a screenshot with UI at that play time, then quit (headless visual checks). */
 	void UpdateTestShot();
 	float TestShotAtS = 0.f;

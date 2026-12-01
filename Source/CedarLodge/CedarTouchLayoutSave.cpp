@@ -36,7 +36,10 @@ namespace
 	constexpr double JumpCenterY = 0.65;
 	constexpr double CrouchCenterX = 0.75;
 	constexpr double CrouchCenterY = 0.83;
+	constexpr double ProneCenterX = 0.65;
+	constexpr double ProneCenterY = 0.85;
 	constexpr float MobilitySizeNorm = 0.12f;
+	constexpr float ProneSizeNorm = 0.11f;
 
 	// Utility buttons stack cleanly along the upper right edge clear of Aim and Fire.
 	constexpr double RightColumnX = 0.945;
@@ -102,6 +105,7 @@ TArray<FCedarTouchControlLayout> UCedarTouchLayoutSave::MakeDefaultLayout()
 	Defaults[static_cast<int32>(ECedarTouchControl::SwapWeapon)] = MakeLayout(RightColumnX, SwapWeaponCenterY, UtilitySizeNorm, DefaultButtonOpacity);
 	Defaults[static_cast<int32>(ECedarTouchControl::Knife)] = MakeLayout(RightColumnX, KnifeCenterY, UtilitySizeNorm, DefaultButtonOpacity);
 	Defaults[static_cast<int32>(ECedarTouchControl::ToggleView)] = MakeLayout(RightColumnX, ToggleViewCenterY, UtilitySizeNorm, DefaultButtonOpacity);
+	Defaults[static_cast<int32>(ECedarTouchControl::Prone)] = MakeLayout(ProneCenterX, ProneCenterY, ProneSizeNorm, DefaultButtonOpacity);
 
 	return Defaults;
 }
@@ -114,11 +118,34 @@ TArray<FCedarTouchControlLayout> UCedarTouchLayoutSave::LoadOrDefault()
 		return MakeDefaultLayout();
 	}
 	const UCedarTouchLayoutSave* Loaded = Cast<UCedarTouchLayoutSave>(UGameplayStatics::LoadGameFromSlot(Slot, UserIndex));
-	if (Loaded == nullptr || !Loaded->IsValidLayout())
+	if (Loaded == nullptr)
 	{
 		return MakeDefaultLayout();
 	}
-	return Loaded->Controls;
+	if (Loaded->IsValidLayout())
+	{
+		return Loaded->Controls;
+	}
+	// Migrate v1 layouts (pre-Prone) by preserving the player's customized positions and appending the default Prone button.
+	if (Loaded->Version == 1 && Loaded->Controls.Num() == ControlCount - 1)
+	{
+		bool bV1EntriesOk = true;
+		for (const FCedarTouchControlLayout& Entry : Loaded->Controls)
+		{
+			if (!IsEntryValid(Entry))
+			{
+				bV1EntriesOk = false;
+				break;
+			}
+		}
+		if (bV1EntriesOk)
+		{
+			TArray<FCedarTouchControlLayout> Migrated = Loaded->Controls;
+			Migrated.Add(MakeLayout(ProneCenterX, ProneCenterY, ProneSizeNorm, DefaultButtonOpacity));
+			return Migrated;
+		}
+	}
+	return MakeDefaultLayout();
 }
 
 bool UCedarTouchLayoutSave::SaveControls(const TArray<FCedarTouchControlLayout>& InControls)

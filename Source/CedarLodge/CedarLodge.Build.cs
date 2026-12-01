@@ -9,6 +9,6 @@ public class CedarLodge : ModuleRules
 		// with the same name (e.g. in CedarTouchOverlay.cpp and CedarMainMenu.cpp) broke only the Android build.
 		bUseUnity = false;
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "AIModule", "UMG" });
-		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore", "NavigationSystem", "GameplayTasks" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore", "NavigationSystem", "GameplayTasks", "AudioExtensions" });
 	}
 }

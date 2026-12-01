@@ -262,7 +262,8 @@ void ACedarHUD::DrawCrosshair(const ACedarCharacter* Me, const ACedarTDMGameMode
 
 	if (!Me->IsSniperScoped())
 	{
-		const float Gap = (W->IsAiming() ? 4.f : (Me->bIsCrouched ? 7.f : 10.f)) * S, Len = 9.f * S;
+		const float Gap = (W->IsAiming() ? 4.f : (Me->IsProne() ? 5.f : (Me->bIsCrouched ? 7.f : 10.f))) * S;
+		const float Len = 9.f * S;
 		const FLinearColor Shadow(0.f, 0.f, 0.f, 0.7f);
 		const FLinearColor C = FLinearColor::White;
 		// Subtle shadow behind crosshair ticks keeps aim legible against bright sky and gravel.
@@ -314,7 +315,11 @@ void ACedarHUD::DrawVitals(const ACedarCharacter* Me)
 
 	const FLinearColor HpCol = Hp < 35.f ? LowHealthColor : HealthColor;
 	DrawText(FString::Printf(TEXT("HP %d"), FMath::CeilToInt(Hp)), FLinearColor::White, X, Y - 20.f * S, GEngine->GetSmallFont(), S * 1.1f);
-	if (Me->bIsCrouched)
+	if (Me->IsProne())
+	{
+		DrawText(TEXT("PRONE"), GoldColor, X + W - 56.f * S, Y - 20.f * S, GEngine->GetSmallFont(), S * 1.05f);
+	}
+	else if (Me->bIsCrouched)
 	{
 		DrawText(TEXT("CROUCH"), GoldColor, X + W - 64.f * S, Y - 20.f * S, GEngine->GetSmallFont(), S * 1.05f);
 	}

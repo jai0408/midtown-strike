@@ -1,13 +1,11 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Sound/SoundWaveProcedural.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "CedarAudioSubsystem.generated.h"
 
-class AActor;
-class UAudioComponent;
 class USoundAttenuation;
-class USoundWaveProcedural;
 
 /** Synthesized procedural sound cues for combat and HUD feedback (zero Content/ audio assets required). */
 enum class ECedarSound : uint8
@@ -25,9 +23,41 @@ enum class ECedarSound : uint8
 	Count
 };
 
+/** Thread-safe counters shared between UCedarAudioSubsystem and active ISoundGenerator instances. */
+struct FCedarAudioTelemetry
+{
+	TAtomic<int64> Play2DCalls{ 0 };
+	TAtomic<int64> Play3DCalls{ 0 };
+	TAtomic<int64> GeneratorsCreated{ 0 };
+	TAtomic<int64> GeneratorsDestroyed{ 0 };
+	TAtomic<int32> ActiveGenerators{ 0 };
+	TAtomic<int64> BuffersRendered{ 0 };
+	TAtomic<int32> PeakMilli{ 0 };
+};
+
 /**
- * Pure-C++ procedural sound bank using persistent 2D/3D UAudioComponents paired 1:1 with
- * USoundWaveProcedural voices at 48 kHz (zero runtime component allocations or resampling).
+ * Finite-length procedural SoundWave backed by an ISoundGenerator so AudioMixer marks
+ * finished one-shots complete immediately instead of keeping voices stuck forever.
+ */
+UCLASS()
+class CEDARLODGE_API UCedarSoundWave : public USoundWaveProcedural
+{
+	GENERATED_BODY()
+
+public:
+	void InitClip(TSharedPtr<const TArray<float>, ESPMode::ThreadSafe> InSamples,
+		TSharedPtr<FCedarAudioTelemetry, ESPMode::ThreadSafe> InTelemetry, int32 SampleRateHz);
+
+	virtual ISoundGeneratorPtr CreateSoundGenerator(const FSoundGeneratorInitParams& InParams) override;
+
+private:
+	TSharedPtr<const TArray<float>, ESPMode::ThreadSafe> FloatSamples;
+	TSharedPtr<FCedarAudioTelemetry, ESPMode::ThreadSafe> Telemetry;
+};
+
+/**
+ * Pure-C++ procedural sound bank producing finite ISoundGenerator voices at 48 kHz
+ * so 2D player feedback and 3D gunfire play reliably on both Android and Mac.
  */
 UCLASS()
 class CEDARLODGE_API UCedarAudioSubsystem : public UWorldSubsystem
@@ -37,7 +67,6 @@ class CEDARLODGE_API UCedarAudioSubsystem : public UWorldSubsystem
 public:
 	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
-	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
 	virtual void Deinitialize() override;
 
 	void Play2D(ECedarSound Sound, float Volume = 1.f, float Pitch = 1.f);
@@ -45,34 +74,14 @@ public:
 
 private:
 	void BuildSoundBank();
-	void EnsurePoolsReady();
-	void CreateVoicePool(int32 Count, bool bSpatialize, TArray<TObjectPtr<USoundWaveProcedural>>& OutWaves,
-		TArray<TObjectPtr<UAudioComponent>>& OutComps, TArray<double>& OutFreeAfter);
-	int32 AcquireIdleSlot(const TArray<TObjectPtr<USoundWaveProcedural>>& Waves,
-		const TArray<TObjectPtr<UAudioComponent>>& Comps, const TArray<double>& FreeAfter, int32& InOutNextIdx) const;
-	void TriggerVoice(ECedarSound Sound, USoundWaveProcedural* Wave, UAudioComponent* Comp, double& OutFreeAfter,
-		double Now, float Volume, float Pitch, const FVector* Location3D);
-
-	TArray<TArray<uint8>> PcmBank;
+	void RegisterClip(ECedarSound Cue, TArray<float>&& Samples);
 
 	UPROPERTY()
-	TObjectPtr<AActor> AudioHost;
+	TArray<TObjectPtr<UCedarSoundWave>> SoundWaves;
+
 	UPROPERTY()
 	TObjectPtr<USoundAttenuation> ShotAttenuation;
 
-	UPROPERTY()
-	TArray<TObjectPtr<USoundWaveProcedural>> Waves2D;
-	UPROPERTY()
-	TArray<TObjectPtr<UAudioComponent>> Comps2D;
-	TArray<double> FreeAfter2D;
-	int32 NextIdx2D = 0;
-
-	UPROPERTY()
-	TArray<TObjectPtr<USoundWaveProcedural>> Waves3D;
-	UPROPERTY()
-	TArray<TObjectPtr<UAudioComponent>> Comps3D;
-	TArray<double> FreeAfter3D;
-	int32 NextIdx3D = 0;
-
+	TSharedPtr<FCedarAudioTelemetry, ESPMode::ThreadSafe> Telemetry;
 	double LastBotShotAudioTime = -100.0;
 };

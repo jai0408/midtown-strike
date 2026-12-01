@@ -142,10 +142,15 @@ void ACedarTDMGameMode::ClearMatch()
 void ACedarTDMGameMode::CreateSlots()
 {
 	APlayerController* Player = UGameplayStatics::GetPlayerController(this, 0);
+	const bool bGripCamOnly = FParse::Param(FCommandLine::Get(), TEXT("CedarGripCam"));
 	for (int32 TeamIdx = 0; TeamIdx < 2; ++TeamIdx)
 	{
 		for (int32 i = 0; i < CedarGame::TeamSize; ++i)
 		{
+			if (bGripCamOnly && (TeamIdx != 0 || i != 0))
+			{
+				continue;   // grip inspection spawns only the player pawn so bots cannot interrupt or kill it
+			}
 			FCedarSlot Slot;
 			Slot.Team = static_cast<ECedarTeam>(TeamIdx);
 			Slot.Name = TeamIdx == 0 ? AlphaNames[i] : BravoNames[i];
