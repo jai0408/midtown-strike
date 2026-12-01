@@ -59,6 +59,10 @@ namespace
 	constexpr float AdsWalkSpeed = 310.f;
 	constexpr float CrouchSpeed = 260.f;
 	constexpr float ProneSpeed = 140.f;
+	constexpr float ProneTurnRateDegS = 70.f;        // stick left/right while prone turns the soldier in place
+	constexpr float ProneTurnAnimThreshold = 0.3f;   // stick deflection that plays the prone turn clip
+	constexpr int32 DirIdxRight = 2;                 // indices into DirSuffixes
+	constexpr int32 DirIdxLeft = 6;
 
 	// Drop-in asset paths for optional Fab / retargeted crouch and prone animations on SK_Mannequin.
 	constexpr const TCHAR* AnimPath_RifleCrouchIdle = TEXT("/Game/Characters/Mannequins/Anims/Rifle/Crouch/MF_Rifle_Crouch_Idle");
@@ -69,6 +73,8 @@ namespace
 	constexpr const TCHAR* AnimPath_RifleProneCrawlPrefix = TEXT("/Game/Characters/Mannequins/Anims/Rifle/Prone/MF_Rifle_Prone_Crawl_");
 	constexpr const TCHAR* AnimPath_PistolProneIdle = TEXT("/Game/Characters/Mannequins/Anims/Pistol/Prone/MF_Pistol_Prone_Idle");
 	constexpr const TCHAR* AnimPath_PistolProneCrawlPrefix = TEXT("/Game/Characters/Mannequins/Anims/Pistol/Prone/MF_Pistol_Prone_Crawl_");
+	constexpr const TCHAR* AnimPath_RifleProneReload = TEXT("/Game/Characters/Mannequins/Anims/Rifle/Prone/MF_Rifle_Prone_Reload");
+	constexpr const TCHAR* AnimPath_PistolProneReload = TEXT("/Game/Characters/Mannequins/Anims/Pistol/Prone/MF_Pistol_Prone_Reload");
 
 	const TCHAR* DirSuffixes[] = {
 		TEXT("Fwd"), TEXT("Fwd_Right"), TEXT("Right"), TEXT("Bwd_Right"),
@@ -172,6 +178,8 @@ ACedarCharacter::ACedarCharacter()
 	LoadDirectionalAnims(AnimPath_RifleProneCrawlPrefix, RifleProneCrawlAnims);
 	PistolProneIdleAnim = LoadOptionalAnim(AnimPath_PistolProneIdle);
 	LoadDirectionalAnims(AnimPath_PistolProneCrawlPrefix, PistolProneCrawlAnims);
+	RifleProneReloadAnim = LoadOptionalAnim(AnimPath_RifleProneReload);
+	PistolProneReloadAnim = LoadOptionalAnim(AnimPath_PistolProneReload);
 }
 
 void ACedarCharacter::InitSoldier(ECedarTeam InTeam, const FCedarSoldierLook& Look)
@@ -398,6 +406,10 @@ void ACedarCharacter::PlayReloadAnim(ECedarWeapon Weapon, float DurationS)
 		return;
 	}
 	UAnimSequence* Seq = (Weapon == ECedarWeapon::Pistol) ? PistolReloadAnim.Get() : RifleReloadAnim.Get();
+	if (Stance == ECedarStance::Prone)
+	{
+		Seq = (Weapon == ECedarWeapon::Pistol) ? PistolProneReloadAnim.Get() : RifleProneReloadAnim.Get();
+	}
 	if (Seq == nullptr)
 	{
 		return;
@@ -414,6 +426,10 @@ void ACedarCharacter::PlayEquipAnim(ECedarWeapon Weapon)
 		StopActionAnim();
 		return;
 	}
+	if (Stance == ECedarStance::Prone)
+	{
+		return;   // the equip clip is a standing full-body clip: it would stand a prone soldier up
+	}
 	if (GetVelocity().Size2D() >= ActionMoveThresholdCmS || GetCharacterMovement()->IsFalling())
 	{
 		return;
@@ -424,6 +440,10 @@ void ACedarCharacter::PlayEquipAnim(ECedarWeapon Weapon)
 
 void ACedarCharacter::PlayKnifeAnim()
 {
+	if (Stance == ECedarStance::Prone)
+	{
+		return;   // standing slash clip; the knife still hits, the prone body just stays down
+	}
 	PlayActionMontage(KnifeAttackAnim.Get(), 1.5f, 0.08f, true);
 }
 
@@ -470,7 +490,8 @@ void ACedarCharacter::UpdateWeaponStance()
 	}
 
 	const ECedarWeapon Current = Weapons->GetCurrent();
-	if (IsPlayingActionAnim() || Current == ECedarWeapon::Knife)
+	const bool bKnifeStanding = Current == ECedarWeapon::Knife && Stance != ECedarStance::Prone;
+	if (IsPlayingActionAnim() || bKnifeStanding)
 	{
 		if (ActiveLocoMontage.IsValid())
 		{
@@ -494,7 +515,14 @@ void ACedarCharacter::UpdateWeaponStance()
 	{
 		if (Stance == ECedarStance::Prone)
 		{
-			DesiredSeq = bPistol ? PistolProneIdleAnim.Get() : RifleProneIdleAnim.Get();
+			const TArray<TObjectPtr<UAnimSequence>>& ProneSet = bPistol ? PistolProneCrawlAnims : RifleProneCrawlAnims;
+			const int32 TurnIdx = ProneTurnInput > ProneTurnAnimThreshold ? DirIdxRight
+				: (ProneTurnInput < -ProneTurnAnimThreshold ? DirIdxLeft : INDEX_NONE);
+			DesiredSeq = ProneSet.IsValidIndex(TurnIdx) ? ProneSet[TurnIdx].Get() : nullptr;
+			if (DesiredSeq == nullptr)
+			{
+				DesiredSeq = bPistol ? PistolProneIdleAnim.Get() : RifleProneIdleAnim.Get();
+			}
 		}
 		else if (bIsCrouched)
 		{
@@ -573,12 +601,22 @@ void ACedarCharacter::ApplyMoveInput()
 {
 	const FVector2D KeyAxis(KeyRightValue - KeyLeftValue, KeyForwardValue - KeyBackValue);
 	const FVector2D Axis = TouchAxis.IsNearlyZero() ? KeyAxis : TouchAxis;
+	ProneTurnInput = 0.f;
 	if (Axis.IsNearlyZero() || Controller == nullptr)
 	{
 		return;
 	}
 	const FRotator Yaw(0.f, Controller->GetControlRotation().Yaw, 0.f);
 	AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::X), Axis.Y);
+	if (Stance == ECedarStance::Prone)
+	{
+		// Nobody crawls sideways well: left/right turns the soldier (and the view) in place instead.
+		ProneTurnInput = Axis.X;
+		FRotator Control = Controller->GetControlRotation();
+		Control.Yaw += Axis.X * ProneTurnRateDegS * GetWorld()->GetDeltaSeconds();
+		Controller->SetControlRotation(Control);
+		return;
+	}
 	AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::Y), Axis.X);
 }
 

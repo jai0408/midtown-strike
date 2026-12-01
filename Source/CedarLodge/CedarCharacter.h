@@ -194,6 +194,10 @@ private:
 	TObjectPtr<UAnimSequence> PistolProneIdleAnim;
 	UPROPERTY()
 	TArray<TObjectPtr<UAnimSequence>> PistolProneCrawlAnims;
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> RifleProneReloadAnim;
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> PistolProneReloadAnim;
 
 	UPROPERTY()
 	TMap<TObjectPtr<UAnimSequence>, TObjectPtr<UAnimMontage>> CachedLoopMontages;
@@ -213,6 +217,7 @@ private:
 	float DefaultCapsuleHalfHeight = 88.f;
 	float DefaultMeshRelativeZ = -90.f;
 	FVector2D TouchAxis = FVector2D::ZeroVector;
+	float ProneTurnInput = 0.f;   // -1..1 stick sideways while prone (turns in place, picks the turn clip)
 	float KeyForwardValue = 0.f;
 	float KeyBackValue = 0.f;
 	float KeyLeftValue = 0.f;

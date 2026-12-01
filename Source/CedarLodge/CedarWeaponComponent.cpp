@@ -39,7 +39,7 @@ namespace
 	// Calibrated 3P grip shifts along weapon (Fwd, Right, Up) so hand_r palm meets the grip and +X aims cleanly through hand_l.
 	const FVector GripPivotOffsets[] = {
 		FVector(8.5f, 0.f, -2.8f),    // Rifle: seat pistol grip inside hand_r while hand_l cradles handguard
-		FVector(12.0f, -2.5f, 6.2f),  // Pistol: project grip into clasped hands with slide clear above fingers
+		FVector(5.0f, -1.0f, -1.5f),  // Pistol: grip seated in the clasped hands, slide just above the fingers
 		FVector(11.5f, 0.f, -2.0f),   // Sniper: center thumbhole grip in hand_r
 		FVector(2.0f, 0.f, 1.0f)      // Knife
 	};

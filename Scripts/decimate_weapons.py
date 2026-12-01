@@ -11,6 +11,7 @@ Orientation heuristics (the source files use arbitrary axes):
 - Grip = a fixed fraction of the length from the rear (GRIP_FROM_REAR per weapon), at mid height.
 """
 import json
+import math
 import os
 
 import bmesh
@@ -26,6 +27,16 @@ WEAPONS = {
     "pistol": ("hand gun.glb", 4500, 0.20, 0.22),
     "sniper": ("sniper.glb", 8000, 1.20, 0.38),
     "knife": ("knife.glb", None, 0.30, 0.18),
+}
+# Source files that are showcase scenes (spare guns, loose magazines, bullets): keep only these mesh objects.
+TILTED_SOURCES = {"pistol"}   # posed at an angle in their source scene: use tilted_orientation_matrix
+# Fixed corrections applied after auto-orientation, measured from a side render of the output.
+# hand gun.glb: slide came out rising ~39 deg with the grip pointing up -> level the slide, then turn it upright.
+SOURCE_FIX = {
+    "pistol": lambda: mathutils.Matrix.Rotation(math.radians(180.0), 4, "X") @ mathutils.Matrix.Rotation(math.radians(39.0), 4, "Y"),
+}
+KEEP_ONLY = {
+    "pistol": ("colt_Pistol_0",),   # hand gun.glb also holds a second pistol on its side, 4 magazines and 8 bullets
 }
 END_SLICE = 0.15   # share of the length sampled at each end to compare thickness
 DECIMATE_PASSES = 4
@@ -79,9 +90,14 @@ def _cleanup_mesh(obj):
     obj.data.update()
 
 
-def import_joined(path):
+def import_joined(path, keep_names=None):
     bpy.ops.import_scene.gltf(filepath=path)
     meshes = [o for o in bpy.context.scene.objects if o.type == "MESH" and not _is_shadow_card(o)]
+    if keep_names:
+        kept = [o for o in meshes if o.name in keep_names]
+        if len(kept) != len(keep_names):
+            raise RuntimeError(f"{path}: expected mesh objects {keep_names}, found {[o.name for o in meshes]}")
+        meshes = kept
     if not meshes:
         meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
     bpy.ops.object.select_all(action="DESELECT")
@@ -135,6 +151,46 @@ def orientation_matrix(points):
     return mathutils.Matrix((fwd, side, up)).to_4x4()   # rows = new axes in old coordinates
 
 
+def tilted_orientation_matrix(points):
+    """For a model posed at an angle in its source scene (hand gun.glb): side axis = least-variance PCA axis,
+    then the in-plane angle that makes the barrel end slimmest lines the length up with the slide.
+    Muzzle = the slimmer end; up = the side the barrel runs along (the grip hangs below)."""
+    import numpy as np
+    pts = np.array([(p.x, p.y, p.z) for p in points])
+    centred = pts - pts.mean(axis=0)
+    _, vecs = np.linalg.eigh(np.cov(centred.T))
+    side, a, b = vecs[:, 0], vecs[:, 2], vecs[:, 1]
+    u, v = centred @ a, centred @ b
+    best = None
+    for deg in np.arange(0.0, 180.0, 0.25):
+        t = np.radians(deg)
+        x, y = u * np.cos(t) + v * np.sin(t), -u * np.sin(t) + v * np.cos(t)
+        span = x.max() - x.min()
+        if span < np.ptp(y):
+            continue   # the length axis must be the long one
+        ends = (x > x.max() - span * 0.25, x < x.min() + span * 0.25)
+        slim = min(np.ptp(y[m]) for m in ends if m.any())   # barrel end is slimmest when aligned with the slide
+        if best is None or slim < best[0]:
+            best = (slim, t)
+    t = best[1]
+    length_dir, up_dir = a * np.cos(t) + b * np.sin(t), -a * np.sin(t) + b * np.cos(t)
+    x, y = centred @ length_dir, centred @ up_dir
+    if (x.max() - x.min()) < (y.max() - y.min()):
+        length_dir, up_dir = up_dir, -length_dir
+        x, y = centred @ length_dir, centred @ up_dir
+    span = x.max() - x.min()
+    front, rear = x > x.max() - span * 0.3, x < x.min() + span * 0.3
+    if np.ptp(y[front]) > np.ptp(y[rear]):        # the rear (grip) end is the taller one
+        length_dir, x = -length_dir, -x
+        front, rear = rear, front
+    if y[front].mean() < (y.max() + y.min()) * 0.5:   # barrel/slide runs along the top; the grip hangs below
+        up_dir = -up_dir
+    fwd = mathutils.Vector(length_dir.tolist())
+    up = mathutils.Vector(up_dir.tolist())
+    side_v = up.cross(fwd)
+    return mathutils.Matrix((fwd, side_v, up)).to_4x4()
+
+
 def bounds(points):
     mins = mathutils.Vector([min(p[i] for p in points) for i in range(3)])
     maxs = mathutils.Vector([max(p[i] for p in points) for i in range(3)])
@@ -171,9 +227,12 @@ def shrink_textures():
 
 def process(name, src, target_tris, length_m, grip_frac):
     clear_scene()
-    obj = import_joined(os.path.join(RAW_DIR, src))
+    obj = import_joined(os.path.join(RAW_DIR, src), KEEP_ONLY.get(name))
     before = len(obj.data.polygons)
-    obj.data.transform(orientation_matrix(coords(obj)))
+    orient = tilted_orientation_matrix if name in TILTED_SOURCES else orientation_matrix
+    obj.data.transform(orient(coords(obj)))
+    if name in SOURCE_FIX:
+        obj.data.transform(SOURCE_FIX[name]())
     mins, maxs = bounds(coords(obj))
     cur_len = maxs.x - mins.x
     obj.data.transform(mathutils.Matrix.Scale(length_m / cur_len if cur_len > 0 else 1.0, 4))
