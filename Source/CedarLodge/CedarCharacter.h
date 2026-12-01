@@ -115,6 +115,9 @@ private:
 	void UpdateCamera(float DeltaSeconds);
 	void UpdateMovementSpeed();
 	void UpdateProneGroundAlign(float DeltaSeconds);
+	void UpdateWeaponHold(float DeltaSeconds);
+	void SetHeadHidden(bool bHidden);
+	void UpdateFirstPersonEye(float DeltaSeconds);
 	float ProbeGroundZ(const FVector& At) const;
 	void ApplyMoveInput();
 	float ComputeAimAssistScale() const;
@@ -219,6 +222,10 @@ private:
 	float DefaultCapsuleHalfHeight = 88.f;
 	float DefaultMeshRelativeZ = -90.f;
 	FVector2D TouchAxis = FVector2D::ZeroVector;
+	float HoldAlpha = 0.f;           // blend of the two-hand arm hold over the clip's own arms
+	bool bHeadHidden = false;
+	bool bFirstPersonEyeValid = false;
+	FVector FirstPersonEye = FVector::ZeroVector;
 	float ProneGroundPitch = 0.f;   // current slope tilt of the lying body (degrees, nose up positive)
 	float ProneTurnInput = 0.f;   // -1..1 stick sideways while prone (turns in place, picks the turn clip)
 	float KeyForwardValue = 0.f;

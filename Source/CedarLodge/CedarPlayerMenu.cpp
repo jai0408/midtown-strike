@@ -256,6 +256,7 @@ void ACedarPlayerController::InitGripCamOptions()
 	FParse::Value(Cmd, TEXT("CedarGripMove="), MoveFlag);
 	bGripCamMove = (MoveFlag != 0);
 	FParse::Value(Cmd, TEXT("CedarGripView="), GripView);
+	FParse::Value(Cmd, TEXT("CedarGripPitch="), GripPitch);
 
 	FString WeaponStr;
 	if (FParse::Value(Cmd, TEXT("CedarGripWeapon="), WeaponStr))
@@ -300,6 +301,10 @@ void ACedarPlayerController::UpdateGripCam()
 	{
 		Soldier->TouchMove(FVector2D(0.f, 1.f));
 	}
+	// Hold the aim steady (level unless -CedarGripPitch=) so stray mouse input on the Mac never tilts the arm hold.
+	FRotator Aim = GetControlRotation();
+	Aim.Pitch = GripPitch;
+	SetControlRotation(Aim);
 	if (GripView.Equals(TEXT("3pBack"), ESearchCase::IgnoreCase) || GripView.StartsWith(TEXT("1p"), ESearchCase::IgnoreCase))
 	{
 		return;

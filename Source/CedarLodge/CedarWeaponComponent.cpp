@@ -14,7 +14,6 @@
 namespace
 {
 	const FName HandRSocket(TEXT("hand_r"));
-	const FName HandLSocket(TEXT("hand_l"));
 	const FName HeadshotBone(TEXT("head"));
 	constexpr float KnifeRadiusCm = 30.f;
 	constexpr float GunMeshScale = 1.f;     // the glTF importer already converts metres to centimetres
@@ -23,47 +22,39 @@ namespace
 	constexpr float ProneAdsSpreadScale = 0.65f;
 	constexpr float ProneRecoilScale = 0.60f;
 	constexpr float KickRecoverySpeed = 35.f;
-	constexpr float FpsAdsInterpSpeed = 14.f;
 	constexpr float ReloadDipPitchDeg = -20.f;
 	constexpr float MovingReloadTiltDeg = -18.f;
 	constexpr float KnifeSlashDurationS = 0.30f;
 	constexpr float MaxShotFxDistSq = 4000.f * 4000.f;
-	constexpr float MinTwoHandDistCm = 14.f;
-	constexpr float MaxTwoHandDistCm = 62.f;
-	constexpr float MinTwoHandAimDot = 0.35f;
+	constexpr float MaxHoldPitchDeg = 45.f;
 
 	// Muzzle distances along weapon +X (matches SourceAssets/weapons/weapons_manifest.json).
 	constexpr float MuzzleLengthsCm[] = { 57.6f, 15.6f, 74.4f, 24.6f };
 	constexpr float ShotKickCm[] = { 3.8f, 4.8f, 9.0f, 0.f };
 
-	// Calibrated 3P grip shifts along weapon (Fwd, Right, Up) so hand_r palm meets the grip and +X aims cleanly through hand_l.
+	// Grip shifts along the weapon (Fwd, Right, Up) from the hand_r bone to the weapon origin; the arms are solved onto the
+	// gun by UCedarSoldierAnimInstance, so the same offsets serve first and third person.
 	const FVector GripPivotOffsets[] = {
 		FVector(8.5f, 0.f, -2.8f),    // Rifle: seat pistol grip inside hand_r while hand_l cradles handguard
-		FVector(5.0f, -1.0f, -1.5f),  // Pistol: grip seated in the clasped hands, slide just above the fingers
+		FVector(6.0f, -1.0f, 3.0f),   // Pistol: grip inside the clasped fists, slide above the knuckles
 		FVector(11.5f, 0.f, -2.0f),   // Sniper: center thumbhole grip in hand_r
 		FVector(2.0f, 0.f, 1.0f)      // Knife
 	};
-	// Net height offset between hand_r-adjusted weapon origin and hand_l-cradled handguard.
-	constexpr float ForendHeightOffsetsCm[] = { 1.2f, 0.f, 1.5f, 0.f };
+	// Grip-to-left-hand distance along the barrel: the support hand reaches farther on longer guns (0 = no support hand).
+	constexpr float ForegripCm[] = { 36.f, 0.f, 48.f, 0.f };
 
-	// First-person viewmodel offsets & subtle convergence rotations relative to FirstPersonCamera.
-	const FVector FpsHipOffsets[] = {
-		FVector(49.f, 16.5f, -15.5f),   // Rifle
-		FVector(36.f, 13.5f, -12.5f),   // Pistol
-		FVector(55.f, 17.5f, -15.5f),   // Sniper
-		FVector(35.f, 15.0f, -13.5f)    // Knife
+	// First person: where the gun sits relative to the eye (aim frame: Fwd, Right, Up); the arms then reach for it.
+	const FVector AdsWeaponFromEye[] = {
+		FVector(14.f, 0.f, -11.5f),     // Rifle: rail sight on the eye line, stock at the cheek
+		FVector(40.f, 0.f, -8.f),       // Pistol: arms out, sights on the eye line
+		FVector(14.f, 0.f, -12.f),      // Sniper (scoped view takes over)
+		FVector(30.f, 14.f, -18.f)      // Knife
 	};
-	const FVector FpsAdsOffsets[] = {
-		FVector(52.f, 1.0f, -13.2f),
-		FVector(33.f, 0.f, -9.2f),
-		FVector(48.f, 0.f, -11.2f),
-		FVector(35.f, 15.f, -13.5f)
-	};
-	const FRotator FpsHipRotations[] = {
-		FRotator(0.5f, -2.2f, 0.f),    // Rifle: subtle inward cant toward reticle
-		FRotator(0.5f, -1.8f, 0.f),    // Pistol
-		FRotator(0.4f, -1.8f, 0.f),    // Sniper
-		FRotator(8.f, -12.f, -14.f)    // Knife
+	const FVector HipWeaponFromEye[] = {
+		FVector(30.f, 11.f, -16.f),     // lower right of the view
+		FVector(38.f, 8.f, -13.f),
+		FVector(40.f, 14.f, -18.f),     // sniper: the big scope sits further out so it does not fill the view
+		FVector(30.f, 14.f, -18.f)
 	};
 }
 
@@ -84,7 +75,6 @@ void UCedarWeaponComponent::InitLoadout(const TArray<UStaticMesh*>& WeaponMeshes
 	{
 		return;
 	}
-	bAttachedToFpsCamera = false;
 	for (int32 i = 0; i < WeaponMeshes.Num() && i < static_cast<int32>(ECedarWeapon::Count); ++i)
 	{
 		UStaticMeshComponent* Comp = NewObject<UStaticMeshComponent>(Owner);
@@ -97,6 +87,8 @@ void UCedarWeaponComponent::InitLoadout(const TArray<UStaticMesh*>& WeaponMeshes
 		Comp->AttachToComponent(Owner->GetRootComponent(), FAttachmentTransformRules::KeepWorldTransform);
 		MeshComponents.Add(Comp);
 	}
+	// Place the gun after the skeleton has animated and solved the arms, so hand and grip never drift apart.
+	AddTickPrerequisiteComponent(Owner->GetMesh());
 	ResetAmmo();
 	UpdateMeshVisibility();
 	UpdateWeaponTransform(0.f);
@@ -114,7 +106,6 @@ void UCedarWeaponComponent::ResetAmmo()
 	ReloadEndTime = 0.0;
 	Current = ECedarWeapon::Rifle;
 	LastGun = ECedarWeapon::Rifle;
-	CurrentFpsOffset = FpsHipOffsets[0];
 	UpdateMeshVisibility();
 }
 
@@ -156,8 +147,6 @@ void UCedarWeaponComponent::Equip(ECedarWeapon Weapon)
 	ReloadEndTime = 0.0;   // switching cancels a reload, like in most shooters
 	// Holding fire through a swap needs a fresh press; otherwise the next press fires straight away.
 	bTriggerConsumed = bTriggerHeld;
-	const int32 Idx = FMath::Clamp(static_cast<int32>(Current), 0, static_cast<int32>(ECedarWeapon::Count) - 1);
-	CurrentFpsOffset = bAimingDownSights ? FpsAdsOffsets[Idx] : FpsHipOffsets[Idx];
 	UpdateMeshVisibility();
 	if (ACedarCharacter* Owner = GetCedarOwner())
 	{
@@ -258,34 +247,34 @@ FVector UCedarWeaponComponent::GetMuzzleWorldLocation() const
 	return FVector::ZeroVector;
 }
 
-void UCedarWeaponComponent::UpdateWeaponAttachment(bool bWantFpsAttach, ACedarCharacter* Owner, int32 ActiveIdx)
+FRotator UCedarWeaponComponent::GetHoldAim() const
 {
-	if (bWantFpsAttach == bAttachedToFpsCamera || Owner == nullptr)
+	const ACedarCharacter* Owner = GetCedarOwner();
+	if (Owner == nullptr)
 	{
-		return;
+		return FRotator::ZeroRotator;
 	}
-	USceneComponent* TargetParent = bWantFpsAttach
-		? static_cast<USceneComponent*>(Owner->GetFirstPersonCamera())
-		: static_cast<USceneComponent*>(Owner->GetRootComponent());
-	if (TargetParent == nullptr)
+	const AController* C = Owner->GetController();
+	const FRotator RawAim = C ? C->GetControlRotation() : Owner->GetActorRotation();
+	return FRotator(FMath::Clamp(FRotator::NormalizeAxis(RawAim.Pitch), -MaxHoldPitchDeg, MaxHoldPitchDeg), RawAim.Yaw, 0.f);
+}
+
+float UCedarWeaponComponent::GetForegripCm() const
+{
+	return ForegripCm[FMath::Clamp(static_cast<int32>(Current), 0, static_cast<int32>(ECedarWeapon::Count) - 1)];
+}
+
+bool UCedarWeaponComponent::GetFirstPersonRightHand(const FVector& Eye, bool bAds, FVector& OutHandR) const
+{
+	const int32 Idx = static_cast<int32>(Current);
+	if (!MeshComponents.IsValidIndex(Idx) || Current == ECedarWeapon::Knife)
 	{
-		return;
+		return false;
 	}
-	const FAttachmentTransformRules Rules = bWantFpsAttach
-		? FAttachmentTransformRules::KeepRelativeTransform
-		: FAttachmentTransformRules::KeepWorldTransform;
-	for (UStaticMeshComponent* Comp : MeshComponents)
-	{
-		if (Comp)
-		{
-			Comp->AttachToComponent(TargetParent, Rules);
-		}
-	}
-	bAttachedToFpsCamera = bWantFpsAttach;
-	if (bWantFpsAttach)
-	{
-		CurrentFpsOffset = bAimingDownSights ? FpsAdsOffsets[ActiveIdx] : FpsHipOffsets[ActiveIdx];
-	}
+	const FQuat Aim = GetHoldAim().Quaternion();
+	const FVector WeaponPos = Eye + Aim.RotateVector(bAds ? AdsWeaponFromEye[Idx] : HipWeaponFromEye[Idx]);
+	OutHandR = WeaponPos - Aim.RotateVector(GripPivotOffsets[Idx]);   // inverse of the hand_r -> weapon placement
+	return true;
 }
 
 void UCedarWeaponComponent::UpdateWeaponTransform(float DeltaTime)
@@ -300,9 +289,6 @@ void UCedarWeaponComponent::UpdateWeaponTransform(float DeltaTime)
 		return;
 	}
 
-	const bool bWantFps = Owner->IsFirstPerson() && Owner->IsPlayerControlled();
-	UpdateWeaponAttachment(bWantFps, Owner, Idx);
-
 	UStaticMeshComponent* ActiveMesh = MeshComponents[Idx];
 	if (!ActiveMesh->IsVisible())
 	{
@@ -315,54 +301,13 @@ void UCedarWeaponComponent::UpdateWeaponTransform(float DeltaTime)
 	const float SlashT = bSlashing ? (SlashElapsed / KnifeSlashDurationS) : 0.f;
 	const float SlashSwing = bSlashing ? FMath::Sin(PI * SlashT) : 0.f;
 
-	if (bWantFps)
-	{
-		// Attached directly to FirstPersonCamera so local offsets move in lockstep with camera updates (zero jitter).
-		const FVector TargetOff = bAimingDownSights ? FpsAdsOffsets[Idx] : FpsHipOffsets[Idx];
-		CurrentFpsOffset = (DeltaTime > 0.f) ? FMath::VInterpTo(CurrentFpsOffset, TargetOff, DeltaTime, FpsAdsInterpSpeed) : TargetOff;
-		FVector RelPos = CurrentFpsOffset - FVector(WeaponKickCm, 0.f, 0.f);
-		FRotator RelRot = bAimingDownSights ? FRotator::ZeroRotator : FpsHipRotations[Idx];
-		if (IsReloading())
-		{
-			RelRot.Pitch += ReloadDipPitchDeg;
-		}
-		if (bSlashing)
-		{
-			RelPos += FVector(12.f * SlashSwing, -18.f * (SlashT - 0.5f) * 2.f * SlashSwing, -4.f * SlashSwing);
-			RelRot += FRotator(FMath::Lerp(25.f, -25.f, SlashT) * SlashSwing,
-				FMath::Lerp(55.f, -55.f, SlashT) * SlashSwing, 40.f * SlashSwing);
-		}
-		ActiveMesh->SetRelativeLocationAndRotation(RelPos, RelRot);
-		return;
-	}
-
-	// Third person: anchor grip inside hand_r and align long guns along the actual two-hand vector (hand_r -> hand_l).
+	// The gun sits in hand_r and points where the soldier aims; the arm IK has already put both hands on it.
 	const USkeletalMeshComponent* Skel = Owner->GetMesh();
-	const AController* C = Owner->GetController();
-	const FRotator RawAim = C ? C->GetControlRotation() : Owner->GetActorRotation();
-	FRotator WeaponRot(FMath::Clamp(RawAim.Pitch, -45.f, 45.f), RawAim.Yaw, 0.f);
-	const FVector AimFwd = WeaponRot.Vector();
+	FRotator WeaponRot = GetHoldAim();
 	const FVector AimRight = FRotationMatrix(WeaponRot).GetScaledAxis(EAxis::Y);
 	const FVector HandRPos = (Skel && Skel->DoesSocketExist(HandRSocket))
 		? Skel->GetSocketLocation(HandRSocket)
 		: (Owner->GetActorLocation() + FVector(0.f, 0.f, 20.f) + AimRight * 20.f);
-
-	const bool bLongGun = (Current == ECedarWeapon::Rifle || Current == ECedarWeapon::Sniper);
-	if (bLongGun && !Owner->IsPlayingActionAnim() && Skel && Skel->DoesSocketExist(HandLSocket))
-	{
-		const FVector HandLPos = Skel->GetSocketLocation(HandLSocket);
-		const FVector TwoHandRaw = HandLPos - HandRPos;
-		const float TwoHandDist = TwoHandRaw.Size();
-		if (TwoHandDist >= MinTwoHandDistCm && TwoHandDist <= MaxTwoHandDistCm)
-		{
-			const FVector BarrelTarget = TwoHandRaw - FVector::UpVector * ForendHeightOffsetsCm[Idx];
-			const FVector TwoHandDir = BarrelTarget.GetSafeNormal();
-			if (FVector::DotProduct(TwoHandDir, AimFwd) >= MinTwoHandAimDot)
-			{
-				WeaponRot = FRotationMatrix::MakeFromXZ(TwoHandDir, FVector::UpVector).Rotator();
-			}
-		}
-	}
 
 	if (IsReloading() && !Owner->IsPlayingActionAnim())
 	{

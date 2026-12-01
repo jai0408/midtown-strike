@@ -83,6 +83,7 @@ private:
 	ECedarWeapon GripWeapon = ECedarWeapon::Rifle;
 	ECedarStance GripStance = ECedarStance::Standing;
 	FString GripView = TEXT("3pFront");
+	float GripPitch = 0.f;   // -CedarGripPitch=<deg>: aim pitch held during grip inspection
 	float BaselineScreenPercentage = 100.f;
 	int32 BaselineShadowRes = 2048;
 	void CaptureGraphicsBaseline();

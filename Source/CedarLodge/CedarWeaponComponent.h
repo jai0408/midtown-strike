@@ -50,6 +50,12 @@ public:
 	int32 GetShotsFired() const { return ShotsFired; }
 	int32 GetShotsHit() const { return ShotsHit; }
 	FVector GetMuzzleWorldLocation() const;
+	/** Aim the weapon and the arm hold follow (control rotation, pitch clamped). */
+	FRotator GetHoldAim() const;
+	/** Grip-to-support-hand distance along the barrel for the current weapon (0 = one-handed / knife). */
+	float GetForegripCm() const;
+	/** First person: where the right hand must be so the gun sits on the sight line (ADS) or lower right (hip). */
+	bool GetFirstPersonRightHand(const FVector& Eye, bool bAds, FVector& OutHandR) const;
 
 protected:
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
@@ -63,7 +69,6 @@ private:
 	void ApplyDamageToHit(const FHitResult& Hit, const FCedarWeaponSpec& Spec, float DistanceCm);
 	void FinishReload();
 	void UpdateMeshVisibility();
-	void UpdateWeaponAttachment(bool bWantFpsAttach, ACedarCharacter* Owner, int32 ActiveIdx);
 	void UpdateWeaponTransform(float DeltaTime);
 	void DrawShotVisuals(const FVector& Muzzle, const FVector& EndPoint, bool bHit, bool bHitSoldier) const;
 	void PlayWeaponAudio() const;
@@ -78,8 +83,6 @@ private:
 	bool bTriggerConsumed = false;   // semi-automatic weapons fire once per press
 	bool bAimingDownSights = false;
 	bool bLastHitHeadshot = false;
-	bool bAttachedToFpsCamera = false;
-	FVector CurrentFpsOffset = FVector(48.f, 17.f, -15.f);
 	float WeaponKickCm = 0.f;
 	double LastFireTime = -100.0;
 	double LastHitTime = -100.0;

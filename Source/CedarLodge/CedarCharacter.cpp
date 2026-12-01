@@ -17,6 +17,7 @@
 #include "InputCoreTypes.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/PackageName.h"
+#include "CedarSoldierAnimInstance.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
@@ -31,6 +32,9 @@ namespace
 	constexpr float StandingEyeZ = 64.f;
 	constexpr float CrouchedEyeZ = 36.f;
 	constexpr float ProneEyeZ = 16.f;
+	constexpr float HoldBlendSpeed = 10.f;           // arms blend between the clip and the two-hand hold
+	constexpr float FirstPersonEyeFollowSpeed = 18.f;
+	const FName HeadBone(TEXT("head"));
 	constexpr float StandingBoomZ = 68.f;
 	constexpr float CrouchedBoomZ = 42.f;
 	constexpr float ProneBoomZ = 20.f;
@@ -194,10 +198,9 @@ void ACedarCharacter::InitSoldier(ECedarTeam InTeam, const FCedarSoldierLook& Lo
 	{
 		GetMesh()->SetSkeletalMesh(Look.Mesh);
 	}
-	if (Look.AnimClass)
-	{
-		GetMesh()->SetAnimInstanceClass(Look.AnimClass);
-	}
+	// Native instance (not Look.AnimClass / ABP_Unarmed): plays the same DefaultSlot clips, then solves both arms
+	// onto the weapon so every clip holds the gun the same way.
+	GetMesh()->SetAnimInstanceClass(UCedarSoldierAnimInstance::StaticClass());
 	if (UAnimInstance* Anim = GetMesh()->GetAnimInstance())
 	{
 		Anim->SetRootMotionMode(ERootMotionMode::IgnoreRootMotion);
@@ -351,6 +354,7 @@ void ACedarCharacter::Tick(float DeltaSeconds)
 	UpdateProneGroundAlign(DeltaSeconds);
 	UpdateMovementSpeed();
 	UpdateWeaponStance();
+	UpdateWeaponHold(DeltaSeconds);
 	if (IsPlayerControlled())
 	{
 		UpdateCamera(DeltaSeconds);
@@ -654,6 +658,32 @@ void ACedarCharacter::OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeight
 	}
 }
 
+void ACedarCharacter::UpdateWeaponHold(float DeltaSeconds)
+{
+	UCedarSoldierAnimInstance* Soldier = GetMesh() ? Cast<UCedarSoldierAnimInstance>(GetMesh()->GetAnimInstance()) : nullptr;
+	if (Soldier == nullptr || Weapons == nullptr)
+	{
+		return;
+	}
+	const ECedarWeapon Current = Weapons->GetCurrent();
+	// Reload / equip clips animate the arms themselves; hand them back to the clip while they play.
+	const float TargetAlpha = (IsDead() || IsPlayingActionAnim()) ? 0.f : 1.f;
+	HoldAlpha = FMath::FInterpTo(HoldAlpha, TargetAlpha, DeltaSeconds, HoldBlendSpeed);
+
+	FCedarHoldRequest Request;
+	Request.Style = (Current == ECedarWeapon::Knife) ? ECedarHoldStyle::None
+		: (Current == ECedarWeapon::Pistol ? ECedarHoldStyle::Pistol : ECedarHoldStyle::LongGun);
+	Request.AimWorld = Weapons->GetHoldAim().Quaternion();
+	Request.ForegripCm = Weapons->GetForegripCm();
+	Request.Alpha = HoldAlpha;
+	if (bFirstPerson && bFirstPersonEyeValid && IsPlayerControlled())
+	{
+		// First person: the gun is placed for the view and the right hand reaches for it.
+		Request.bRightHandWorld = Weapons->GetFirstPersonRightHand(FirstPersonEye, Weapons->IsAiming(), Request.RightHandWorld);
+	}
+	Soldier->SetHold(Request);
+}
+
 float ACedarCharacter::ProbeGroundZ(const FVector& At) const
 {
 	const UWorld* World = GetWorld();
@@ -828,18 +858,17 @@ void ACedarCharacter::UpdateCamera(float DeltaSeconds)
 {
 	const bool bAds = Weapons->IsAiming();
 	const bool bScoped = IsSniperScoped();
-	const bool bHideOwnBody = bFirstPerson || bScoped;
-	if (GetMesh() && GetMesh()->bOwnerNoSee != bHideOwnBody)
+	// True first person: the player sees their own arms holding the gun; only the head is hidden.
+	// The whole body hides while sniper-scoped so nothing clips the scope view.
+	if (GetMesh() && GetMesh()->bOwnerNoSee != bScoped)
 	{
-		// Hide the player's own 3P mannequin in 1P and when sniper-scoped so hands/shoulders never clip the lens.
-		GetMesh()->SetOwnerNoSee(bHideOwnBody);
+		GetMesh()->SetOwnerNoSee(bScoped);
 	}
-
-	const float TargetEyeZ = (Stance == ECedarStance::Prone) ? ProneEyeZ
-		: (bIsCrouched ? CrouchedEyeZ : StandingEyeZ);
-	FVector FpsLoc = FirstPersonCamera->GetRelativeLocation();
-	FpsLoc.Z = FMath::FInterpTo(FpsLoc.Z, TargetEyeZ, DeltaSeconds, CameraBlendSpeed);
-	FirstPersonCamera->SetRelativeLocation(FpsLoc);
+	SetHeadHidden(bFirstPerson);
+	if (bFirstPerson)
+	{
+		UpdateFirstPersonEye(DeltaSeconds);
+	}
 
 	const float TargetBoomZ = (Stance == ECedarStance::Prone) ? ProneBoomZ
 		: (bIsCrouched ? CrouchedBoomZ : StandingBoomZ);
@@ -859,10 +888,35 @@ void ACedarCharacter::SetFirstPerson(bool bEnable)
 	bFirstPerson = bEnable;
 	ThirdPersonCamera->SetActive(!bEnable);
 	FirstPersonCamera->SetActive(bEnable);
-	if (GetMesh())
+	bFirstPersonEyeValid = false;   // snap the eye to the head on the next update instead of gliding from the old spot
+	SetHeadHidden(bEnable);
+}
+
+void ACedarCharacter::SetHeadHidden(bool bHidden)
+{
+	USkeletalMeshComponent* Body = GetMesh();
+	if (Body == nullptr || bHeadHidden == bHidden || Body->GetBoneIndex(HeadBone) == INDEX_NONE)
 	{
-		GetMesh()->SetOwnerNoSee(bEnable || IsSniperScoped());
+		return;
 	}
+	bHeadHidden = bHidden;
+	if (bHidden)
+	{
+		Body->HideBoneByName(HeadBone, PBO_None);
+	}
+	else
+	{
+		Body->UnHideBoneByName(HeadBone);
+	}
+}
+
+void ACedarCharacter::UpdateFirstPersonEye(float DeltaSeconds)
+{
+	// The eye sits exactly on the (hidden) head bone: the collapsed head skin is invisible from that point.
+	const FVector Target = GetMesh()->GetBoneLocation(HeadBone);
+	FirstPersonEye = bFirstPersonEyeValid ? FMath::VInterpTo(FirstPersonEye, Target, DeltaSeconds, FirstPersonEyeFollowSpeed) : Target;
+	bFirstPersonEyeValid = true;
+	FirstPersonCamera->SetWorldLocation(FirstPersonEye);
 }
 
 float ACedarCharacter::ComputeAimAssistScale() const
