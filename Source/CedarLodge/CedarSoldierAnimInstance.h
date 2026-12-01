@@ -22,6 +22,7 @@ struct FCedarHoldRequest
 	bool bRightHandWorld = false;       // first person: the right hand goes to RightHandWorld instead of the shoulder hold
 	FVector RightHandWorld = FVector::ZeroVector;
 	float Alpha = 0.f;                  // 0 = clip's own arms, 1 = full hold
+	float SpineBendShare = 0.f;         // share of the aim pitch the chest leans with (keeps shoulders under the view)
 };
 
 /** Plays the soldier's montage slot (like Epic's Slot node) and then bends both arms onto the weapon. */
@@ -47,6 +48,8 @@ private:
 	float TotalNodeWeight = 0.f;
 
 	// Compact pose indices, refreshed whenever the required bones change.
+	FCompactPoseBoneIndex Spine03 = FCompactPoseBoneIndex(INDEX_NONE);
+	FCompactPoseBoneIndex Spine05 = FCompactPoseBoneIndex(INDEX_NONE);
 	FCompactPoseBoneIndex UpperArmR = FCompactPoseBoneIndex(INDEX_NONE);
 	FCompactPoseBoneIndex LowerArmR = FCompactPoseBoneIndex(INDEX_NONE);
 	FCompactPoseBoneIndex HandR = FCompactPoseBoneIndex(INDEX_NONE);

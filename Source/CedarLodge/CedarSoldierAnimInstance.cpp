@@ -43,6 +43,7 @@ namespace
 		{ FVector(-2.885, 40.206, 144.477), FQuat(0.47334, 0.86328, 0.00530, -0.17512) },
 		false };
 
+	constexpr float SpineBendSplit = 0.5f;   // the chest lean is split between spine_03 and spine_05
 	constexpr double ArmStretchStart = 1.0;
 	constexpr double ArmMaxStretch = 1.06;   // a little give so the support hand still reaches on twisted torsos
 
@@ -121,6 +122,8 @@ void FCedarSoldierAnimProxy::CacheBones()
 void FCedarSoldierAnimProxy::ResolveBones()
 {
 	const FBoneContainer& Bones = GetRequiredBones();
+	Spine03 = FindBone(Bones, TEXT("spine_03"));
+	Spine05 = FindBone(Bones, TEXT("spine_05"));
 	UpperArmR = FindBone(Bones, TEXT("upperarm_r"));
 	LowerArmR = FindBone(Bones, TEXT("lowerarm_r"));
 	HandR = FindBone(Bones, TEXT("hand_r"));
@@ -175,6 +178,24 @@ void FCedarSoldierAnimProxy::ApplyHold(FPoseContext& Output) const
 
 	FCSPose<FCompactPose> Pose;
 	Pose.InitPose(Output.Pose);
+
+	// Lean the chest with the aim pitch (like an aim offset): the shoulders then keep the same relation to the
+	// view, so looking down never swings the upper arms into a first-person camera and 3P aiming looks natural.
+	const FVector AimFwd = AimCS.GetForwardVector();
+	const FVector LevelFwd = FVector(AimFwd.X, AimFwd.Y, 0.0).GetSafeNormal();
+	if (Hold.SpineBendShare > 0.f && !LevelFwd.IsNearlyZero() && Spine03.IsValid() && Spine05.IsValid()
+		&& Output.Pose.IsValidIndex(Spine03) && Output.Pose.IsValidIndex(Spine05))
+	{
+		const FQuat FullBend = FQuat::FindBetweenNormals(LevelFwd, AimFwd);
+		const FQuat StepBend = FQuat::Slerp(FQuat::Identity, FullBend, Hold.SpineBendShare * SpineBendSplit * Hold.Alpha);
+		for (const FCompactPoseBoneIndex& Spine : { Spine03, Spine05 })
+		{
+			FTransform T = Pose.GetComponentSpaceTransform(Spine);
+			T.SetRotation(StepBend * T.GetRotation());
+			const FBoneTransform Bent[] = { FBoneTransform(Spine, T) };
+			Pose.SafeSetCSBoneTransforms(Bent);
+		}
+	}
 
 	// Right hand: same place relative to the right shoulder as in the reference, swung to the aim.
 	const FVector ShoulderR = Pose.GetComponentSpaceTransform(UpperArmR).GetLocation();

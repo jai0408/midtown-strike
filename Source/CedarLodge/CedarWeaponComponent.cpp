@@ -45,9 +45,9 @@ namespace
 
 	// First person: where the gun sits relative to the eye (aim frame: Fwd, Right, Up); the arms then reach for it.
 	const FVector AdsWeaponFromEye[] = {
-		FVector(14.f, 0.f, -11.5f),     // Rifle: rail sight on the eye line, stock at the cheek
+		FVector(22.f, 0.f, -11.5f),     // Rifle: rail sight on the eye line, stock end kept out of the view
 		FVector(40.f, 0.f, -8.f),       // Pistol: arms out, sights on the eye line
-		FVector(14.f, 0.f, -12.f),      // Sniper (scoped view takes over)
+		FVector(22.f, 0.f, -12.f),      // Sniper (scoped view takes over)
 		FVector(30.f, 14.f, -18.f)      // Knife
 	};
 	const FVector HipWeaponFromEye[] = {

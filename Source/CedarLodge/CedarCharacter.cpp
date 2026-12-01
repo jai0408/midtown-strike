@@ -32,7 +32,11 @@ namespace
 	constexpr float StandingEyeZ = 64.f;
 	constexpr float CrouchedEyeZ = 36.f;
 	constexpr float ProneEyeZ = 16.f;
-	constexpr float HoldBlendSpeed = 10.f;           // arms blend between the clip and the two-hand hold
+	constexpr float HoldBlendSpeed = 10.f;
+	constexpr float SpineBendStanding = 0.7f;        // share of aim pitch taken by the chest (rest by the arms)
+	constexpr float SpineBendProne = 0.25f;          // lying down the chest can only lift a little           // arms blend between the clip and the two-hand hold
+	constexpr float EyeForwardOfHeadCm = 12.f;
+	constexpr float EyeAboveHeadCm = 5.f;
 	constexpr float FirstPersonEyeFollowSpeed = 18.f;
 	const FName HeadBone(TEXT("head"));
 	constexpr float StandingBoomZ = 68.f;
@@ -676,6 +680,7 @@ void ACedarCharacter::UpdateWeaponHold(float DeltaSeconds)
 	Request.AimWorld = Weapons->GetHoldAim().Quaternion();
 	Request.ForegripCm = Weapons->GetForegripCm();
 	Request.Alpha = HoldAlpha;
+	Request.SpineBendShare = (Stance == ECedarStance::Prone) ? SpineBendProne : SpineBendStanding;
 	if (bFirstPerson && bFirstPersonEyeValid && IsPlayerControlled())
 	{
 		// First person: the gun is placed for the view and the right hand reaches for it.
@@ -910,10 +915,32 @@ void ACedarCharacter::SetHeadHidden(bool bHidden)
 	}
 }
 
+FVector ACedarCharacter::GetAnimatedHeadLocation() const
+{
+	// A hidden bone drops out of the animation's required bones and freezes at its reference pose, so rebuild the
+	// head from its (animated) parent and the skeleton's reference parent -> head offset.
+	const USkeletalMeshComponent* Body = GetMesh();
+	const USkinnedAsset* Asset = Body ? Body->GetSkinnedAsset() : nullptr;
+	if (Asset == nullptr)
+	{
+		return GetPawnViewLocation();
+	}
+	const FReferenceSkeleton& Ref = Asset->GetRefSkeleton();
+	const int32 HeadIdx = Ref.FindBoneIndex(HeadBone);
+	const int32 ParentIdx = HeadIdx != INDEX_NONE ? Ref.GetParentIndex(HeadIdx) : INDEX_NONE;
+	if (ParentIdx == INDEX_NONE)
+	{
+		return Body->GetBoneLocation(HeadBone);
+	}
+	const FTransform Parent = Body->GetBoneTransform(Ref.GetBoneName(ParentIdx));
+	return Parent.TransformPosition(Ref.GetRefBonePose()[HeadIdx].GetLocation());
+}
+
 void ACedarCharacter::UpdateFirstPersonEye(float DeltaSeconds)
 {
-	// The eye sits exactly on the (hidden) head bone: the collapsed head skin is invisible from that point.
-	const FVector Target = GetMesh()->GetBoneLocation(HeadBone);
+	// Eyes sit in front of the (hidden) head bone, so the collapsed head skin and the suit collar stay behind the camera.
+	const FVector YawFwd = FRotator(0.f, GetControlRotation().Yaw, 0.f).Vector();
+	const FVector Target = GetAnimatedHeadLocation() + YawFwd * EyeForwardOfHeadCm + FVector(0.f, 0.f, EyeAboveHeadCm);
 	FirstPersonEye = bFirstPersonEyeValid ? FMath::VInterpTo(FirstPersonEye, Target, DeltaSeconds, FirstPersonEyeFollowSpeed) : Target;
 	bFirstPersonEyeValid = true;
 	FirstPersonCamera->SetWorldLocation(FirstPersonEye);

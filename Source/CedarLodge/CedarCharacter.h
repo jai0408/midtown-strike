@@ -118,6 +118,7 @@ private:
 	void UpdateWeaponHold(float DeltaSeconds);
 	void SetHeadHidden(bool bHidden);
 	void UpdateFirstPersonEye(float DeltaSeconds);
+	FVector GetAnimatedHeadLocation() const;
 	float ProbeGroundZ(const FVector& At) const;
 	void ApplyMoveInput();
 	float ComputeAimAssistScale() const;
