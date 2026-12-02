@@ -1,7 +1,7 @@
 """Prepares the four weapon models for the phone: join, orient, decimate, scale, re-origin, export.
 
 Run: /Applications/Blender.app/Contents/MacOS/Blender -b --python Scripts/decimate_weapons.py
-Reads the raw models in the game folder (../ from the repo) and writes SourceAssets/weapons/{rifle,pistol,sniper,knife}.glb
+Reads the raw models in the workspace folder (../.. from unreal/) and writes SourceAssets/weapons/{rifle,pistol,sniper,knife}.glb
 plus weapons_manifest.json. Output axes in Blender: barrel/blade along +X, up +Z, grip at the origin, real size in metres.
 
 Orientation heuristics (the source files use arbitrary axes):
@@ -19,7 +19,7 @@ import bpy
 import mathutils
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-RAW_DIR = os.path.dirname(REPO)
+RAW_DIR = os.path.dirname(os.path.dirname(REPO))  # workspace folder that holds midtown-strike/ and the raw .glb models
 OUT_DIR = os.path.join(REPO, "SourceAssets", "weapons")
 WEAPONS = {
     # name: (source file, target triangles or None to keep, real length in metres, grip fraction from the rear)

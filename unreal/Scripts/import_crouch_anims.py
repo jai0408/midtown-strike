@@ -8,7 +8,7 @@ with aiming upper body (with pelvis-tilt compensation on spine_01).
 import os
 import unreal
 
-FBX_ROOT = "/Users/jaikeerthanchowdarybonam/Desktop/game/anim_downloads/Animations"
+FBX_ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "anim_downloads", "Animations"))
 SKELETON_PATH = "/Game/Characters/Mannequins/Meshes/SK_Mannequin"
 PREVIEW_MESH_PATH = "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple"
 UNARMED_DEST_FOLDER = "/Game/Characters/Mannequins/Anims/Unarmed/Crouch"

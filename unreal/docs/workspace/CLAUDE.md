@@ -60,5 +60,7 @@ npm run mac
   - `tools/blender/`: Blender scripts generating soldier meshes, lodge map, foliage.
   - `android/`: Android build wrapper and SDK-less APK compiler.
   - `mac/`: Mac bundle packaging scripts.
+  - `unreal/`: Unreal Engine 5.8 version (Cedar Lodge playable, Times Square next). C++ in `unreal/Source/CedarLodge`, scripts in `unreal/Scripts` (run them from `unreal/`). Heavy content is gitignored. It was the separate `cedar-lodge-ue` repo until 2026-12-02 (now archived).
+  - `anim_downloads/` (in the parent folder): animation FBX files read by the `unreal/Scripts/import_*_anims.py` scripts.
 - Parent root directory (`/Users/jaikeerthanchowdarybonam/Desktop/game`):
   - Standalone raw models: `assault rifle.glb`, `hand gun.glb`, `knife.glb`, `sniper.glb`, `nuketown_from_call_of_duty_cod_warzonecodm.glb`, `modern-tactical-soldier/`.

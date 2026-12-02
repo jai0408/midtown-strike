@@ -100,6 +100,18 @@ npm run mac
 
 *When switching between Antigravity and Claude Code, append the newest entry at the top of this list.*
 
+### Entry: 2026-12-02 (Claude Code, Unreal project moved into midtown-strike/unreal)
+- **Agent**: Claude Code
+- **Branch**: `midtown-strike` → `claude/unreal-into-monorepo` (from `claude/cod-mobile-android-game-gq536g`)
+- **Why**: the user wants all of Midtown Strike in one repo, with the Times Square map built next in Unreal.
+- **Changes**:
+  - The `cedar-lodge-ue` repo (branch `gameplay-g1`, which contains `main`) was merged into `midtown-strike/unreal/` with `git subtree add`, so its history is kept. The heavy local folders (Content, Saved, Build, Binaries, Intermediate, DerivedDataCache, SourceAssets) were moved alongside it and stay gitignored.
+  - Path fixes: `export_assets.py` reads `../src/maps`; `decimate_weapons.py` and the anim import scripts look in the workspace folder (`../..` from `unreal/`); `DefaultEngine.ini` `+StartupScripts` now points to the new path.
+  - READMEs: the repo README has a new "Unreal Engine version" section and a Layout entry; `unreal/README.md` and `unreal/docs/NEW_GAME_SETUP.md` are updated; `CLAUDE.md` layout is updated.
+  - GitHub `jai0408/cedar-lodge-ue` is archived (read-only). The old local folder `~/Desktop/game/cedar-lodge-ue/` now holds only its git history and tracked files; it can be deleted once `unreal/` is confirmed.
+- **Verification**: `npm run build` OK; `unreal/Scripts/build_cpp.sh` from the new location (see the commit message for the result).
+- **Next steps**: Times Square map in Unreal (`export_assets.py` currently exports Cedar Lodge only); install the 522abbe build on the phone; Antigravity audit of the Unreal commits.
+
 ### Entry: 2026-12-02 (Claude Code, first person fixes from phone playtest)
 - **Agent**: Claude Code (Gemini quota exhausted — not yet cross-reviewed)
 - **Branch / commit**: `gameplay-g1` — `522abbe` (pushed; all branches in `cedar-lodge-ue` and `midtown-strike` are in sync with origin)

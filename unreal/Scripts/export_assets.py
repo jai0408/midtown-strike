@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from export_env import export_environment_maps
 
 UE_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-GAME_ROOT = os.path.abspath(os.path.join(UE_ROOT, "..", "midtown-strike"))
+GAME_ROOT = os.path.abspath(os.path.join(UE_ROOT, ".."))  # midtown-strike repo root (this project lives in unreal/)
 LODGE_JS = os.path.join(GAME_ROOT, "src", "maps", "lodge_asset.js")
 FOLIAGE_JS = os.path.join(GAME_ROOT, "src", "world", "foliage_asset.js")
 OUT_DIR = os.path.join(UE_ROOT, "SourceAssets")

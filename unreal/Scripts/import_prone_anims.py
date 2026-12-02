@@ -1,6 +1,6 @@
 """Headless import + retarget of the Mixamo prone clips onto the soldier's Manny skeleton (UE 5.8).
 
-Input: ~/Desktop/game/anim_downloads/*.fbx (Mixamo, "With Skin", 30 fps, mixamorig skeleton).
+Input: <workspace>/anim_downloads/*.fbx (next to midtown-strike/) (Mixamo, "With Skin", 30 fps, mixamorig skeleton).
 Steps: import one clip with its mesh (gives the Mixamo skeleton), import the rest onto that skeleton,
 auto-build IK rigs for Mixamo and Manny, auto-map an IK retargeter, batch-retarget, then place the
 results at the drop-in paths CedarCharacter.cpp loads (Rifle/Prone and Pistol/Prone).
@@ -11,7 +11,7 @@ import os
 
 import unreal
 
-SRC_DIR = os.path.expanduser("~/Desktop/game/anim_downloads")
+SRC_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "anim_downloads"))
 STAGE = "/Game/CedarLodge/Mixamo"
 MANNY_MESH = "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple"
 ANIM_ROOT = "/Game/Characters/Mannequins/Anims"

@@ -26,8 +26,8 @@ The C++ loads clips by fixed paths under `/Game/Characters/Mannequins/Anims/`. P
 
 ## 3. Other inputs
 
-- Weapon models: `../assault rifle.glb`, `../hand gun.glb`, `../sniper.glb`, `../knife.glb` → `Blender -b --python Scripts/decimate_weapons.py`.
-- Map: generated from `../midtown-strike/src/maps/lodge_asset.js` by `Scripts/export_assets.py`. For a new map, replace that export with your own glTF + `lodge_data.json`.
+- Weapon models: `assault rifle.glb`, `hand gun.glb`, `sniper.glb`, `knife.glb` in the workspace folder (`../..` from `unreal/`) → `Blender -b --python Scripts/decimate_weapons.py`.
+- Map: generated from `../src/maps/lodge_asset.js` (this repo's web map data) by `Scripts/export_assets.py`. For a new map, replace that export with your own glTF + `lodge_data.json`.
 - Megascans foliage/surfaces are optional (Fab licence forbids redistribution; add per machine via Window → Fab).
 
 ## 4. Build order on a fresh machine
@@ -43,7 +43,7 @@ zsh Scripts/autoplay_test.sh Normal 90
 zsh Scripts/package_android.sh install
 ```
 
-Paths in some scripts assume `~/Desktop/game/` as the workspace root; adjust `FBX_ROOT` / `SRC_DIR` if you move it.
+Scripts find inputs relative to `unreal/`: the repo root is `..`, and the workspace folder (raw `.glb` models, `anim_downloads/`) is `../..`. The one absolute path is `+StartupScripts` in `Config/DefaultEngine.ini`; update it if the repo moves.
 
 ## 5. Workspace notes
 
