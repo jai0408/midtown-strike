@@ -15,6 +15,8 @@ open Build/CedarLodge.app
 
 ## How it's built
 
+Starting a new game from this code? See [docs/NEW_GAME_SETUP.md](docs/NEW_GAME_SETUP.md) for the animations and inputs a fresh clone needs.
+
 | Step | Command | Output |
 |---|---|---|
 | Export source data | `/Applications/Blender.app/Contents/MacOS/Blender -b --python Scripts/export_assets.py` | `SourceAssets/` (glTF scenery, foliage, textures, `lodge_data.json`), read from `../midtown-strike/src/maps/lodge_asset.js` (read-only) |
