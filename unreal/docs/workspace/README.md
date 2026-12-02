@@ -108,8 +108,8 @@ npm run mac
   - The `cedar-lodge-ue` repo (branch `gameplay-g1`, which contains `main`) was merged into `midtown-strike/unreal/` with `git subtree add`, so its history is kept. The heavy local folders (Content, Saved, Build, Binaries, Intermediate, DerivedDataCache, SourceAssets) were moved alongside it and stay gitignored.
   - Path fixes: `export_assets.py` reads `../src/maps`; `decimate_weapons.py` and the anim import scripts look in the workspace folder (`../..` from `unreal/`); `DefaultEngine.ini` `+StartupScripts` now points to the new path.
   - READMEs: the repo README has a new "Unreal Engine version" section and a Layout entry; `unreal/README.md` and `unreal/docs/NEW_GAME_SETUP.md` are updated; `CLAUDE.md` layout is updated.
-  - GitHub `jai0408/cedar-lodge-ue` is archived (read-only). The old local folder `~/Desktop/game/cedar-lodge-ue/` now holds only its git history and tracked files; it can be deleted once `unreal/` is confirmed.
-- **Verification**: `npm run build` OK; `unreal/Scripts/build_cpp.sh` from the new location (see the commit message for the result).
+  - PR: https://github.com/jai0408/midtown-strike/pull/12 (commits 47c4a87, e3224cf). GitHub `jai0408/cedar-lodge-ue` will be archived (read-only) once the PR is merged. The old local folder `~/Desktop/game/cedar-lodge-ue/` now holds only its git history and tracked files; it can be deleted once `unreal/` is confirmed.
+- **Verification**: `npm run build` OK; `unreal/Scripts/build_cpp.sh` from the new location → Result: Succeeded; secret scan of `unreal/` clean. Not yet run from the new path: `rebuild.sh`, autoplay, Android packaging.
 - **Next steps**: Times Square map in Unreal (`export_assets.py` currently exports Cedar Lodge only); install the 522abbe build on the phone; Antigravity audit of the Unreal commits.
 
 ### Entry: 2026-12-02 (Claude Code, first person fixes from phone playtest)
