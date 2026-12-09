@@ -26,6 +26,7 @@ godot --headless --path godot --import    # first import + class cache
 | Soldier: 25 bones, 23 clips | Decoded from `src/chars/soldier2_asset.js`, built by `tools/build_soldier2_glb.mjs`. |
 | Weapons (M4, M1911, KSR-29, knife) | `tools/blender/glb/*.glb`. Their textures are re-encoded to PNG by `tools/glb_images_to_png.py`, because Godot's JPEG decoder rejects them. |
 | Foliage meshes and textures | `unreal/SourceAssets/`, made by `unreal/Scripts/export_assets.py`. |
+| PBR scenery (buildings, terrain, hillside, mountains) and its 50 game textures | `unreal/SourceAssets/lodge_scenery.gltf` + `textures/`, styled by `scripts/map/lodge_look.gd` and `shaders/`. Each mesh is placed from `center_game` in `data/scenery_manifest.json`. |
 | Map data (heightfield, colliders, spawns, cover points, weapon grips) | Committed in `godot/data/`, so the game still loads without `unreal/`. |
 
 None of the art is Epic content. The Unreal Mannequin, template animations and Megascans are licensed for Unreal Engine only, so the Godot version doesn't use them.
@@ -84,6 +85,8 @@ After adding a script with a new `class_name`, run `godot --headless --path godo
 | `scripts/ui/hud.gd`, `touch_overlay.gd` | HUD and phone controls. |
 | `scripts/fx/fx.gd` | Tracers, muzzle flashes and impact puffs. |
 | `scripts/debug/` | Screenshot capture and the autotest. |
+
+Desktop uses the Forward+ renderer (SSAO, glow, soft shadows); Android uses the mobile renderer (`rendering_method.mobile`). The terrain and mountain shaders work on both.
 
 Units are metres, Y is up, and -Z is forward, the same as the web build's data. The Unreal C++ used centimetres, and every number was converted.
 

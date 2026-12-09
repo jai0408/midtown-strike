@@ -37,7 +37,11 @@ fs.writeFileSync(process.argv[2], Buffer.from(m[1], "base64"));
 if [[ -d "$SRC_ASSETS" ]]; then
   cp "$SRC_ASSETS/lodge_foliage.gltf" "$SRC_ASSETS/lodge_foliage.bin" "$OUT/foliage/"
   cp "$SRC_ASSETS"/textures/fol_*.png "$SRC_ASSETS"/textures/rock_*.png "$OUT/foliage/textures/" 2>/dev/null || true
-  for f in lodge_data.json cover_points.json foliage_manifest.json; do
+  # PBR scenery (buildings, terrain, hillside, mountains with UVs) and every game texture it uses
+  mkdir -p "$OUT/scenery/textures"
+  cp "$SRC_ASSETS/lodge_scenery.gltf" "$SRC_ASSETS/lodge_scenery.bin" "$OUT/scenery/"
+  cp "$SRC_ASSETS"/textures/*.png "$OUT/scenery/textures/"
+  for f in lodge_data.json cover_points.json foliage_manifest.json scenery_manifest.json; do
     cp "$SRC_ASSETS/$f" "$DATA/$f"
   done
 else

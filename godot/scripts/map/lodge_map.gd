@@ -1,12 +1,13 @@
 class_name LodgeMap
 extends Node3D
-## Cedar Lodge: visuals from lodge.glb, terrain + box colliders + foliage + spawns from data/lodge_data.json
+## Cedar Lodge: PBR visuals from assets/scenery (lodge.glb as fallback), terrain + box colliders + foliage + spawns from data/lodge_data.json
 ## (the same data the web build and the Unreal build used). Emits nav_ready once the navmesh is baked.
 
 signal nav_ready
 
 const DATA_PATH := "res://data/lodge_data.json"
 const LODGE_SCENE := "res://assets/lodge.glb"
+const SCENERY_SCENE := "res://assets/scenery/lodge_scenery.gltf"
 const FOLIAGE_SCENE := "res://assets/foliage/lodge_foliage.gltf"
 const FOLIAGE_TEX_DIR := "res://assets/foliage/textures/"
 const TREE_TRUNK_RADIUS := 0.3
@@ -85,6 +86,12 @@ func _decode_heights(h: Dictionary) -> void:
 
 
 func _build_visuals() -> void:
+	if ResourceLoader.exists(SCENERY_SCENE):
+		var scenery: Node = load(SCENERY_SCENE).instantiate()
+		add_child(scenery)
+		var changed := LodgeLook.new().apply(scenery)
+		print("LodgeMap: PBR scenery, %d surfaces styled" % changed)
+		return
 	var scene: PackedScene = load(LODGE_SCENE)
 	if scene == null:
 		push_error("LodgeMap: missing %s (run tools/godot_sync_assets.sh)" % LODGE_SCENE)
@@ -109,18 +116,24 @@ func _build_environment() -> void:
 	var sun_dir: Array = data["sun"]["dir"]
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
-	sun.light_energy = 1.25
-	sun.light_color = Color(1.0, 0.95, 0.86)
+	sun.light_energy = 2.2
+	sun.light_color = Color(1.0, 0.94, 0.84)
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 90.0
+	sun.shadow_blur = 1.5
+	sun.directional_shadow_max_distance = 120.0
+	sun.directional_shadow_split_1 = 0.08
+	sun.directional_shadow_split_2 = 0.22
+	sun.directional_shadow_split_3 = 0.5
 	add_child(sun)
 	var to_sun := Vector3(sun_dir[0], sun_dir[1], sun_dir[2]).normalized()
 	sun.look_at_from_position(Vector3.ZERO, -to_sun, Vector3.UP)
 
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.32, 0.52, 0.80)
-	sky_mat.sky_horizon_color = Color(0.72, 0.80, 0.88)
-	sky_mat.ground_horizon_color = Color(0.55, 0.60, 0.62)
+	sky_mat.sky_top_color = Color(0.22, 0.45, 0.82)
+	sky_mat.sky_horizon_color = Color(0.66, 0.78, 0.90)
+	sky_mat.ground_horizon_color = Color(0.40, 0.44, 0.42)
+	sky_mat.sky_energy_multiplier = 1.0
+	sky_mat.sun_angle_max = 20.0
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	var env := Environment.new()
@@ -128,11 +141,25 @@ func _build_environment() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 0.8
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_exposure = 1.05
+	# Forward+ only (desktop); the mobile renderer ignores these
+	env.ssao_enabled = true
+	env.ssao_radius = 1.2
+	env.ssao_intensity = 2.2
+	env.ssil_enabled = false
+	env.glow_enabled = true
+	env.glow_intensity = 0.35
+	env.glow_hdr_threshold = 1.2
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.08
+	env.adjustment_contrast = 1.04
 	env.fog_enabled = true
-	env.fog_density = 0.0009
-	env.fog_aerial_perspective = 0.6
-	env.fog_light_color = Color(0.70, 0.78, 0.86)
+	env.fog_density = 0.00035
+	env.fog_aerial_perspective = 0.35
+	env.fog_sky_affect = 0.15
+	env.fog_light_color = Color(0.66, 0.76, 0.88)
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)

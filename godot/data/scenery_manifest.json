@@ -1,0 +1,4380 @@
+{
+  "meshes": [
+    {
+      "name": "stone_cabin",
+      "material": "stone",
+      "zone": "cabin",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -37.15999984741211,
+        0.25,
+        22.764999389648438
+      ],
+      "bounds_min": [
+        -4.159999847412109,
+        -0.75,
+        -5.055000305175781
+      ],
+      "bounds_max": [
+        4.159999847412109,
+        0.75,
+        5.055000305175781
+      ],
+      "tris": 232,
+      "verts": 418
+    },
+    {
+      "name": "stone_creek",
+      "material": "stone",
+      "zone": "creek",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -37.28499984741211,
+        -0.3999999761581421,
+        0.0
+      ],
+      "bounds_min": [
+        -9.314998626708984,
+        -1.399999976158142,
+        -18.290000915527344
+      ],
+      "bounds_max": [
+        9.315000534057617,
+        1.399999976158142,
+        18.290000915527344
+      ],
+      "tris": 68,
+      "verts": 128
+    },
+    {
+      "name": "stone_greenhouse",
+      "material": "stone",
+      "zone": "greenhouse",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        38.0,
+        0.1249999850988388,
+        -10.0
+      ],
+      "bounds_min": [
+        -5.0,
+        -0.5249999761581421,
+        -3.0
+      ],
+      "bounds_max": [
+        5.0,
+        0.5249999761581421,
+        3.0
+      ],
+      "tris": 92,
+      "verts": 128
+    },
+    {
+      "name": "stone_lodge",
+      "material": "stone",
+      "zone": "lodge",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -0.47500038146972656,
+        4.949999809265137,
+        0.0
+      ],
+      "bounds_min": [
+        -10.625,
+        -5.549999713897705,
+        -6.150000095367432
+      ],
+      "bounds_max": [
+        10.625,
+        5.550000190734863,
+        6.150000095367432
+      ],
+      "tris": 644,
+      "verts": 1002
+    },
+    {
+      "name": "stone_tile_-1_-1",
+      "material": "stone",
+      "zone": "tile_-1_-1",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -13.469999313354492,
+        0.30000001192092896,
+        -15.98750114440918
+      ],
+      "bounds_min": [
+        -16.5,
+        -0.800000011920929,
+        -4.302499771118164
+      ],
+      "bounds_max": [
+        16.5,
+        0.800000011920929,
+        4.3025007247924805
+      ],
+      "tris": 56,
+      "verts": 98
+    },
+    {
+      "name": "stone_tile_-1_0",
+      "material": "stone",
+      "zone": "tile_-1_0",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -30.5,
+        0.25,
+        18.0
+      ],
+      "bounds_min": [
+        -2.529998779296875,
+        -0.75,
+        -0.29000091552734375
+      ],
+      "bounds_max": [
+        2.530000686645508,
+        0.75,
+        0.29000091552734375
+      ],
+      "tris": 18,
+      "verts": 38
+    },
+    {
+      "name": "stone_tile_0_-1",
+      "material": "stone",
+      "zone": "tile_0_-1",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        11.630000114440918,
+        0.30000001192092896,
+        -12.130000114440918
+      ],
+      "bounds_min": [
+        -14.65999984741211,
+        -0.800000011920929,
+        -8.160000801086426
+      ],
+      "bounds_max": [
+        14.660000801086426,
+        0.800000011920929,
+        8.15999984741211
+      ],
+      "tris": 90,
+      "verts": 150
+    },
+    {
+      "name": "stone_tile_0_0",
+      "material": "stone",
+      "zone": "tile_0_0",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        24.5,
+        0.25,
+        14.100000381469727
+      ],
+      "bounds_min": [
+        -2.541566848754883,
+        -0.75,
+        -0.39096736907958984
+      ],
+      "bounds_max": [
+        2.541566848754883,
+        0.75,
+        0.39096736907958984
+      ],
+      "tris": 36,
+      "verts": 56
+    },
+    {
+      "name": "stone_tile_1_-1",
+      "material": "stone",
+      "zone": "tile_1_-1",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        50.400001525878906,
+        0.25,
+        -22.0
+      ],
+      "bounds_min": [
+        -1.8451957702636719,
+        -0.75,
+        -2.204587936401367
+      ],
+      "bounds_max": [
+        1.8451919555664062,
+        0.75,
+        2.204587936401367
+      ],
+      "tris": 32,
+      "verts": 54
+    },
+    {
+      "name": "stone_toolshed",
+      "material": "stone",
+      "zone": "toolshed",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        46.50385284423828,
+        0.25,
+        -26.671131134033203
+      ],
+      "bounds_min": [
+        -2.5038528442382812,
+        -0.75,
+        -2.828868865966797
+      ],
+      "bounds_max": [
+        2.503856658935547,
+        0.75,
+        2.828866958618164
+      ],
+      "tris": 22,
+      "verts": 38
+    },
+    {
+      "name": "log_boathouse",
+      "material": "log",
+      "zone": "boathouse",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        18.0,
+        -0.19999992847442627,
+        -51.650360107421875
+      ],
+      "bounds_min": [
+        -6.199999809265137,
+        -3.4000000953674316,
+        -6.219638824462891
+      ],
+      "bounds_max": [
+        6.200000762939453,
+        3.4000000953674316,
+        6.219642639160156
+      ],
+      "tris": 738,
+      "verts": 876
+    },
+    {
+      "name": "log_cabin",
+      "material": "log",
+      "zone": "cabin",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -37.54499816894531,
+        1.8317984342575073,
+        25.61102867126465
+      ],
+      "bounds_min": [
+        -5.255001068115234,
+        -2.2615773677825928,
+        -4.788970947265625
+      ],
+      "bounds_max": [
+        5.254997253417969,
+        2.2615771293640137,
+        4.788970947265625
+      ],
+      "tris": 2098,
+      "verts": 2670
+    },
+    {
+      "name": "log_creek",
+      "material": "log",
+      "zone": "creek",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -40.707374572753906,
+        0.3654613494873047,
+        -4.462380409240723
+      ],
+      "bounds_min": [
+        -14.207374572753906,
+        -1.8254613876342773,
+        -34.86238098144531
+      ],
+      "bounds_max": [
+        14.207374572753906,
+        1.8254613876342773,
+        34.86238098144531
+      ],
+      "tris": 969,
+      "verts": 1310
+    },
+    {
+      "name": "log_dock",
+      "material": "log",
+      "zone": "dock",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -18.799999237060547,
+        -0.8485268950462341,
+        -52.215309143066406
+      ],
+      "bounds_min": [
+        -2.5,
+        -2.5514731407165527,
+        -9.345314025878906
+      ],
+      "bounds_max": [
+        2.5,
+        2.5514731407165527,
+        9.34531021118164
+      ],
+      "tris": 614,
+      "verts": 756
+    },
+    {
+      "name": "log_garden",
+      "material": "log",
+      "zone": "garden",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        40.05292892456055,
+        0.9749999642372131,
+        12.515539169311523
+      ],
+      "bounds_min": [
+        -10.152929306030273,
+        -1.0749999284744263,
+        -9.575538635253906
+      ],
+      "bounds_max": [
+        10.15292739868164,
+        1.0750000476837158,
+        9.575538635253906
+      ],
+      "tris": 381,
+      "verts": 736
+    },
+    {
+      "name": "log_greenhouse",
+      "material": "log",
+      "zone": "greenhouse",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        38.45000076293945,
+        0.4699999988079071,
+        -10.0
+      ],
+      "bounds_min": [
+        -3.8899993896484375,
+        -0.32999998331069946,
+        -2.6000003814697266
+      ],
+      "bounds_max": [
+        3.8899993896484375,
+        0.33000001311302185,
+        2.5999999046325684
+      ],
+      "tris": 200,
+      "verts": 400
+    },
+    {
+      "name": "log_lodge",
+      "material": "log",
+      "zone": "lodge",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        0.0853123664855957,
+        4.364058971405029,
+        1.2552566528320312
+      ],
+      "bounds_min": [
+        -12.952812194824219,
+        -4.371086597442627,
+        -11.3377685546875
+      ],
+      "bounds_max": [
+        12.952812194824219,
+        4.371086597442627,
+        11.3377685546875
+      ],
+      "tris": 7117,
+      "verts": 9338
+    },
+    {
+      "name": "log_parking",
+      "material": "log",
+      "zone": "parking",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        8.647587776184082,
+        4.256161689758301,
+        51.56591033935547
+      ],
+      "bounds_min": [
+        -18.722412109375,
+        -4.656161785125732,
+        -13.725910186767578
+      ],
+      "bounds_max": [
+        18.722412109375,
+        4.656161308288574,
+        13.725914001464844
+      ],
+      "tris": 1094,
+      "verts": 1238
+    },
+    {
+      "name": "log_tile_-1_-1",
+      "material": "log",
+      "zone": "tile_-1_-1",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -14.708744049072266,
+        1.1053913831710815,
+        -7.691256046295166
+      ],
+      "bounds_min": [
+        -11.791255950927734,
+        -1.100000023841858,
+        -2.3912558555603027
+      ],
+      "bounds_max": [
+        11.791255950927734,
+        1.100000023841858,
+        2.3912558555603027
+      ],
+      "tris": 21,
+      "verts": 34
+    },
+    {
+      "name": "log_tile_-1_0",
+      "material": "log",
+      "zone": "tile_-1_0",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -25.00878143310547,
+        1.2255903482437134,
+        10.0
+      ],
+      "bounds_min": [
+        -5.078779220581055,
+        -1.2346675395965576,
+        -4.060621738433838
+      ],
+      "bounds_max": [
+        5.0787811279296875,
+        1.2346676588058472,
+        4.060622215270996
+      ],
+      "tris": 61,
+      "verts": 81
+    },
+    {
+      "name": "log_tile_-1_1",
+      "material": "log",
+      "zone": "tile_-1_1",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -39.622642517089844,
+        0.4022931456565857,
+        63.12335968017578
+      ],
+      "bounds_min": [
+        -0.4793281555175781,
+        -0.5066995620727539,
+        -0.47933197021484375
+      ],
+      "bounds_max": [
+        0.47933197021484375,
+        0.5066996216773987,
+        0.4793281555175781
+      ],
+      "tris": 31,
+      "verts": 36
+    },
+    {
+      "name": "log_tile_-2_1",
+      "material": "log",
+      "zone": "tile_-2_1",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -45.373939514160156,
+        0.38111448287963867,
+        57.3959846496582
+      ],
+      "bounds_min": [
+        -5.4317474365234375,
+        -0.4989425837993622,
+        -6.066310882568359
+      ],
+      "bounds_max": [
+        5.4317474365234375,
+        0.49894261360168457,
+        6.066310882568359
+      ],
+      "tris": 169,
+      "verts": 227
+    },
+    {
+      "name": "log_tile_0_-1",
+      "material": "log",
+      "zone": "tile_0_-1",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        14.5,
+        3.6539292335510254,
+        -23.549999237060547
+      ],
+      "bounds_min": [
+        -6.659999847412109,
+        -5.4539289474487305,
+        -16.450000762939453
+      ],
+      "bounds_max": [
+        6.659999847412109,
+        5.453929424285889,
+        16.44999885559082
+      ],
+      "tris": 313,
+      "verts": 402
+    },
+    {
+      "name": "log_tile_0_-2",
+      "material": "log",
+      "zone": "tile_0_-2",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        17.954999923706055,
+        0.03837478160858154,
+        -41.28464126586914
+      ],
+      "bounds_min": [
+        -1.1749992370605469,
+        -1.8383747339248657,
+        -1.2846412658691406
+      ],
+      "bounds_max": [
+        1.1749992370605469,
+        1.8383747339248657,
+        1.2846412658691406
+      ],
+      "tris": 96,
+      "verts": 120
+    },
+    {
+      "name": "log_tile_0_0",
+      "material": "log",
+      "zone": "tile_0_0",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        22.045000076293945,
+        4.535430431365967,
+        14.950310707092285
+      ],
+      "bounds_min": [
+        -2.114999771118164,
+        -4.649999618530273,
+        -1.1103105545043945
+      ],
+      "bounds_max": [
+        2.114999771118164,
+        4.650000095367432,
+        1.1103105545043945
+      ],
+      "tris": 56,
+      "verts": 64
+    },
+    {
+      "name": "log_tile_1_0",
+      "material": "log",
+      "zone": "tile_1_0",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        48.02727508544922,
+        0.4164113700389862,
+        20.822778701782227
+      ],
+      "bounds_min": [
+        -2.484203338623047,
+        -0.38202613592147827,
+        -1.2682991027832031
+      ],
+      "bounds_max": [
+        2.4842071533203125,
+        0.38202616572380066,
+        1.2682991027832031
+      ],
+      "tris": 27,
+      "verts": 43
+    },
+    {
+      "name": "log_tile_1_1",
+      "material": "log",
+      "zone": "tile_1_1",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        47.180946350097656,
+        0.18424467742443085,
+        54.84204864501953
+      ],
+      "bounds_min": [
+        -6.982341766357422,
+        -0.5155660510063171,
+        -6.539699554443359
+      ],
+      "bounds_max": [
+        6.982341766357422,
+        0.5155660510063171,
+        6.539703369140625
+      ],
+      "tris": 236,
+      "verts": 318
+    },
+    {
+      "name": "log_toolshed",
+      "material": "log",
+      "zone": "toolshed",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        46.0,
+        0.4818739891052246,
+        -25.200000762939453
+      ],
+      "bounds_min": [
+        -0.8675003051757812,
+        -0.2881259620189667,
+        -0.8999996185302734
+      ],
+      "bounds_max": [
+        0.8675003051757812,
+        0.28812599182128906,
+        0.9000015258789062
+      ],
+      "tris": 620,
+      "verts": 760
+    },
+    {
+      "name": "log_woodshed",
+      "material": "log",
+      "zone": "woodshed",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        36.0,
+        1.1467787027359009,
+        50.193302154541016
+      ],
+      "bounds_min": [
+        -3.0,
+        -1.2532213926315308,
+        -1.2933006286621094
+      ],
+      "bounds_max": [
+        3.0,
+        1.2532213926315308,
+        1.2933006286621094
+      ],
+      "tris": 2032,
+      "verts": 2468
+    },
+    {
+      "name": "endgrain_boathouse",
+      "material": "endgrain",
+      "zone": "boathouse",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        22.899999618530273,
+        -1.2016111612319946,
+        -50.542449951171875
+      ],
+      "bounds_min": [
+        -0.5964889526367188,
+        -0.770611047744751,
+        -2.9389419555664062
+      ],
+      "bounds_max": [
+        0.5964889526367188,
+        0.7706111669540405,
+        2.9389381408691406
+      ],
+      "tris": 270,
+      "verts": 540
+    },
+    {
+      "name": "endgrain_cabin",
+      "material": "endgrain",
+      "zone": "cabin",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -38.0,
+        2.3815505504608154,
+        25.0
+      ],
+      "bounds_min": [
+        -3.3199996948242188,
+        -1.5902881622314453,
+        -2.8199996948242188
+      ],
+      "bounds_max": [
+        3.3199996948242188,
+        1.5902881622314453,
+        2.8199996948242188
+      ],
+      "tris": 384,
+      "verts": 448
+    },
+    {
+      "name": "endgrain_creek",
+      "material": "endgrain",
+      "zone": "creek",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -42.165924072265625,
+        0.8731415867805481,
+        -10.034820556640625
+      ],
+      "bounds_min": [
+        -12.748825073242188,
+        -0.9760634303092957,
+        -29.06104278564453
+      ],
+      "bounds_max": [
+        12.748823165893555,
+        0.9760634303092957,
+        29.06104278564453
+      ],
+      "tris": 142,
+      "verts": 227
+    },
+    {
+      "name": "endgrain_dock",
+      "material": "endgrain",
+      "zone": "dock",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -19.5,
+        -1.8368887901306152,
+        -56.0
+      ],
+      "bounds_min": [
+        -0.4653186798095703,
+        -0.35199999809265137,
+        -0.4653205871582031
+      ],
+      "bounds_max": [
+        0.4653186798095703,
+        0.35199999809265137,
+        0.4653205871582031
+      ],
+      "tris": 90,
+      "verts": 180
+    },
+    {
+      "name": "endgrain_garden",
+      "material": "endgrain",
+      "zone": "garden",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        49.99700164794922,
+        1.0520000457763672,
+        14.223648071289062
+      ],
+      "bounds_min": [
+        -0.46900177001953125,
+        -0.9020000696182251,
+        -6.695648193359375
+      ],
+      "bounds_max": [
+        0.4689979553222656,
+        0.9019999504089355,
+        6.695648193359375
+      ],
+      "tris": 72,
+      "verts": 150
+    },
+    {
+      "name": "endgrain_lodge",
+      "material": "endgrain",
+      "zone": "lodge",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        0.0,
+        4.862524032592773,
+        0.0
+      ],
+      "bounds_min": [
+        -11.350000381469727,
+        -3.8726210594177246,
+        -6.320000171661377
+      ],
+      "bounds_max": [
+        11.350000381469727,
+        3.872621536254883,
+        6.320000171661377
+      ],
+      "tris": 1060,
+      "verts": 1236
+    },
+    {
+      "name": "endgrain_parking",
+      "material": "endgrain",
+      "zone": "parking",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        3.985929012298584,
+        1.228845238685608,
+        54.361915588378906
+      ],
+      "bounds_min": [
+        -18.604475021362305,
+        -1.375154733657837,
+        -10.918277740478516
+      ],
+      "bounds_max": [
+        18.604475021362305,
+        1.3751548528671265,
+        10.91827392578125
+      ],
+      "tris": 866,
+      "verts": 1625
+    },
+    {
+      "name": "endgrain_tile_-1_-1",
+      "material": "endgrain",
+      "zone": "tile_-1_-1",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -6.045181751251221,
+        0.8402611017227173,
+        -27.094446182250977
+      ],
+      "bounds_min": [
+        -6.511181354522705,
+        -0.9020000100135803,
+        -3.377553939819336
+      ],
+      "bounds_max": [
+        6.511181831359863,
+        0.9019999504089355,
+        3.377553939819336
+      ],
+      "tris": 275,
+      "verts": 553
+    },
+    {
+      "name": "endgrain_tile_-1_0",
+      "material": "endgrain",
+      "zone": "tile_-1_0",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -29.595008850097656,
+        0.9472050666809082,
+        4.3512396812438965
+      ],
+      "bounds_min": [
+        -0.9878902435302734,
+        -0.9020000100135803,
+        -0.9416439533233643
+      ],
+      "bounds_max": [
+        0.9878921508789062,
+        0.9019999504089355,
+        0.9416437149047852
+      ],
+      "tris": 160,
+      "verts": 326
+    },
+    {
+      "name": "endgrain_tile_-1_1",
+      "material": "endgrain",
+      "zone": "tile_-1_1",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -39.622642517089844,
+        0.9089927673339844,
+        63.12335968017578
+      ],
+      "bounds_min": [
+        -0.26203155517578125,
+        0.0,
+        -0.2620353698730469
+      ],
+      "bounds_max": [
+        0.2620353698730469,
+        0.0,
+        0.26203155517578125
+      ],
+      "tris": 8,
+      "verts": 9
+    },
+    {
+      "name": "endgrain_tile_-2_1",
+      "material": "endgrain",
+      "zone": "tile_-2_1",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -45.85429382324219,
+        0.46323588490486145,
+        55.33052062988281
+      ],
+      "bounds_min": [
+        -4.742622375488281,
+        -0.4168212115764618,
+        -3.8466529846191406
+      ],
+      "bounds_max": [
+        4.742626190185547,
+        0.4168212115764618,
+        3.8466529846191406
+      ],
+      "tris": 56,
+      "verts": 63
+    },
+    {
+      "name": "endgrain_tile_0_-1",
+      "material": "endgrain",
+      "zone": "tile_0_-1",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        19.06220245361328,
+        0.8460015654563904,
+        -24.190797805786133
+      ],
+      "bounds_min": [
+        -19.528202056884766,
+        -0.9032877683639526,
+        -6.28120231628418
+      ],
+      "bounds_max": [
+        19.528202056884766,
+        0.9032878279685974,
+        6.28120231628418
+      ],
+      "tris": 365,
+      "verts": 733
+    },
+    {
+      "name": "endgrain_tile_0_0",
+      "material": "endgrain",
+      "zone": "tile_0_0",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        25.11825942993164,
+        1.0128271579742432,
+        3.2317399978637695
+      ],
+      "bounds_min": [
+        -1.1746234893798828,
+        -0.9077271223068237,
+        -0.8246233463287354
+      ],
+      "bounds_max": [
+        1.1746234893798828,
+        0.9077272415161133,
+        0.8246235847473145
+      ],
+      "tris": 230,
+      "verts": 460
+    },
+    {
+      "name": "endgrain_tile_1_-1",
+      "material": "endgrain",
+      "zone": "tile_1_-1",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        52.5,
+        1.2381916046142578,
+        -14.0
+      ],
+      "bounds_min": [
+        -0.5715065002441406,
+        -1.0019999742507935,
+        -0.5715055465698242
+      ],
+      "bounds_max": [
+        0.5715065002441406,
+        1.002000093460083,
+        0.5715055465698242
+      ],
+      "tris": 140,
+      "verts": 280
+    },
+    {
+      "name": "endgrain_tile_1_0",
+      "material": "endgrain",
+      "zone": "tile_1_0",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        45.949668884277344,
+        1.0406135320663452,
+        15.550328254699707
+      ],
+      "bounds_min": [
+        -4.522327423095703,
+        -0.9133865237236023,
+        -8.02232837677002
+      ],
+      "bounds_max": [
+        4.522331237792969,
+        0.9133864641189575,
+        8.02232837677002
+      ],
+      "tris": 182,
+      "verts": 352
+    },
+    {
+      "name": "endgrain_tile_1_1",
+      "material": "endgrain",
+      "zone": "tile_1_1",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        47.214447021484375,
+        0.2623998522758484,
+        54.84204864501953
+      ],
+      "bounds_min": [
+        -6.758800506591797,
+        -0.4374108612537384,
+        -6.539699554443359
+      ],
+      "bounds_max": [
+        6.758796691894531,
+        0.4374108910560608,
+        6.539703369140625
+      ],
+      "tris": 80,
+      "verts": 90
+    },
+    {
+      "name": "paint_boathouse",
+      "material": "paint",
+      "zone": "boathouse",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        18.0,
+        2.776951313018799,
+        -51.0
+      ],
+      "bounds_min": [
+        -6.699999809265137,
+        -2.776951313018799,
+        -5.700000762939453
+      ],
+      "bounds_max": [
+        6.700000762939453,
+        2.776951313018799,
+        5.700000762939453
+      ],
+      "tris": 188,
+      "verts": 376
+    },
+    {
+      "name": "paint_cabin",
+      "material": "paint",
+      "zone": "cabin",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -38.0,
+        2.2966878414154053,
+        24.325000762939453
+      ],
+      "bounds_min": [
+        -3.75,
+        -2.0466878414154053,
+        -3.9250011444091797
+      ],
+      "bounds_max": [
+        3.75,
+        2.0466878414154053,
+        3.924999237060547
+      ],
+      "tris": 454,
+      "verts": 908
+    },
+    {
+      "name": "paint_creek",
+      "material": "paint",
+      "zone": "creek",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -30.046173095703125,
+        0.8306715488433838,
+        -16.767730712890625
+      ],
+      "bounds_min": [
+        -0.5084724426269531,
+        -1.190251111984253,
+        -28.970901489257812
+      ],
+      "bounds_max": [
+        0.5084743499755859,
+        1.190251111984253,
+        28.970901489257812
+      ],
+      "tris": 60,
+      "verts": 132
+    },
+    {
+      "name": "paint_dock",
+      "material": "paint",
+      "zone": "dock",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -20.0,
+        0.5934176445007324,
+        -53.25
+      ],
+      "bounds_min": [
+        -0.9400005340576172,
+        -1.139528751373291,
+        -8.389999389648438
+      ],
+      "bounds_max": [
+        0.9400005340576172,
+        1.1395286321640015,
+        8.389999389648438
+      ],
+      "tris": 140,
+      "verts": 280
+    },
+    {
+      "name": "paint_greenhouse",
+      "material": "paint",
+      "zone": "greenhouse",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        38.0,
+        2.3073039054870605,
+        -10.0
+      ],
+      "bounds_min": [
+        -5.029998779296875,
+        -2.207304000854492,
+        -3.0299997329711914
+      ],
+      "bounds_max": [
+        5.029998779296875,
+        2.207304000854492,
+        3.0300002098083496
+      ],
+      "tris": 1348,
+      "verts": 2024
+    },
+    {
+      "name": "paint_lodge",
+      "material": "paint",
+      "zone": "lodge",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        0.0,
+        5.574999809265137,
+        1.3577518463134766
+      ],
+      "bounds_min": [
+        -12.140000343322754,
+        -5.574999809265137,
+        -11.406123161315918
+      ],
+      "bounds_max": [
+        12.140000343322754,
+        5.574999809265137,
+        11.406123161315918
+      ],
+      "tris": 3589,
+      "verts": 6523
+    },
+    {
+      "name": "paint_parking",
+      "material": "paint",
+      "zone": "parking",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -0.2895231246948242,
+        0.9549999833106995,
+        51.408809661865234
+      ],
+      "bounds_min": [
+        -3.870476722717285,
+        -1.0549999475479126,
+        -11.151191711425781
+      ],
+      "bounds_max": [
+        3.870476722717285,
+        1.0550000667572021,
+        11.151191711425781
+      ],
+      "tris": 292,
+      "verts": 406
+    },
+    {
+      "name": "paint_tile_-1_-1",
+      "material": "paint",
+      "zone": "tile_-1_-1",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -2.426130771636963,
+        1.7653913497924805,
+        -10.060331344604492
+      ],
+      "bounds_min": [
+        -0.2695183753967285,
+        -0.3500000238418579,
+        -0.05757427215576172
+      ],
+      "bounds_max": [
+        0.2695181369781494,
+        0.34999990463256836,
+        0.05757427215576172
+      ],
+      "tris": 10,
+      "verts": 22
+    },
+    {
+      "name": "paint_tile_-1_-2",
+      "material": "paint",
+      "zone": "tile_-1_-2",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -18.2023983001709,
+        -0.0893288403749466,
+        -44.264949798583984
+      ],
+      "bounds_min": [
+        -11.970928192138672,
+        -0.27025073766708374,
+        -2.003582000732422
+      ],
+      "bounds_max": [
+        11.970929145812988,
+        0.27025073766708374,
+        2.003582000732422
+      ],
+      "tris": 72,
+      "verts": 144
+    },
+    {
+      "name": "paint_tile_-1_0",
+      "material": "paint",
+      "zone": "tile_-1_0",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -25.177404403686523,
+        1.9455903768539429,
+        10.0
+      ],
+      "bounds_min": [
+        -5.317403793334961,
+        -0.5446676015853882,
+        -4.139999866485596
+      ],
+      "bounds_max": [
+        5.317403793334961,
+        0.5446676015853882,
+        4.140000343322754
+      ],
+      "tris": 166,
+      "verts": 346
+    },
+    {
+      "name": "paint_tile_0_-2",
+      "material": "paint",
+      "zone": "tile_0_-2",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        10.131597518920898,
+        0.6474628448486328,
+        -43.414039611816406
+      ],
+      "bounds_min": [
+        -6.858403205871582,
+        -1.2592867612838745,
+        -2.554035186767578
+      ],
+      "bounds_max": [
+        6.858402252197266,
+        1.2592867612838745,
+        2.5540390014648438
+      ],
+      "tris": 118,
+      "verts": 236
+    },
+    {
+      "name": "paint_tile_0_0",
+      "material": "paint",
+      "zone": "tile_0_0",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        20.0,
+        2.41027569770813,
+        16.0
+      ],
+      "bounds_min": [
+        -0.1399993896484375,
+        -0.19499993324279785,
+        -0.1400003433227539
+      ],
+      "bounds_max": [
+        0.1399993896484375,
+        0.19499993324279785,
+        0.1399993896484375
+      ],
+      "tris": 70,
+      "verts": 140
+    },
+    {
+      "name": "paint_tile_1_0",
+      "material": "paint",
+      "zone": "tile_1_0",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        46.09611129760742,
+        1.7100000381469727,
+        25.705406188964844
+      ],
+      "bounds_min": [
+        -2.1919097900390625,
+        -1.1100000143051147,
+        -1.3696880340576172
+      ],
+      "bounds_max": [
+        2.1919097900390625,
+        1.1099998950958252,
+        1.36968994140625
+      ],
+      "tris": 1248,
+      "verts": 854
+    },
+    {
+      "name": "paint_toolshed",
+      "material": "paint",
+      "zone": "toolshed",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        46.0,
+        1.6762499809265137,
+        -28.007415771484375
+      ],
+      "bounds_min": [
+        -2.3499984741210938,
+        -1.4762499332427979,
+        -1.8574180603027344
+      ],
+      "bounds_max": [
+        2.3499984741210938,
+        1.4762499332427979,
+        1.8574161529541016
+      ],
+      "tris": 42,
+      "verts": 84
+    },
+    {
+      "name": "paint_woodshed",
+      "material": "paint",
+      "zone": "woodshed",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        36.0,
+        2.4004387855529785,
+        49.99339294433594
+      ],
+      "bounds_min": [
+        -3.4000015258789062,
+        -0.30289483070373535,
+        -1.9066085815429688
+      ],
+      "bounds_max": [
+        3.4000015258789062,
+        0.30289459228515625,
+        1.9066085815429688
+      ],
+      "tris": 8,
+      "verts": 16
+    },
+    {
+      "name": "planks_boathouse",
+      "material": "planks",
+      "zone": "boathouse",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        18.0,
+        1.7908401489257812,
+        -51.67555618286133
+      ],
+      "bounds_min": [
+        -6.699999809265137,
+        -3.7630624771118164,
+        -6.324443817138672
+      ],
+      "bounds_max": [
+        6.700000762939453,
+        3.7630624771118164,
+        6.324443817138672
+      ],
+      "tris": 1248,
+      "verts": 2418
+    },
+    {
+      "name": "planks_cabin",
+      "material": "planks",
+      "zone": "cabin",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -38.0,
+        2.127405881881714,
+        24.084999084472656
+      ],
+      "bounds_min": [
+        -3.75,
+        -2.0774059295654297,
+        -4.084999084472656
+      ],
+      "bounds_max": [
+        3.75,
+        2.0774056911468506,
+        4.085000991821289
+      ],
+      "tris": 212,
+      "verts": 392
+    },
+    {
+      "name": "planks_creek",
+      "material": "planks",
+      "zone": "creek",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -37.90601348876953,
+        0.9006716012954712,
+        -10.050414085388184
+      ],
+      "bounds_min": [
+        -8.493988037109375,
+        -1.2002512216567993,
+        -34.95041275024414
+      ],
+      "bounds_max": [
+        8.49399185180664,
+        1.2002512216567993,
+        34.95041275024414
+      ],
+      "tris": 1227,
+      "verts": 2469
+    },
+    {
+      "name": "planks_dock",
+      "material": "planks",
+      "zone": "dock",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -18.700000762939453,
+        -0.8594443798065186,
+        -52.0
+      ],
+      "bounds_min": [
+        -2.5,
+        -1.329444408416748,
+        -10.0
+      ],
+      "bounds_max": [
+        2.5,
+        1.329444408416748,
+        10.0
+      ],
+      "tris": 396,
+      "verts": 768
+    },
+    {
+      "name": "planks_garden",
+      "material": "planks",
+      "zone": "garden",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        40.20800018310547,
+        1.024999976158142,
+        12.241281509399414
+      ],
+      "bounds_min": [
+        -10.257999420166016,
+        -0.9249999523162842,
+        -9.271281242370605
+      ],
+      "bounds_max": [
+        10.257999420166016,
+        0.9250000715255737,
+        9.271282196044922
+      ],
+      "tris": 2663,
+      "verts": 5385
+    },
+    {
+      "name": "planks_greenhouse",
+      "material": "planks",
+      "zone": "greenhouse",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        38.5,
+        0.5149999856948853,
+        -10.0
+      ],
+      "bounds_min": [
+        -4.0,
+        -0.3649999797344208,
+        -2.6499996185302734
+      ],
+      "bounds_max": [
+        4.0,
+        0.36500000953674316,
+        2.6500000953674316
+      ],
+      "tris": 22,
+      "verts": 44
+    },
+    {
+      "name": "planks_lodge",
+      "material": "planks",
+      "zone": "lodge",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        0.5,
+        4.306833744049072,
+        1.315340518951416
+      ],
+      "bounds_min": [
+        -11.5,
+        -4.506833553314209,
+        -11.483545303344727
+      ],
+      "bounds_max": [
+        11.5,
+        4.506833553314209,
+        11.483545303344727
+      ],
+      "tris": 3796,
+      "verts": 7318
+    },
+    {
+      "name": "planks_parking",
+      "material": "planks",
+      "zone": "parking",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        5.290727138519287,
+        4.231161594390869,
+        50.0
+      ],
+      "bounds_min": [
+        -19.909273147583008,
+        -4.3311614990234375,
+        -12.049999237060547
+      ],
+      "bounds_max": [
+        19.909273147583008,
+        4.331161975860596,
+        12.049999237060547
+      ],
+      "tris": 2932,
+      "verts": 5864
+    },
+    {
+      "name": "planks_tile_-1_-1",
+      "material": "planks",
+      "zone": "tile_-1_-1",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -6.045181751251221,
+        1.0268261432647705,
+        -20.151897430419922
+      ],
+      "bounds_min": [
+        -6.511181354522705,
+        -1.0885649919509888,
+        -10.32010269165039
+      ],
+      "bounds_max": [
+        6.511181831359863,
+        1.0885651111602783,
+        10.32010269165039
+      ],
+      "tris": 1020,
+      "verts": 2098
+    },
+    {
+      "name": "planks_tile_-1_-2",
+      "material": "planks",
+      "zone": "tile_-1_-2",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -18.327926635742188,
+        -0.17432883381843567,
+        -44.61568832397461
+      ],
+      "bounds_min": [
+        -12.094375610351562,
+        -0.12525075674057007,
+        -1.6507568359375
+      ],
+      "bounds_max": [
+        12.09437370300293,
+        0.12525074183940887,
+        1.6507568359375
+      ],
+      "tris": 69,
+      "verts": 143
+    },
+    {
+      "name": "planks_tile_-1_0",
+      "material": "planks",
+      "zone": "tile_-1_0",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -24.834535598754883,
+        1.0730639696121216,
+        7.8173370361328125
+      ],
+      "bounds_min": [
+        -5.753442764282227,
+        -1.027858853340149,
+        -4.407741546630859
+      ],
+      "bounds_max": [
+        5.753442764282227,
+        1.027858853340149,
+        4.407741546630859
+      ],
+      "tris": 678,
+      "verts": 1426
+    },
+    {
+      "name": "planks_tile_0_-1",
+      "material": "planks",
+      "zone": "tile_0_-1",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        19.06220245361328,
+        4.22892951965332,
+        -24.725000381469727
+      ],
+      "bounds_min": [
+        -19.528202056884766,
+        -4.528929710388184,
+        -14.774999618530273
+      ],
+      "bounds_max": [
+        19.528202056884766,
+        4.528929710388184,
+        14.77500057220459
+      ],
+      "tris": 1364,
+      "verts": 2784
+    },
+    {
+      "name": "planks_tile_0_-2",
+      "material": "planks",
+      "zone": "tile_0_-2",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        11.238150596618652,
+        -0.27591195702552795,
+        -42.75
+      ],
+      "bounds_min": [
+        -7.961850643157959,
+        -0.27591195702552795,
+        -3.25
+      ],
+      "bounds_max": [
+        7.961850166320801,
+        0.27591195702552795,
+        3.25
+      ],
+      "tris": 52,
+      "verts": 104
+    },
+    {
+      "name": "planks_tile_0_0",
+      "material": "planks",
+      "zone": "tile_0_0",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        28.00201988220215,
+        4.4702653884887695,
+        12.02729320526123
+      ],
+      "bounds_min": [
+        -5.202020645141602,
+        -4.3651652336120605,
+        -9.620176315307617
+      ],
+      "bounds_max": [
+        5.202020645141602,
+        4.365165710449219,
+        9.620177268981934
+      ],
+      "tris": 899,
+      "verts": 1799
+    },
+    {
+      "name": "planks_tile_1_-1",
+      "material": "planks",
+      "zone": "tile_1_-1",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        50.4324836730957,
+        1.2309298515319824,
+        -7.408576965332031
+      ],
+      "bounds_min": [
+        -2.6390228271484375,
+        -1.005262017250061,
+        -7.162928581237793
+      ],
+      "bounds_max": [
+        2.6390228271484375,
+        1.0052618980407715,
+        7.162928104400635
+      ],
+      "tris": 662,
+      "verts": 1324
+    },
+    {
+      "name": "planks_tile_1_0",
+      "material": "planks",
+      "zone": "tile_1_0",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        45.949668884277344,
+        1.0500000715255737,
+        15.550328254699707
+      ],
+      "bounds_min": [
+        -4.522327423095703,
+        -0.9000000953674316,
+        -8.02232837677002
+      ],
+      "bounds_max": [
+        4.522331237792969,
+        0.8999999761581421,
+        8.02232837677002
+      ],
+      "tris": 578,
+      "verts": 1262
+    },
+    {
+      "name": "planks_toolshed",
+      "material": "planks",
+      "zone": "toolshed",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        46.0,
+        1.5518031120300293,
+        -28.014835357666016
+      ],
+      "bounds_min": [
+        -2.3499984741210938,
+        -1.5018031597137451,
+        -1.8499984741210938
+      ],
+      "bounds_max": [
+        2.3499984741210938,
+        1.5018031597137451,
+        1.8500003814697266
+      ],
+      "tris": 354,
+      "verts": 532
+    },
+    {
+      "name": "planks_woodshed",
+      "material": "planks",
+      "zone": "woodshed",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        36.0,
+        1.2521053552627563,
+        49.986785888671875
+      ],
+      "bounds_min": [
+        -3.4000015258789062,
+        -1.3521053791046143,
+        -1.9000015258789062
+      ],
+      "bounds_max": [
+        3.4000015258789062,
+        1.3521052598953247,
+        1.8999977111816406
+      ],
+      "tris": 80,
+      "verts": 112
+    },
+    {
+      "name": "glass_boathouse",
+      "material": "glass",
+      "zone": "boathouse",
+      "castShadow": false,
+      "glass": true,
+      "hasVertexColor": true,
+      "center_game": [
+        18.0,
+        1.5499999523162842,
+        -48.60499954223633
+      ],
+      "bounds_min": [
+        -5.890000343322754,
+        -0.5499999523162842,
+        -2.4949989318847656
+      ],
+      "bounds_max": [
+        5.8899993896484375,
+        0.5499999523162842,
+        2.4949989318847656
+      ],
+      "tris": 8,
+      "verts": 16
+    },
+    {
+      "name": "glass_cabin",
+      "material": "glass",
+      "zone": "cabin",
+      "castShadow": false,
+      "glass": true,
+      "hasVertexColor": true,
+      "center_game": [
+        -38.0,
+        1.725000023841858,
+        25.0
+      ],
+      "bounds_min": [
+        -2.7750015258789062,
+        -0.5249999761581421,
+        -2.2749996185302734
+      ],
+      "bounds_max": [
+        2.7750015258789062,
+        0.5249999761581421,
+        2.2749996185302734
+      ],
+      "tris": 10,
+      "verts": 20
+    },
+    {
+      "name": "glass_greenhouse",
+      "material": "glass",
+      "zone": "greenhouse",
+      "castShadow": false,
+      "glass": true,
+      "hasVertexColor": true,
+      "center_game": [
+        38.0,
+        2.5623040199279785,
+        -10.0
+      ],
+      "bounds_min": [
+        -5.0,
+        -1.9123040437698364,
+        -3.0
+      ],
+      "bounds_max": [
+        5.0,
+        1.9123039245605469,
+        3.0
+      ],
+      "tris": 84,
+      "verts": 170
+    },
+    {
+      "name": "glass_lodge",
+      "material": "glass",
+      "zone": "lodge",
+      "castShadow": false,
+      "glass": true,
+      "hasVertexColor": true,
+      "center_game": [
+        0.0,
+        3.049999952316284,
+        0.0
+      ],
+      "bounds_min": [
+        -9.75,
+        -2.1500000953674316,
+        -5.75
+      ],
+      "bounds_max": [
+        9.75,
+        2.1499998569488525,
+        5.75
+      ],
+      "tris": 48,
+      "verts": 96
+    },
+    {
+      "name": "glass_parking",
+      "material": "glass",
+      "zone": "parking",
+      "castShadow": false,
+      "glass": true,
+      "hasVertexColor": true,
+      "center_game": [
+        3.707838296890259,
+        0.6121182441711426,
+        50.900794982910156
+      ],
+      "bounds_min": [
+        -9.331171035766602,
+        -0.19988173246383667,
+        -1.7702102661132812
+      ],
+      "bounds_max": [
+        9.331171035766602,
+        0.19988173246383667,
+        1.7702064514160156
+      ],
+      "tris": 528,
+      "verts": 364
+    },
+    {
+      "name": "glass_tile_1_0",
+      "material": "glass",
+      "zone": "tile_1_0",
+      "castShadow": false,
+      "glass": true,
+      "hasVertexColor": true,
+      "center_game": [
+        44.158203125,
+        1.2999999523162842,
+        26.670360565185547
+      ],
+      "bounds_min": [
+        -0.21504592895507812,
+        -0.07199990749359131,
+        -0.5514888763427734
+      ],
+      "bounds_max": [
+        0.21504592895507812,
+        0.07200002670288086,
+        0.5514869689941406
+      ],
+      "tris": 192,
+      "verts": 132
+    },
+    {
+      "name": "glass_toolshed",
+      "material": "glass",
+      "zone": "toolshed",
+      "castShadow": false,
+      "glass": true,
+      "hasVertexColor": true,
+      "center_game": [
+        46.0,
+        1.600000023841858,
+        -29.399999618530273
+      ],
+      "bounds_min": [
+        -0.40000152587890625,
+        -0.3999999761581421,
+        0.0
+      ],
+      "bounds_max": [
+        0.40000152587890625,
+        0.3999999761581421,
+        0.0
+      ],
+      "tris": 2,
+      "verts": 4
+    },
+    {
+      "name": "metal_boathouse",
+      "material": "metal",
+      "zone": "boathouse",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        18.0,
+        1.9899513721466064,
+        -51.0
+      ],
+      "bounds_min": [
+        -6.699999809265137,
+        -3.5639514923095703,
+        -5.786293029785156
+      ],
+      "bounds_max": [
+        6.700000762939453,
+        3.563951253890991,
+        5.786293029785156
+      ],
+      "tris": 364,
+      "verts": 512
+    },
+    {
+      "name": "metal_cabin",
+      "material": "metal",
+      "zone": "cabin",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -38.0,
+        2.5199999809265137,
+        25.0
+      ],
+      "bounds_min": [
+        -3.75,
+        -2.2300000190734863,
+        -3.336292266845703
+      ],
+      "bounds_max": [
+        3.75,
+        2.2300000190734863,
+        3.336292266845703
+      ],
+      "tris": 120,
+      "verts": 172
+    },
+    {
+      "name": "metal_creek",
+      "material": "metal",
+      "zone": "creek",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -30.408884048461914,
+        1.3617050647735596,
+        4.1264824867248535
+      ],
+      "bounds_min": [
+        -0.18902587890625,
+        -0.4884999990463257,
+        -0.47142672538757324
+      ],
+      "bounds_max": [
+        0.18902587890625,
+        0.4884999990463257,
+        0.47142696380615234
+      ],
+      "tris": 40,
+      "verts": 80
+    },
+    {
+      "name": "metal_dock",
+      "material": "metal",
+      "zone": "dock",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -19.957088470458984,
+        -1.5436112880706787,
+        -54.792911529541016
+      ],
+      "bounds_min": [
+        -0.9299106597900391,
+        -0.45749998092651367,
+        -1.6799125671386719
+      ],
+      "bounds_max": [
+        0.9299125671386719,
+        0.4575001001358032,
+        1.6799125671386719
+      ],
+      "tris": 280,
+      "verts": 340
+    },
+    {
+      "name": "metal_garden",
+      "material": "metal",
+      "zone": "garden",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        49.571998596191406,
+        1.4665000438690186,
+        8.0
+      ],
+      "bounds_min": [
+        -0.049999237060546875,
+        -0.48850005865097046,
+        -0.4780001640319824
+      ],
+      "bounds_max": [
+        0.0500030517578125,
+        0.4884999990463257,
+        0.4779996871948242
+      ],
+      "tris": 40,
+      "verts": 80
+    },
+    {
+      "name": "metal_lodge",
+      "material": "metal",
+      "zone": "lodge",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        0.0,
+        2.786149263381958,
+        0.0
+      ],
+      "bounds_min": [
+        -11.0,
+        -2.736149311065674,
+        -7.088971138000488
+      ],
+      "bounds_max": [
+        11.0,
+        2.7361490726470947,
+        7.088971138000488
+      ],
+      "tris": 634,
+      "verts": 638
+    },
+    {
+      "name": "metal_parking",
+      "material": "metal",
+      "zone": "parking",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        5.1927947998046875,
+        4.287139415740967,
+        49.99999237060547
+      ],
+      "bounds_min": [
+        -19.819204330444336,
+        -4.387139320373535,
+        -12.00115966796875
+      ],
+      "bounds_max": [
+        19.819204330444336,
+        4.387139797210693,
+        12.001163482666016
+      ],
+      "tris": 1546,
+      "verts": 2212
+    },
+    {
+      "name": "metal_tile_-1_-1",
+      "material": "metal",
+      "zone": "tile_-1_-1",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -6.470717906951904,
+        0.8368847966194153,
+        -27.093299865722656
+      ],
+      "bounds_min": [
+        -6.09271764755249,
+        -0.9063762426376343,
+        -3.3847007751464844
+      ],
+      "bounds_max": [
+        6.092718124389648,
+        0.906376302242279,
+        3.3846988677978516
+      ],
+      "tris": 380,
+      "verts": 540
+    },
+    {
+      "name": "metal_tile_-1_0",
+      "material": "metal",
+      "zone": "tile_-1_0",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -28.996906280517578,
+        0.9540882110595703,
+        4.096906661987305
+      ],
+      "bounds_min": [
+        -0.8044071197509766,
+        -0.8961168527603149,
+        -1.20440673828125
+      ],
+      "bounds_max": [
+        0.8044071197509766,
+        0.8961168527603149,
+        1.2044062614440918
+      ],
+      "tris": 320,
+      "verts": 420
+    },
+    {
+      "name": "metal_tile_0_-1",
+      "material": "metal",
+      "zone": "tile_0_-1",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        19.487953186035156,
+        4.408925533294678,
+        -15.005509376525879
+      ],
+      "bounds_min": [
+        -19.109952926635742,
+        -4.46088171005249,
+        -17.007190704345703
+      ],
+      "bounds_max": [
+        19.109954833984375,
+        4.46088171005249,
+        17.00718879699707
+      ],
+      "tris": 855,
+      "verts": 1499
+    },
+    {
+      "name": "metal_tile_0_0",
+      "material": "metal",
+      "zone": "tile_0_0",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        26.247783660888672,
+        4.522237777709961,
+        17.99986457824707
+      ],
+      "bounds_min": [
+        -5.259714126586914,
+        -4.425134181976318,
+        -20.001161575317383
+      ],
+      "bounds_max": [
+        5.259716033935547,
+        4.42513370513916,
+        20.001161575317383
+      ],
+      "tris": 879,
+      "verts": 1327
+    },
+    {
+      "name": "metal_tile_1_-1",
+      "material": "metal",
+      "zone": "tile_1_-1",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        52.5,
+        1.7026915550231934,
+        -14.0
+      ],
+      "bounds_min": [
+        -0.5780754089355469,
+        -0.5384999513626099,
+        -0.5780744552612305
+      ],
+      "bounds_max": [
+        0.5780754089355469,
+        0.5385000705718994,
+        0.5780744552612305
+      ],
+      "tris": 80,
+      "verts": 160
+    },
+    {
+      "name": "metal_tile_1_0",
+      "material": "metal",
+      "zone": "tile_1_0",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        45.94860076904297,
+        1.6699999570846558,
+        17.3374080657959
+      ],
+      "bounds_min": [
+        -4.529399871826172,
+        -1.0799999237060547,
+        -9.815408706665039
+      ],
+      "bounds_max": [
+        4.529399871826172,
+        1.0800000429153442,
+        9.815408706665039
+      ],
+      "tris": 510,
+      "verts": 610
+    },
+    {
+      "name": "metal_toolshed",
+      "material": "metal",
+      "zone": "toolshed",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        45.62125015258789,
+        1.6762499809265137,
+        -28.0
+      ],
+      "bounds_min": [
+        -2.728748321533203,
+        -1.4762499332427979,
+        -1.8500003814697266
+      ],
+      "bounds_max": [
+        2.728748321533203,
+        1.4762499332427979,
+        1.8500003814697266
+      ],
+      "tris": 272,
+      "verts": 324
+    },
+    {
+      "name": "metal_woodshed",
+      "material": "metal",
+      "zone": "woodshed",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        36.0,
+        2.450000047683716,
+        50.0
+      ],
+      "bounds_min": [
+        -3.4000015258789062,
+        -0.25333333015441895,
+        -1.9000015258789062
+      ],
+      "bounds_max": [
+        3.4000015258789062,
+        0.25333333015441895,
+        1.9000015258789062
+      ],
+      "tris": 2,
+      "verts": 4
+    },
+    {
+      "name": "glow_boathouse",
+      "material": "glow",
+      "zone": "boathouse",
+      "castShadow": false,
+      "glass": false,
+      "hasVertexColor": false,
+      "center_game": [
+        18.0,
+        2.429999828338623,
+        -45.70000076293945
+      ],
+      "bounds_min": [
+        -0.09000015258789062,
+        -0.12999987602233887,
+        -0.09000015258789062
+      ],
+      "bounds_max": [
+        0.09000015258789062,
+        0.13000011444091797,
+        0.09000015258789062
+      ],
+      "tris": 12,
+      "verts": 24
+    },
+    {
+      "name": "glow_cabin",
+      "material": "glow",
+      "zone": "cabin",
+      "castShadow": false,
+      "glass": false,
+      "hasVertexColor": false,
+      "center_game": [
+        -37.25,
+        2.2431771755218506,
+        21.25
+      ],
+      "bounds_min": [
+        -2.8400001525878906,
+        -0.34682273864746094,
+        -0.3400001525878906
+      ],
+      "bounds_max": [
+        2.8400001525878906,
+        0.34682273864746094,
+        0.3400001525878906
+      ],
+      "tris": 24,
+      "verts": 48
+    },
+    {
+      "name": "glow_dock",
+      "material": "glow",
+      "zone": "dock",
+      "castShadow": false,
+      "glass": false,
+      "hasVertexColor": false,
+      "center_game": [
+        -20.0,
+        0.5684175491333008,
+        -53.25
+      ],
+      "bounds_min": [
+        -0.8899993896484375,
+        -1.074528694152832,
+        -8.34000015258789
+      ],
+      "bounds_max": [
+        0.8899993896484375,
+        1.074528694152832,
+        8.34000015258789
+      ],
+      "tris": 24,
+      "verts": 48
+    },
+    {
+      "name": "glow_lodge",
+      "material": "glow",
+      "zone": "lodge",
+      "castShadow": false,
+      "glass": false,
+      "hasVertexColor": false,
+      "center_game": [
+        0.0,
+        2.5299999713897705,
+        0.5
+      ],
+      "bounds_min": [
+        -12.09000015258789,
+        -2.3299999237060547,
+        -9.59000015258789
+      ],
+      "bounds_max": [
+        12.09000015258789,
+        2.330000162124634,
+        9.59000015258789
+      ],
+      "tris": 366,
+      "verts": 732
+    },
+    {
+      "name": "glow_tile_-1_0",
+      "material": "glow",
+      "zone": "tile_-1_0",
+      "castShadow": false,
+      "glass": false,
+      "hasVertexColor": false,
+      "center_game": [
+        -23.0,
+        2.252549886703491,
+        10.0
+      ],
+      "bounds_min": [
+        -3.0900001525878906,
+        -0.14770817756652832,
+        -4.090000152587891
+      ],
+      "bounds_max": [
+        3.0900001525878906,
+        0.14770817756652832,
+        4.090000152587891
+      ],
+      "tris": 24,
+      "verts": 48
+    },
+    {
+      "name": "glow_tile_0_-2",
+      "material": "glow",
+      "zone": "tile_0_-2",
+      "castShadow": false,
+      "glass": false,
+      "hasVertexColor": false,
+      "center_game": [
+        16.850000381469727,
+        1.6867495775222778,
+        -41.0
+      ],
+      "bounds_min": [
+        -0.09000015258789062,
+        -0.12999999523162842,
+        -0.09000015258789062
+      ],
+      "bounds_max": [
+        0.09000015258789062,
+        0.12999999523162842,
+        0.09000015258789062
+      ],
+      "tris": 12,
+      "verts": 24
+    },
+    {
+      "name": "glow_tile_0_0",
+      "material": "glow",
+      "zone": "tile_0_0",
+      "castShadow": false,
+      "glass": false,
+      "hasVertexColor": false,
+      "center_game": [
+        20.0,
+        2.3852758407592773,
+        16.0
+      ],
+      "bounds_min": [
+        -0.09000015258789062,
+        -0.13000011444091797,
+        -0.09000015258789062
+      ],
+      "bounds_max": [
+        0.09000015258789062,
+        0.12999987602233887,
+        0.09000015258789062
+      ],
+      "tris": 12,
+      "verts": 24
+    },
+    {
+      "name": "shingle_boathouse",
+      "material": "shingle",
+      "zone": "boathouse",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        18.0,
+        5.553902626037598,
+        -51.0
+      ],
+      "bounds_min": [
+        -6.699999809265137,
+        -0.2404165267944336,
+        -0.24041748046875
+      ],
+      "bounds_max": [
+        6.700000762939453,
+        0.2404165267944336,
+        0.24041748046875
+      ],
+      "tris": 10,
+      "verts": 20
+    },
+    {
+      "name": "shingle_cabin",
+      "material": "shingle",
+      "zone": "cabin",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -38.0,
+        3.5253896713256836,
+        24.325000762939453
+      ],
+      "bounds_min": [
+        -3.75,
+        -1.0584022998809814,
+        -3.9250011444091797
+      ],
+      "bounds_max": [
+        3.75,
+        1.0584025382995605,
+        3.924999237060547
+      ],
+      "tris": 16,
+      "verts": 32
+    },
+    {
+      "name": "shingle_lodge",
+      "material": "shingle",
+      "zone": "lodge",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        0.4499998092651367,
+        6.0528364181518555,
+        0.9500000476837158
+      ],
+      "bounds_min": [
+        -11.449999809265137,
+        -3.1778364181518555,
+        -8.850000381469727
+      ],
+      "bounds_max": [
+        11.449999809265137,
+        3.1778364181518555,
+        8.850000381469727
+      ],
+      "tris": 20,
+      "verts": 40
+    },
+    {
+      "name": "cloth_cabin",
+      "material": "cloth",
+      "zone": "cabin",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -39.70000076293945,
+        0.824999988079071,
+        24.0
+      ],
+      "bounds_min": [
+        -0.75,
+        -0.125,
+        -0.9500007629394531
+      ],
+      "bounds_max": [
+        0.75,
+        0.125,
+        0.9500007629394531
+      ],
+      "tris": 20,
+      "verts": 40
+    },
+    {
+      "name": "cloth_garden",
+      "material": "cloth",
+      "zone": "garden",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        44.0,
+        1.5500000715255737,
+        16.0
+      ],
+      "bounds_min": [
+        -0.2999992370605469,
+        -0.6000000834465027,
+        -0.11999988555908203
+      ],
+      "bounds_max": [
+        0.2999992370605469,
+        0.6000000238418579,
+        0.12000083923339844
+      ],
+      "tris": 42,
+      "verts": 56
+    },
+    {
+      "name": "cloth_lodge",
+      "material": "cloth",
+      "zone": "lodge",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        0.09999990463256836,
+        2.4600000381469727,
+        0.019999980926513672
+      ],
+      "bounds_min": [
+        -9.399999618530273,
+        -2.4200000762939453,
+        -5.480000019073486
+      ],
+      "bounds_max": [
+        9.399999618530273,
+        2.4200000762939453,
+        5.480000019073486
+      ],
+      "tris": 666,
+      "verts": 1332
+    },
+    {
+      "name": "cloth_tile_0_-1",
+      "material": "cloth",
+      "zone": "tile_0_-1",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        30.76840591430664,
+        0.5636350512504578,
+        -10.608830451965332
+      ],
+      "bounds_min": [
+        -4.769037246704102,
+        -0.4692421853542328,
+        -8.91051959991455
+      ],
+      "bounds_max": [
+        4.769039154052734,
+        0.4692421555519104,
+        8.910520553588867
+      ],
+      "tris": 212,
+      "verts": 392
+    },
+    {
+      "name": "cloth_tile_0_0",
+      "material": "cloth",
+      "zone": "tile_0_0",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        27.0,
+        0.597555935382843,
+        8.0
+      ],
+      "bounds_min": [
+        -0.4955768585205078,
+        -0.45499998331069946,
+        -0.5407524108886719
+      ],
+      "bounds_max": [
+        0.4955768585205078,
+        0.45499998331069946,
+        0.5407524108886719
+      ],
+      "tris": 68,
+      "verts": 128
+    },
+    {
+      "name": "ground",
+      "material": "ground",
+      "zone": "all",
+      "castShadow": false,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        0.0,
+        46.01189041137695,
+        0.0
+      ],
+      "bounds_min": [
+        -160.0,
+        -51.691890716552734,
+        -160.0
+      ],
+      "bounds_max": [
+        160.0,
+        51.691890716552734,
+        160.0
+      ],
+      "tris": 10414,
+      "verts": 6308
+    },
+    {
+      "name": "carpaint_parking",
+      "material": "carpaint",
+      "zone": "parking",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        1.0663323402404785,
+        1.0648077726364136,
+        51.128658294677734
+      ],
+      "bounds_min": [
+        -11.970504760742188,
+        -0.7748078107833862,
+        -3.01580810546875
+      ],
+      "bounds_max": [
+        11.970504760742188,
+        0.7748076915740967,
+        3.01580810546875
+      ],
+      "tris": 4014,
+      "verts": 3423
+    },
+    {
+      "name": "carpaint_tile_1_0",
+      "material": "carpaint",
+      "zone": "tile_1_0",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        44.18169403076172,
+        1.2999999523162842,
+        26.661808013916016
+      ],
+      "bounds_min": [
+        -0.24165725708007812,
+        -0.06499993801116943,
+        -0.5950984954833984
+      ],
+      "bounds_max": [
+        0.24165725708007812,
+        0.06500005722045898,
+        0.5951004028320312
+      ],
+      "tris": 192,
+      "verts": 132
+    },
+    {
+      "name": "cartrim_parking",
+      "material": "cartrim",
+      "zone": "parking",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        1.1244897842407227,
+        0.8281989693641663,
+        51.10539245605469
+      ],
+      "bounds_min": [
+        -11.982199668884277,
+        -0.9281989932060242,
+        -3.0298500061035156
+      ],
+      "bounds_max": [
+        11.982199668884277,
+        0.9281989932060242,
+        3.02984619140625
+      ],
+      "tris": 8874,
+      "verts": 6487
+    },
+    {
+      "name": "cartrim_tile_1_0",
+      "material": "cartrim",
+      "zone": "tile_1_0",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        46.260292053222656,
+        0.9799999594688416,
+        25.725162506103516
+      ],
+      "bounds_min": [
+        -2.115283966064453,
+        -0.8555512428283691,
+        -1.5148983001708984
+      ],
+      "bounds_max": [
+        2.115283966064453,
+        0.8555513024330139,
+        1.5149002075195312
+      ],
+      "tris": 1968,
+      "verts": 2141
+    },
+    {
+      "name": "carchrome_parking",
+      "material": "carchrome",
+      "zone": "parking",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        1.0148468017578125,
+        0.9726600050926208,
+        51.13646697998047
+      ],
+      "bounds_min": [
+        -11.996190071105957,
+        -0.9213399887084961,
+        -3.004566192626953
+      ],
+      "bounds_max": [
+        11.996190071105957,
+        0.9213400483131409,
+        3.0045623779296875
+      ],
+      "tris": 3208,
+      "verts": 3620
+    },
+    {
+      "name": "carchrome_tile_1_0",
+      "material": "carchrome",
+      "zone": "tile_1_0",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        45.96529006958008,
+        0.9067153930664062,
+        25.788848876953125
+      ],
+      "bounds_min": [
+        -1.9962005615234375,
+        -0.5152662992477417,
+        -1.4330272674560547
+      ],
+      "bounds_max": [
+        1.9962005615234375,
+        0.5152662992477417,
+        1.4330291748046875
+      ],
+      "tris": 1104,
+      "verts": 1382
+    },
+    {
+      "name": "glass_dark_parking",
+      "material": "glass_dark",
+      "zone": "parking",
+      "castShadow": false,
+      "glass": true,
+      "hasVertexColor": true,
+      "center_game": [
+        1.4160776138305664,
+        1.399999976158142,
+        50.87375259399414
+      ],
+      "bounds_min": [
+        -10.358251571655273,
+        -0.3500000238418579,
+        -2.6322479248046875
+      ],
+      "bounds_max": [
+        10.358251571655273,
+        0.3500000238418579,
+        2.6322479248046875
+      ],
+      "tris": 16,
+      "verts": 32
+    },
+    {
+      "name": "rock_boathouse",
+      "material": "rock",
+      "zone": "boathouse",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        11.783613204956055,
+        -0.5395115613937378,
+        -44.990264892578125
+      ],
+      "bounds_min": [
+        -0.5069789886474609,
+        -0.26734089851379395,
+        -0.5265846252441406
+      ],
+      "bounds_max": [
+        0.5069799423217773,
+        0.2673409581184387,
+        0.526580810546875
+      ],
+      "tris": 108,
+      "verts": 96
+    },
+    {
+      "name": "rock_creek",
+      "material": "rock",
+      "zone": "creek",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -43.00516128540039,
+        -0.11406207084655762,
+        0.35628700256347656
+      ],
+      "bounds_min": [
+        -13.615676879882812,
+        -1.6699793338775635,
+        -35.83616638183594
+      ],
+      "bounds_max": [
+        13.615676879882812,
+        1.6699793338775635,
+        35.83616638183594
+      ],
+      "tris": 2540,
+      "verts": 2227
+    },
+    {
+      "name": "rock_parking",
+      "material": "rock",
+      "zone": "parking",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        7.410695552825928,
+        0.6478595733642578,
+        63.11444091796875
+      ],
+      "bounds_min": [
+        -17.352540969848633,
+        -1.0063259601593018,
+        -2.478626251220703
+      ],
+      "bounds_max": [
+        17.352540969848633,
+        1.0063259601593018,
+        2.4786224365234375
+      ],
+      "tris": 516,
+      "verts": 438
+    },
+    {
+      "name": "rock_tile_-1_-1",
+      "material": "rock",
+      "zone": "tile_-1_-1",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -17.547462463378906,
+        0.5180035829544067,
+        -22.899818420410156
+      ],
+      "bounds_min": [
+        -13.046354293823242,
+        -0.8040775656700134,
+        -12.453201293945312
+      ],
+      "bounds_max": [
+        13.046354293823242,
+        0.8040775060653687,
+        12.453201293945312
+      ],
+      "tris": 294,
+      "verts": 330
+    },
+    {
+      "name": "rock_tile_-1_-2",
+      "material": "rock",
+      "zone": "tile_-1_-2",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -24.693706512451172,
+        -0.6014548540115356,
+        -44.15895462036133
+      ],
+      "bounds_min": [
+        -4.796276092529297,
+        -0.5857106447219849,
+        -3.671581268310547
+      ],
+      "bounds_max": [
+        4.796276092529297,
+        0.5857105851173401,
+        3.671581268310547
+      ],
+      "tris": 372,
+      "verts": 342
+    },
+    {
+      "name": "rock_tile_-1_0",
+      "material": "rock",
+      "zone": "tile_-1_0",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -16.52998161315918,
+        0.5039065480232239,
+        18.576059341430664
+      ],
+      "bounds_min": [
+        -13.917947769165039,
+        -0.7039320468902588,
+        -16.521921157836914
+      ],
+      "bounds_max": [
+        13.917948722839355,
+        0.703931987285614,
+        16.521921157836914
+      ],
+      "tris": 423,
+      "verts": 443
+    },
+    {
+      "name": "rock_tile_-1_2",
+      "material": "rock",
+      "zone": "tile_-1_2",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -0.9549446105957031,
+        14.218832015991211,
+        111.93649291992188
+      ],
+      "bounds_min": [
+        -0.9308922290802002,
+        -1.020085334777832,
+        -4.346405029296875
+      ],
+      "bounds_max": [
+        0.9308922290802002,
+        1.0200843811035156,
+        4.346412658691406
+      ],
+      "tris": 96,
+      "verts": 108
+    },
+    {
+      "name": "rock_tile_-1_3",
+      "material": "rock",
+      "zone": "tile_-1_3",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -5.634827613830566,
+        30.016551971435547,
+        136.96835327148438
+      ],
+      "bounds_min": [
+        -1.3150677680969238,
+        -4.151266098022461,
+        -6.4163055419921875
+      ],
+      "bounds_max": [
+        1.3150677680969238,
+        4.151264190673828,
+        6.4163055419921875
+      ],
+      "tris": 192,
+      "verts": 216
+    },
+    {
+      "name": "rock_tile_-2_-1",
+      "material": "rock",
+      "zone": "tile_-2_-1",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -68.1685562133789,
+        3.4977221488952637,
+        -21.422582626342773
+      ],
+      "bounds_min": [
+        -12.706680297851562,
+        -3.7083404064178467,
+        -19.214109420776367
+      ],
+      "bounds_max": [
+        12.706676483154297,
+        3.7083401679992676,
+        19.214107513427734
+      ],
+      "tris": 296,
+      "verts": 256
+    },
+    {
+      "name": "rock_tile_-2_-2",
+      "material": "rock",
+      "zone": "tile_-2_-2",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -76.98614501953125,
+        5.206901550292969,
+        -42.48348617553711
+      ],
+      "bounds_min": [
+        -3.7826690673828125,
+        -2.4837632179260254,
+        -3.0609512329101562
+      ],
+      "bounds_max": [
+        3.7826766967773438,
+        2.483762741088867,
+        3.0609512329101562
+      ],
+      "tris": 106,
+      "verts": 99
+    },
+    {
+      "name": "rock_tile_-2_0",
+      "material": "rock",
+      "zone": "tile_-2_0",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -58.16584014892578,
+        0.9109889268875122,
+        32.2768440246582
+      ],
+      "bounds_min": [
+        -2.1493759155273438,
+        -0.9345644116401672,
+        -7.86616325378418
+      ],
+      "bounds_max": [
+        2.1493759155273438,
+        0.934564471244812,
+        7.866161346435547
+      ],
+      "tris": 290,
+      "verts": 243
+    },
+    {
+      "name": "rock_tile_-2_1",
+      "material": "rock",
+      "zone": "tile_-2_1",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -51.03355026245117,
+        0.5978201031684875,
+        52.50211715698242
+      ],
+      "bounds_min": [
+        -8.272480010986328,
+        -0.795130729675293,
+        -12.664104461669922
+      ],
+      "bounds_max": [
+        8.272480010986328,
+        0.7951307892799377,
+        12.664104461669922
+      ],
+      "tris": 226,
+      "verts": 205
+    },
+    {
+      "name": "rock_tile_-3_-1",
+      "material": "rock",
+      "zone": "tile_-3_-1",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -98.58631134033203,
+        13.67930793762207,
+        -6.570213317871094
+      ],
+      "bounds_min": [
+        -15.371574401855469,
+        -5.914029121398926,
+        -7.097844123840332
+      ],
+      "bounds_max": [
+        15.371574401855469,
+        5.914028167724609,
+        7.097843647003174
+      ],
+      "tris": 217,
+      "verts": 181
+    },
+    {
+      "name": "rock_tile_-3_-2",
+      "material": "rock",
+      "zone": "tile_-3_-2",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -89.95767974853516,
+        10.527667999267578,
+        -46.49714279174805
+      ],
+      "bounds_min": [
+        -10.835983276367188,
+        -7.804529666900635,
+        -7.431003570556641
+      ],
+      "bounds_max": [
+        10.835983276367188,
+        7.804529190063477,
+        7.431003570556641
+      ],
+      "tris": 241,
+      "verts": 200
+    },
+    {
+      "name": "rock_tile_-3_-3",
+      "material": "rock",
+      "zone": "tile_-3_-3",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -108.26661682128906,
+        33.09619903564453,
+        -103.14410400390625
+      ],
+      "bounds_min": [
+        -12.374130249023438,
+        -2.8573951721191406,
+        -9.305732727050781
+      ],
+      "bounds_max": [
+        12.374122619628906,
+        2.8573989868164062,
+        9.305740356445312
+      ],
+      "tris": 288,
+      "verts": 235
+    },
+    {
+      "name": "rock_tile_-3_0",
+      "material": "rock",
+      "zone": "tile_-3_0",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -87.39291381835938,
+        9.664868354797363,
+        4.028951644897461
+      ],
+      "bounds_min": [
+        -5.063591003417969,
+        -1.8995895385742188,
+        -4.816967010498047
+      ],
+      "bounds_max": [
+        5.063591003417969,
+        1.8995895385742188,
+        4.816967010498047
+      ],
+      "tris": 167,
+      "verts": 136
+    },
+    {
+      "name": "rock_tile_-4_-2",
+      "material": "rock",
+      "zone": "tile_-4_-2",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -124.08702087402344,
+        29.036235809326172,
+        -61.12744903564453
+      ],
+      "bounds_min": [
+        -3.3050765991210938,
+        -2.9164905548095703,
+        -3.5102157592773438
+      ],
+      "bounds_max": [
+        3.3050765991210938,
+        2.916492462158203,
+        3.510211944580078
+      ],
+      "tris": 192,
+      "verts": 150
+    },
+    {
+      "name": "rock_tile_-4_-3",
+      "material": "rock",
+      "zone": "tile_-4_-3",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        -127.24121856689453,
+        32.9764404296875,
+        -97.491943359375
+      ],
+      "bounds_min": [
+        -7.555076599121094,
+        -2.7376365661621094,
+        -3.5963211059570312
+      ],
+      "bounds_max": [
+        7.555076599121094,
+        2.737640380859375,
+        3.5963287353515625
+      ],
+      "tris": 288,
+      "verts": 235
+    },
+    {
+      "name": "rock_tile_0_-1",
+      "material": "rock",
+      "zone": "tile_0_-1",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        17.756223678588867,
+        0.10033802688121796,
+        -24.909271240234375
+      ],
+      "bounds_min": [
+        -17.290782928466797,
+        -0.1533810943365097,
+        -12.289604187011719
+      ],
+      "bounds_max": [
+        17.29078483581543,
+        0.1533810943365097,
+        12.289602279663086
+      ],
+      "tris": 288,
+      "verts": 324
+    },
+    {
+      "name": "rock_tile_0_-2",
+      "material": "rock",
+      "zone": "tile_0_-2",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        27.405118942260742,
+        -0.6355180740356445,
+        -44.4422607421875
+      ],
+      "bounds_min": [
+        -12.841436386108398,
+        -0.5375503301620483,
+        -3.1392135620117188
+      ],
+      "bounds_max": [
+        12.841436386108398,
+        0.5375503301620483,
+        3.1392135620117188
+      ],
+      "tris": 102,
+      "verts": 114
+    },
+    {
+      "name": "rock_tile_0_0",
+      "material": "rock",
+      "zone": "tile_0_0",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        13.155753135681152,
+        0.214961439371109,
+        22.243022918701172
+      ],
+      "bounds_min": [
+        -11.333698272705078,
+        -0.08962686359882355,
+        -6.937549591064453
+      ],
+      "bounds_max": [
+        11.333697319030762,
+        0.08962684869766235,
+        6.937549591064453
+      ],
+      "tris": 192,
+      "verts": 216
+    },
+    {
+      "name": "rock_tile_0_1",
+      "material": "rock",
+      "zone": "tile_0_1",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        19.906740188598633,
+        1.0486341714859009,
+        68.11177062988281
+      ],
+      "bounds_min": [
+        -15.719501495361328,
+        -1.3411751985549927,
+        -8.016742706298828
+      ],
+      "bounds_max": [
+        15.719503402709961,
+        1.3411751985549927,
+        8.016746520996094
+      ],
+      "tris": 336,
+      "verts": 312
+    },
+    {
+      "name": "rock_tile_0_2",
+      "material": "rock",
+      "zone": "tile_0_2",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        4.885811805725098,
+        10.348907470703125,
+        101.01099395751953
+      ],
+      "bounds_min": [
+        -4.87087345123291,
+        -3.1628241539001465,
+        -6.8876190185546875
+      ],
+      "bounds_max": [
+        4.87087345123291,
+        3.1628236770629883,
+        6.8876190185546875
+      ],
+      "tris": 96,
+      "verts": 108
+    },
+    {
+      "name": "rock_tile_0_3",
+      "material": "rock",
+      "zone": "tile_0_3",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        2.3789048194885254,
+        23.40670394897461,
+        128.26919555664062
+      ],
+      "bounds_min": [
+        -0.20979595184326172,
+        -2.736063003540039,
+        -2.6688079833984375
+      ],
+      "bounds_max": [
+        0.20979571342468262,
+        2.736063003540039,
+        2.668792724609375
+      ],
+      "tris": 96,
+      "verts": 108
+    },
+    {
+      "name": "rock_tile_1_-1",
+      "material": "rock",
+      "zone": "tile_1_-1",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        54.72834014892578,
+        1.02419912815094,
+        -19.211732864379883
+      ],
+      "bounds_min": [
+        -4.36590576171875,
+        -1.1548570394515991,
+        -6.150077819824219
+      ],
+      "bounds_max": [
+        4.36590576171875,
+        1.1548570394515991,
+        6.150076866149902
+      ],
+      "tris": 767,
+      "verts": 600
+    },
+    {
+      "name": "rock_tile_1_-2",
+      "material": "rock",
+      "zone": "tile_1_-2",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        60.31102752685547,
+        3.329458475112915,
+        -57.43461990356445
+      ],
+      "bounds_min": [
+        -20.537410736083984,
+        -4.502526760101318,
+        -11.075786590576172
+      ],
+      "bounds_max": [
+        20.53740692138672,
+        4.502527236938477,
+        11.075786590576172
+      ],
+      "tris": 139,
+      "verts": 139
+    },
+    {
+      "name": "rock_tile_1_-3",
+      "material": "rock",
+      "zone": "tile_1_-3",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        79.36831665039062,
+        9.738277435302734,
+        -91.89222717285156
+      ],
+      "bounds_min": [
+        -1.2863922119140625,
+        -1.6037120819091797,
+        -3.0233993530273438
+      ],
+      "bounds_max": [
+        1.2863922119140625,
+        1.6037120819091797,
+        3.0233917236328125
+      ],
+      "tris": 30,
+      "verts": 33
+    },
+    {
+      "name": "rock_tile_1_0",
+      "material": "rock",
+      "zone": "tile_1_0",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        55.566287994384766,
+        1.0434582233428955,
+        17.780298233032227
+      ],
+      "bounds_min": [
+        -4.997932434082031,
+        -1.1770223379135132,
+        -17.404338836669922
+      ],
+      "bounds_max": [
+        4.997932434082031,
+        1.1770224571228027,
+        17.40433692932129
+      ],
+      "tris": 924,
+      "verts": 780
+    },
+    {
+      "name": "rock_tile_1_1",
+      "material": "rock",
+      "zone": "tile_1_1",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        46.86377716064453,
+        0.20757608115673065,
+        63.836299896240234
+      ],
+      "bounds_min": [
+        -0.865264892578125,
+        -0.4776013493537903,
+        -0.9238319396972656
+      ],
+      "bounds_max": [
+        0.8652687072753906,
+        0.4776013493537903,
+        0.9238319396972656
+      ],
+      "tris": 108,
+      "verts": 96
+    },
+    {
+      "name": "rock_tile_2_-1",
+      "material": "rock",
+      "zone": "tile_2_-1",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        104.86152648925781,
+        19.76156997680664,
+        -21.118778228759766
+      ],
+      "bounds_min": [
+        -15.472686767578125,
+        -8.608634948730469,
+        -17.12967300415039
+      ],
+      "bounds_max": [
+        15.472686767578125,
+        8.608636856079102,
+        17.12967300415039
+      ],
+      "tris": 964,
+      "verts": 757
+    },
+    {
+      "name": "rock_tile_2_-2",
+      "material": "rock",
+      "zone": "tile_2_-2",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        87.34922790527344,
+        7.923045635223389,
+        -66.36605072021484
+      ],
+      "bounds_min": [
+        -8.087089538574219,
+        -4.771103382110596,
+        -7.717521667480469
+      ],
+      "bounds_max": [
+        8.087081909179688,
+        4.771103382110596,
+        7.717521667480469
+      ],
+      "tris": 299,
+      "verts": 244
+    },
+    {
+      "name": "rock_tile_2_-3",
+      "material": "rock",
+      "zone": "tile_2_-3",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        100.31006622314453,
+        24.380584716796875,
+        -99.35704040527344
+      ],
+      "bounds_min": [
+        -21.10320281982422,
+        -16.24601936340332,
+        -15.407890319824219
+      ],
+      "bounds_max": [
+        21.10320281982422,
+        16.246017456054688,
+        15.407882690429688
+      ],
+      "tris": 411,
+      "verts": 344
+    },
+    {
+      "name": "rock_tile_2_0",
+      "material": "rock",
+      "zone": "tile_2_0",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        113.16963958740234,
+        24.564228057861328,
+        8.38300895690918
+      ],
+      "bounds_min": [
+        -4.051948547363281,
+        -1.9779930114746094,
+        -4.838444709777832
+      ],
+      "bounds_max": [
+        4.051948547363281,
+        1.9779911041259766,
+        4.838444709777832
+      ],
+      "tris": 192,
+      "verts": 150
+    },
+    {
+      "name": "rock_tile_3_-1",
+      "material": "rock",
+      "zone": "tile_3_-1",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        126.54238891601562,
+        27.567920684814453,
+        -20.485498428344727
+      ],
+      "bounds_min": [
+        -6.9187164306640625,
+        -2.9112110137939453,
+        -18.137971878051758
+      ],
+      "bounds_max": [
+        6.9187164306640625,
+        2.9112110137939453,
+        18.137969970703125
+      ],
+      "tris": 380,
+      "verts": 300
+    },
+    {
+      "name": "rock_tile_3_-2",
+      "material": "rock",
+      "zone": "tile_3_-2",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        127.72848510742188,
+        31.877208709716797,
+        -64.64080047607422
+      ],
+      "bounds_min": [
+        -4.9487762451171875,
+        -4.026275634765625,
+        -5.4196929931640625
+      ],
+      "bounds_max": [
+        4.9487762451171875,
+        4.026275634765625,
+        5.419689178466797
+      ],
+      "tris": 384,
+      "verts": 300
+    },
+    {
+      "name": "rock_tile_3_-3",
+      "material": "rock",
+      "zone": "tile_3_-3",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        123.64143371582031,
+        34.87553024291992,
+        -99.77015686035156
+      ],
+      "bounds_min": [
+        -4.850639343261719,
+        -6.908573150634766,
+        -15.300132751464844
+      ],
+      "bounds_max": [
+        4.8506317138671875,
+        6.908573150634766,
+        15.300140380859375
+      ],
+      "tris": 327,
+      "verts": 273
+    },
+    {
+      "name": "rock_toolshed",
+      "material": "rock",
+      "zone": "toolshed",
+      "castShadow": true,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        50.97309494018555,
+        0.8798134326934814,
+        -24.635210037231445
+      ],
+      "bounds_min": [
+        -0.3765754699707031,
+        -0.34908682107925415,
+        -0.469207763671875
+      ],
+      "bounds_max": [
+        0.3765754699707031,
+        0.3490867614746094,
+        0.469207763671875
+      ],
+      "tris": 1,
+      "verts": 3
+    },
+    {
+      "name": "terrain",
+      "material": "terrain",
+      "zone": "all",
+      "castShadow": false,
+      "glass": false,
+      "hasVertexColor": false,
+      "center_game": [
+        0.0,
+        3.1394050121307373,
+        0.0
+      ],
+      "bounds_min": [
+        -88.0,
+        -8.819404602050781,
+        -88.0
+      ],
+      "bounds_max": [
+        88.0,
+        8.819404602050781,
+        88.0
+      ],
+      "tris": 16752,
+      "verts": 11256
+    },
+    {
+      "name": "mountain",
+      "material": "mountain",
+      "zone": "all",
+      "castShadow": false,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        0.0,
+        151.8813018798828,
+        0.0
+      ],
+      "bounds_min": [
+        -815.0,
+        -156.18130493164062,
+        -815.0
+      ],
+      "bounds_max": [
+        815.0,
+        156.18128967285156,
+        815.0
+      ],
+      "tris": 5720,
+      "verts": 3080
+    },
+    {
+      "name": "litter",
+      "material": "litter",
+      "zone": "all",
+      "castShadow": false,
+      "glass": false,
+      "hasVertexColor": true,
+      "center_game": [
+        1.6616020202636719,
+        6.142426490783691,
+        -3.3396873474121094
+      ],
+      "bounds_min": [
+        -95.94505310058594,
+        -6.302298069000244,
+        -90.35321044921875
+      ],
+      "bounds_max": [
+        95.94505310058594,
+        6.302298545837402,
+        90.35321044921875
+      ],
+      "tris": 560,
+      "verts": 630
+    }
+  ],
+  "materials": {
+    "stone": {
+      "baseColorFactor": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "metallicFactor": 1.0,
+      "roughnessFactor": 1.0,
+      "alphaMode": null,
+      "emissiveFactor": null,
+      "textures": {
+        "albedo": "textures/stone_albedo.png",
+        "normal": "textures/stone_normal.png",
+        "orm": "textures/stone_orm.png"
+      }
+    },
+    "log": {
+      "baseColorFactor": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "metallicFactor": 1.0,
+      "roughnessFactor": 1.0,
+      "alphaMode": null,
+      "emissiveFactor": null,
+      "textures": {
+        "albedo": "textures/log_albedo.png",
+        "normal": "textures/log_normal.png",
+        "orm": "textures/log_orm.png"
+      }
+    },
+    "endgrain": {
+      "baseColorFactor": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "metallicFactor": 1.0,
+      "roughnessFactor": 1.0,
+      "alphaMode": null,
+      "emissiveFactor": null,
+      "textures": {
+        "albedo": "textures/endgrain_albedo.png",
+        "normal": "textures/endgrain_normal.png",
+        "orm": "textures/endgrain_orm.png"
+      }
+    },
+    "paint": {
+      "baseColorFactor": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "metallicFactor": 1.0,
+      "roughnessFactor": 1.0,
+      "alphaMode": null,
+      "emissiveFactor": null,
+      "textures": {
+        "albedo": "textures/paint_albedo.png",
+        "normal": "textures/paint_normal.png",
+        "orm": "textures/paint_orm.png"
+      }
+    },
+    "planks": {
+      "baseColorFactor": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "metallicFactor": 1.0,
+      "roughnessFactor": 1.0,
+      "alphaMode": null,
+      "emissiveFactor": null,
+      "textures": {
+        "albedo": "textures/planks_albedo.png",
+        "normal": "textures/planks_normal.png",
+        "orm": "textures/planks_orm.png"
+      }
+    },
+    "glass": {
+      "baseColorFactor": [
+        0.72,
+        0.84,
+        0.9,
+        0.2
+      ],
+      "metallicFactor": 0.0,
+      "roughnessFactor": 0.04,
+      "alphaMode": "BLEND",
+      "emissiveFactor": null,
+      "textures": {}
+    },
+    "metal": {
+      "baseColorFactor": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "metallicFactor": 1.0,
+      "roughnessFactor": 1.0,
+      "alphaMode": null,
+      "emissiveFactor": null,
+      "textures": {
+        "albedo": "textures/metal_albedo.png",
+        "normal": "textures/metal_normal.png",
+        "orm": "textures/metal_orm.png"
+      }
+    },
+    "glow": {
+      "baseColorFactor": [
+        0.08,
+        0.06,
+        0.04,
+        1.0
+      ],
+      "metallicFactor": 0.0,
+      "roughnessFactor": 0.6,
+      "alphaMode": null,
+      "emissiveFactor": [
+        1.0,
+        0.62,
+        0.26
+      ],
+      "textures": {}
+    },
+    "shingle": {
+      "baseColorFactor": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "metallicFactor": 1.0,
+      "roughnessFactor": 1.0,
+      "alphaMode": null,
+      "emissiveFactor": null,
+      "textures": {
+        "albedo": "textures/shingle_albedo.png",
+        "normal": "textures/shingle_normal.png",
+        "orm": "textures/shingle_orm.png"
+      }
+    },
+    "cloth": {
+      "baseColorFactor": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "metallicFactor": 1.0,
+      "roughnessFactor": 1.0,
+      "alphaMode": null,
+      "emissiveFactor": null,
+      "textures": {
+        "albedo": "textures/cloth_albedo.png",
+        "normal": "textures/cloth_normal.png",
+        "orm": "textures/cloth_orm.png"
+      }
+    },
+    "ground": {
+      "baseColorFactor": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "metallicFactor": 1.0,
+      "roughnessFactor": 1.0,
+      "alphaMode": null,
+      "emissiveFactor": null,
+      "textures": {
+        "albedo": "textures/ground_albedo.png",
+        "normal": "textures/ground_normal.png",
+        "orm": "textures/ground_orm.png"
+      }
+    },
+    "carpaint": {
+      "baseColorFactor": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "metallicFactor": 0.28,
+      "roughnessFactor": 0.24,
+      "alphaMode": null,
+      "emissiveFactor": null,
+      "textures": {},
+      "palette": "textures/car_palette_albedo.png"
+    },
+    "cartrim": {
+      "baseColorFactor": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "metallicFactor": 0.06,
+      "roughnessFactor": 0.78,
+      "alphaMode": null,
+      "emissiveFactor": null,
+      "textures": {},
+      "palette": "textures/car_palette_albedo.png"
+    },
+    "carchrome": {
+      "baseColorFactor": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "metallicFactor": 0.9,
+      "roughnessFactor": 0.22,
+      "alphaMode": null,
+      "emissiveFactor": null,
+      "textures": {},
+      "palette": "textures/car_palette_albedo.png"
+    },
+    "glass_dark": {
+      "baseColorFactor": [
+        0.03,
+        0.05,
+        0.06,
+        0.72
+      ],
+      "metallicFactor": 0.0,
+      "roughnessFactor": 0.06,
+      "alphaMode": "BLEND",
+      "emissiveFactor": null,
+      "textures": {}
+    },
+    "rock": {
+      "baseColorFactor": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "metallicFactor": 1.0,
+      "roughnessFactor": 1.0,
+      "alphaMode": null,
+      "emissiveFactor": null,
+      "textures": {
+        "albedo": "textures/rock_albedo.png",
+        "normal": "textures/rock_normal.png",
+        "orm": "textures/rock_orm.png"
+      }
+    },
+    "terrain": {
+      "baseColorFactor": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "metallicFactor": 1.0,
+      "roughnessFactor": 1.0,
+      "alphaMode": null,
+      "emissiveFactor": null,
+      "textures": {
+        "albedo": "textures/terrain_albedo.png",
+        "orm": "textures/terrain_orm.png"
+      }
+    },
+    "mountain": {
+      "baseColorFactor": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "metallicFactor": 0.0,
+      "roughnessFactor": 1.0,
+      "alphaMode": null,
+      "emissiveFactor": null,
+      "textures": {}
+    },
+    "litter": {
+      "baseColorFactor": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "metallicFactor": 0.0,
+      "roughnessFactor": 1.0,
+      "alphaMode": "MASK",
+      "emissiveFactor": null,
+      "textures": {
+        "albedo": "textures/litter_albedo.png"
+      }
+    }
+  }
+}
