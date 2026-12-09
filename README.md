@@ -254,6 +254,18 @@ The Cedar Lodge data format is described in `docs/MAP_CONTRACT.md`.
 - **APK:** it passes `apksig` verification.
 - **Not yet tested:** physical phones, and Safari and Gatekeeper behaviour on a real Mac.
 
+## Godot version (`godot/`)
+
+Midtown Strike is being moved to **Godot 4.7**, which replaces the Unreal version below and needs a fraction of its disk space.
+Cedar Lodge Team Deathmatch already plays in Godot: 5v5 with bots, stand/crouch/prone, two-hand IK gun hold, HUD and touch controls.
+Setup, run commands and headless checks are in [`godot/README.md`](godot/README.md).
+
+```bash
+zsh tools/godot_sync_assets.sh            # copy the generated art into godot/assets
+godot --path godot                        # play
+godot --headless --path godot -- --soak=60   # bots-only check
+```
+
 ## Unreal Engine version (`unreal/`)
 
 Midtown Strike is also being rebuilt in **Unreal Engine 5.8** for higher-fidelity Android and Mac builds.
@@ -305,6 +317,7 @@ android/       host activity, Gradle project, SDK-less APK builder
 mac/           Mac app bundle: launcher, plist, icon, packer
 docs/          screenshots, credits, map contract
 dist/          the installable APK and the Mac app
+godot/         Godot 4.7 version (scripts, data; generated art gitignored)
 unreal/        Unreal Engine 5.8 version (C++, scripts, config; heavy content gitignored)
 ```
 

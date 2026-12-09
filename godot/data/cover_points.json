@@ -1,0 +1,2564 @@
+{
+  "zones": [
+    {
+      "name": "LODGE",
+      "x0": -11.5,
+      "z0": -8.5,
+      "x1": 11.5,
+      "z1": 11.0
+    },
+    {
+      "name": "DOCK",
+      "x0": -23.0,
+      "z0": -63.0,
+      "x1": -15.0,
+      "z1": -42.0
+    },
+    {
+      "name": "BOATHOUSE",
+      "x0": 11.0,
+      "z0": -60.0,
+      "x1": 25.0,
+      "z1": -45.0
+    },
+    {
+      "name": "CABIN",
+      "x0": -43.0,
+      "z0": 19.0,
+      "x1": -33.0,
+      "z1": 29.0
+    },
+    {
+      "name": "GREENHOUSE",
+      "x0": 31.5,
+      "z0": -14.5,
+      "x1": 44.5,
+      "z1": -5.5
+    },
+    {
+      "name": "GARDEN",
+      "x0": 29.0,
+      "z0": 2.0,
+      "x1": 49.5,
+      "z1": 20.5
+    },
+    {
+      "name": "TOOL SHED",
+      "x0": 42.0,
+      "z0": -31.0,
+      "x1": 50.0,
+      "z1": -25.0
+    },
+    {
+      "name": "CREEK",
+      "x0": -55.0,
+      "z0": -48.0,
+      "x1": -31.0,
+      "z1": 50.0
+    },
+    {
+      "name": "WOODSHED",
+      "x0": 32.0,
+      "z0": 47.0,
+      "x1": 40.0,
+      "z1": 53.0
+    },
+    {
+      "name": "PARKING",
+      "x0": -24.0,
+      "z0": 38.0,
+      "x1": 30.0,
+      "z1": 65.0
+    },
+    {
+      "name": "NORTH SHORE",
+      "x0": -55.0,
+      "z0": -65.0,
+      "x1": 55.0,
+      "z1": -38.0
+    },
+    {
+      "name": "EAST LANE",
+      "x0": 24.0,
+      "z0": -65.0,
+      "x1": 55.0,
+      "z1": 65.0
+    },
+    {
+      "name": "WEST LANE",
+      "x0": -55.0,
+      "z0": -65.0,
+      "x1": -24.0,
+      "z1": 65.0
+    },
+    {
+      "name": "LODGE YARD",
+      "x0": -24.0,
+      "z0": -65.0,
+      "x1": 24.0,
+      "z1": 65.0
+    }
+  ],
+  "points": [
+    {
+      "x": -9.425,
+      "y": 0.0,
+      "z": -6.6,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "right",
+      "zone": "LODGE"
+    },
+    {
+      "x": -8.2,
+      "y": 0.0,
+      "z": -4.9,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE"
+    },
+    {
+      "x": -3.375,
+      "y": 0.0,
+      "z": -6.6,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "right",
+      "zone": "LODGE"
+    },
+    {
+      "x": -3.375,
+      "y": 0.0,
+      "z": -4.9,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "left",
+      "zone": "LODGE"
+    },
+    {
+      "x": 1.4,
+      "y": 0.0,
+      "z": -6.6,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "LODGE"
+    },
+    {
+      "x": 1.4,
+      "y": 0.0,
+      "z": -4.9,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "LODGE"
+    },
+    {
+      "x": 6.2,
+      "y": 0.0,
+      "z": -6.6,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "LODGE"
+    },
+    {
+      "x": -9.425,
+      "y": 0.0,
+      "z": 6.6,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "left",
+      "zone": "LODGE"
+    },
+    {
+      "x": -8.2,
+      "y": 0.0,
+      "z": 4.9,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE"
+    },
+    {
+      "x": -5.25,
+      "y": 0.0,
+      "z": 6.6,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "right",
+      "zone": "LODGE"
+    },
+    {
+      "x": -2.25,
+      "y": 0.0,
+      "z": 4.9,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "right",
+      "zone": "LODGE"
+    },
+    {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 6.6,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE"
+    },
+    {
+      "x": 5.25,
+      "y": 0.0,
+      "z": 6.6,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "left",
+      "zone": "LODGE"
+    },
+    {
+      "x": 8.2,
+      "y": 0.0,
+      "z": 4.9,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE"
+    },
+    {
+      "x": 9.425,
+      "y": 0.0,
+      "z": 6.6,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "right",
+      "zone": "LODGE"
+    },
+    {
+      "x": -10.6,
+      "y": 0.0,
+      "z": -2.6,
+      "nx": -1.0,
+      "nz": 0.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "LODGE"
+    },
+    {
+      "x": -10.6,
+      "y": 0.0,
+      "z": 2.6,
+      "nx": -1.0,
+      "nz": 0.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "LODGE"
+    },
+    {
+      "x": -8.9,
+      "y": 0.0,
+      "z": -2.6,
+      "nx": 1.0,
+      "nz": 0.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "LODGE"
+    },
+    {
+      "x": 8.9,
+      "y": 0.0,
+      "z": -1.825,
+      "nx": -1.0,
+      "nz": 0.0,
+      "height_class": "stand",
+      "peek": "right",
+      "zone": "LODGE"
+    },
+    {
+      "x": 10.6,
+      "y": 0.0,
+      "z": -1.825,
+      "nx": 1.0,
+      "nz": 0.0,
+      "height_class": "stand",
+      "peek": "left",
+      "zone": "LODGE"
+    },
+    {
+      "x": 8.9,
+      "y": 0.0,
+      "z": 1.825,
+      "nx": -1.0,
+      "nz": 0.0,
+      "height_class": "stand",
+      "peek": "left",
+      "zone": "LODGE"
+    },
+    {
+      "x": 10.6,
+      "y": 0.0,
+      "z": 1.825,
+      "nx": 1.0,
+      "nz": 0.0,
+      "height_class": "stand",
+      "peek": "right",
+      "zone": "LODGE"
+    },
+    {
+      "x": -7.5,
+      "y": 0.0,
+      "z": 1.15,
+      "nx": 1.0,
+      "nz": 0.0,
+      "height_class": "stand",
+      "peek": "left",
+      "zone": "LODGE"
+    },
+    {
+      "x": -8.825,
+      "y": 0.0,
+      "z": 2.3,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "right",
+      "zone": "LODGE"
+    },
+    {
+      "x": -4.65,
+      "y": 0.0,
+      "z": 0.0,
+      "nx": -1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE"
+    },
+    {
+      "x": -2.55,
+      "y": 0.0,
+      "z": 0.0,
+      "nx": 1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE"
+    },
+    {
+      "x": -3.6,
+      "y": 0.0,
+      "z": -1.75,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE"
+    },
+    {
+      "x": -3.6,
+      "y": 0.0,
+      "z": 1.75,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE"
+    },
+    {
+      "x": -4.4,
+      "y": 0.0,
+      "z": -3.4,
+      "nx": 1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE"
+    },
+    {
+      "x": -4.4,
+      "y": 0.0,
+      "z": 3.4,
+      "nx": 1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE"
+    },
+    {
+      "x": -2.6,
+      "y": 0.0,
+      "z": -3.4,
+      "nx": -1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE"
+    },
+    {
+      "x": 1.0,
+      "y": 0.0,
+      "z": -3.4,
+      "nx": 1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE"
+    },
+    {
+      "x": 4.8,
+      "y": 0.0,
+      "z": -3.0,
+      "nx": 1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE"
+    },
+    {
+      "x": -2.1,
+      "y": 0.0,
+      "z": 2.6,
+      "nx": -1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE"
+    },
+    {
+      "x": 1.1,
+      "y": 0.0,
+      "z": 2.6,
+      "nx": 1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE"
+    },
+    {
+      "x": -0.5,
+      "y": 0.0,
+      "z": 1.55,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE"
+    },
+    {
+      "x": 4.7,
+      "y": 0.0,
+      "z": -4.525,
+      "nx": -1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE"
+    },
+    {
+      "x": -39.1,
+      "y": 0.155,
+      "z": 21.9,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "left",
+      "zone": "CABIN"
+    },
+    {
+      "x": -36.175,
+      "y": 0.25,
+      "z": 23.55,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "CABIN"
+    },
+    {
+      "x": -39.8,
+      "y": 0.25,
+      "z": 26.45,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "right",
+      "zone": "CABIN"
+    },
+    {
+      "x": -39.8,
+      "y": 0.25,
+      "z": 28.1,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "left",
+      "zone": "CABIN"
+    },
+    {
+      "x": -40.8,
+      "y": -0.377,
+      "z": 21.6,
+      "nx": -1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "CABIN"
+    },
+    {
+      "x": 35.05,
+      "y": 0.1,
+      "z": -11.25,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "GREENHOUSE"
+    },
+    {
+      "x": 41.85,
+      "y": 0.1,
+      "z": -11.25,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "GREENHOUSE"
+    },
+    {
+      "x": 35.05,
+      "y": 0.1,
+      "z": -8.75,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "GREENHOUSE"
+    },
+    {
+      "x": 41.85,
+      "y": 0.1,
+      "z": -8.75,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "GREENHOUSE"
+    },
+    {
+      "x": 11.1,
+      "y": -0.916,
+      "z": -46.25,
+      "nx": -1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "BOATHOUSE"
+    },
+    {
+      "x": 24.9,
+      "y": -0.916,
+      "z": -46.25,
+      "nx": 1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "BOATHOUSE"
+    },
+    {
+      "x": 46.2,
+      "y": 0.2,
+      "z": -28.15,
+      "nx": -1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "TOOL SHED"
+    },
+    {
+      "x": 47.3,
+      "y": 0.2,
+      "z": -29.9,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "TOOL SHED"
+    },
+    {
+      "x": 34.6,
+      "y": -0.1,
+      "z": 50.7,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "WOODSHED"
+    },
+    {
+      "x": -11.561,
+      "y": -0.1,
+      "z": 51.369,
+      "nx": -1.0,
+      "nz": 0.0,
+      "height_class": "stand",
+      "peek": "left",
+      "zone": "PARKING"
+    },
+    {
+      "x": -4.439,
+      "y": -0.1,
+      "z": 53.631,
+      "nx": 1.0,
+      "nz": 0.0,
+      "height_class": "stand",
+      "peek": "left",
+      "zone": "PARKING"
+    },
+    {
+      "x": -10.411,
+      "y": -0.1,
+      "z": 50.219,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "right",
+      "zone": "PARKING"
+    },
+    {
+      "x": -5.589,
+      "y": -0.1,
+      "z": 50.219,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "left",
+      "zone": "PARKING"
+    },
+    {
+      "x": -10.411,
+      "y": -0.1,
+      "z": 54.781,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "left",
+      "zone": "PARKING"
+    },
+    {
+      "x": -5.589,
+      "y": -0.1,
+      "z": 54.781,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "right",
+      "zone": "PARKING"
+    },
+    {
+      "x": 7.298,
+      "y": -0.1,
+      "z": 48.572,
+      "nx": -1.0,
+      "nz": 0.0,
+      "height_class": "stand",
+      "peek": "left",
+      "zone": "PARKING"
+    },
+    {
+      "x": 13.702,
+      "y": -0.1,
+      "z": 48.572,
+      "nx": 1.0,
+      "nz": 0.0,
+      "height_class": "stand",
+      "peek": "right",
+      "zone": "PARKING"
+    },
+    {
+      "x": 8.448,
+      "y": -0.1,
+      "z": 47.422,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "right",
+      "zone": "PARKING"
+    },
+    {
+      "x": 12.552,
+      "y": -0.1,
+      "z": 47.422,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "left",
+      "zone": "PARKING"
+    },
+    {
+      "x": 8.448,
+      "y": -0.1,
+      "z": 51.578,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "left",
+      "zone": "PARKING"
+    },
+    {
+      "x": 12.552,
+      "y": -0.1,
+      "z": 51.578,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "right",
+      "zone": "PARKING"
+    },
+    {
+      "x": -9.6,
+      "y": -0.072,
+      "z": 64.2,
+      "nx": -1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "PARKING"
+    },
+    {
+      "x": 9.6,
+      "y": -0.069,
+      "z": 64.2,
+      "nx": 1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "PARKING"
+    },
+    {
+      "x": -8.45,
+      "y": -0.1,
+      "z": 62.9,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "PARKING"
+    },
+    {
+      "x": 5.633,
+      "y": -0.1,
+      "z": 62.9,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "PARKING"
+    },
+    {
+      "x": 23.1,
+      "y": -0.1,
+      "z": 57.05,
+      "nx": -1.0,
+      "nz": 0.0,
+      "height_class": "stand",
+      "peek": "left",
+      "zone": "PARKING"
+    },
+    {
+      "x": 28.3,
+      "y": -0.1,
+      "z": 57.05,
+      "nx": 1.0,
+      "nz": 0.0,
+      "height_class": "stand",
+      "peek": "right",
+      "zone": "PARKING"
+    },
+    {
+      "x": 24.25,
+      "y": -0.1,
+      "z": 55.9,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "right",
+      "zone": "PARKING"
+    },
+    {
+      "x": 27.15,
+      "y": -0.1,
+      "z": 61.1,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "right",
+      "zone": "PARKING"
+    },
+    {
+      "x": -14.0,
+      "y": -0.1,
+      "z": 43.81,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "PARKING"
+    },
+    {
+      "x": -14.0,
+      "y": -0.1,
+      "z": 46.19,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "left",
+      "zone": "PARKING"
+    },
+    {
+      "x": 16.0,
+      "y": -0.1,
+      "z": 42.87,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "PARKING"
+    },
+    {
+      "x": 16.0,
+      "y": -0.1,
+      "z": 45.13,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "PARKING"
+    },
+    {
+      "x": 22.0,
+      "y": -0.1,
+      "z": 50.837,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "PARKING"
+    },
+    {
+      "x": 22.0,
+      "y": -0.1,
+      "z": 53.163,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "PARKING"
+    },
+    {
+      "x": 43.307,
+      "y": 0.2,
+      "z": 25.054,
+      "nx": -1.0,
+      "nz": 0.0,
+      "height_class": "stand",
+      "peek": "left",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 48.693,
+      "y": 0.2,
+      "z": 25.054,
+      "nx": 1.0,
+      "nz": 0.0,
+      "height_class": "stand",
+      "peek": "right",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 44.457,
+      "y": 0.2,
+      "z": 23.904,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "right",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 44.457,
+      "y": 0.2,
+      "z": 28.096,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "left",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 33.812,
+      "y": 0.12,
+      "z": 20.5,
+      "nx": 1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "GARDEN"
+    },
+    {
+      "x": 32.0,
+      "y": 0.079,
+      "z": 22.276,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 47.165,
+      "y": 0.17,
+      "z": -2.215,
+      "nx": -1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 49.0,
+      "y": 0.205,
+      "z": -3.365,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 49.0,
+      "y": 0.233,
+      "z": 0.365,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 26.5,
+      "y": 0.096,
+      "z": -2.017,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 27.0,
+      "y": 0.137,
+      "z": 6.859,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 27.0,
+      "y": 0.148,
+      "z": 9.141,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 35.0,
+      "y": 0.132,
+      "z": -20.119,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 35.0,
+      "y": 0.112,
+      "z": -17.881,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 24.5,
+      "y": 0.11,
+      "z": 2.37,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "right",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 24.5,
+      "y": 0.125,
+      "z": 4.63,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 50.0,
+      "y": 0.15,
+      "z": 6.95,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 50.0,
+      "y": 0.15,
+      "z": 9.05,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 22.54,
+      "y": 0.183,
+      "z": 13.15,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE YARD"
+    },
+    {
+      "x": 26.46,
+      "y": 0.163,
+      "z": 13.15,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 22.54,
+      "y": 0.177,
+      "z": 15.05,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE YARD"
+    },
+    {
+      "x": 26.46,
+      "y": 0.161,
+      "z": 15.05,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 48.005,
+      "y": 0.197,
+      "z": -23.606,
+      "nx": -1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 52.795,
+      "y": 0.165,
+      "z": -20.394,
+      "nx": 1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 49.155,
+      "y": 0.2,
+      "z": -24.756,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 49.155,
+      "y": 0.189,
+      "z": -19.244,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 25.15,
+      "y": 0.101,
+      "z": -9.45,
+      "nx": -1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 25.15,
+      "y": 0.113,
+      "z": -4.55,
+      "nx": -1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 26.85,
+      "y": 0.102,
+      "z": -9.45,
+      "nx": 1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 26.85,
+      "y": 0.105,
+      "z": -4.55,
+      "nx": 1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": -30.0,
+      "y": -0.991,
+      "z": -46.711,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "NORTH SHORE"
+    },
+    {
+      "x": -13.45,
+      "y": 0.057,
+      "z": -12.875,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE YARD"
+    },
+    {
+      "x": -8.55,
+      "y": 0.048,
+      "z": -12.875,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE YARD"
+    },
+    {
+      "x": -13.45,
+      "y": 0.024,
+      "z": -11.125,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE YARD"
+    },
+    {
+      "x": -8.55,
+      "y": 0.023,
+      "z": -11.125,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE YARD"
+    },
+    {
+      "x": 8.55,
+      "y": 0.045,
+      "z": -12.875,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE YARD"
+    },
+    {
+      "x": 13.45,
+      "y": 0.052,
+      "z": -12.875,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE YARD"
+    },
+    {
+      "x": 8.55,
+      "y": 0.021,
+      "z": -11.125,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE YARD"
+    },
+    {
+      "x": 13.45,
+      "y": 0.022,
+      "z": -11.125,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE YARD"
+    },
+    {
+      "x": -2.45,
+      "y": -0.061,
+      "z": -20.85,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE YARD"
+    },
+    {
+      "x": 2.45,
+      "y": -0.057,
+      "z": -20.85,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE YARD"
+    },
+    {
+      "x": -2.45,
+      "y": -0.032,
+      "z": -19.15,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE YARD"
+    },
+    {
+      "x": 2.45,
+      "y": -0.034,
+      "z": -19.15,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE YARD"
+    },
+    {
+      "x": -12.0,
+      "y": -0.063,
+      "z": -26.13,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "LODGE YARD"
+    },
+    {
+      "x": -12.0,
+      "y": -0.053,
+      "z": -23.87,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "left",
+      "zone": "LODGE YARD"
+    },
+    {
+      "x": 10.0,
+      "y": -0.052,
+      "z": -28.211,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE YARD"
+    },
+    {
+      "x": 10.0,
+      "y": -0.057,
+      "z": -25.789,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE YARD"
+    },
+    {
+      "x": 0.0,
+      "y": -0.05,
+      "z": -31.05,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE YARD"
+    },
+    {
+      "x": 0.0,
+      "y": -0.05,
+      "z": -28.95,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE YARD"
+    },
+    {
+      "x": -13.387,
+      "y": 0.001,
+      "z": -8.5,
+      "nx": -1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE YARD"
+    },
+    {
+      "x": -10.613,
+      "y": 0.0,
+      "z": -8.5,
+      "nx": 1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE"
+    },
+    {
+      "x": -12.0,
+      "y": 0.0,
+      "z": -7.0,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE YARD"
+    },
+    {
+      "x": 11.113,
+      "y": 0.0,
+      "z": -8.0,
+      "nx": -1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE"
+    },
+    {
+      "x": 13.887,
+      "y": 0.002,
+      "z": -8.0,
+      "nx": 1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE YARD"
+    },
+    {
+      "x": 12.5,
+      "y": 0.0,
+      "z": -6.5,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "LODGE YARD"
+    },
+    {
+      "x": -32.158,
+      "y": -0.095,
+      "z": -13.066,
+      "nx": -1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "CREEK"
+    },
+    {
+      "x": -27.842,
+      "y": -0.032,
+      "z": -13.066,
+      "nx": 1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "WEST LANE"
+    },
+    {
+      "x": -31.008,
+      "y": -0.08,
+      "z": -14.216,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "CREEK"
+    },
+    {
+      "x": -28.992,
+      "y": -0.023,
+      "z": -9.784,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "WEST LANE"
+    },
+    {
+      "x": -29.984,
+      "y": -0.006,
+      "z": 11.227,
+      "nx": -1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "WEST LANE"
+    },
+    {
+      "x": -26.016,
+      "y": 0.002,
+      "z": 11.227,
+      "nx": 1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "WEST LANE"
+    },
+    {
+      "x": -28.834,
+      "y": 0.008,
+      "z": 10.077,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "WEST LANE"
+    },
+    {
+      "x": -28.834,
+      "y": -0.009,
+      "z": 13.923,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "WEST LANE"
+    },
+    {
+      "x": -54.049,
+      "y": -0.071,
+      "z": 6.979,
+      "nx": -1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "CREEK"
+    },
+    {
+      "x": -49.951,
+      "y": -0.072,
+      "z": 6.979,
+      "nx": 1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "CREEK"
+    },
+    {
+      "x": -52.899,
+      "y": -0.062,
+      "z": 5.829,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "CREEK"
+    },
+    {
+      "x": -52.899,
+      "y": -0.075,
+      "z": 10.171,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "CREEK"
+    },
+    {
+      "x": -53.167,
+      "y": -0.076,
+      "z": -12.994,
+      "nx": -1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "CREEK"
+    },
+    {
+      "x": -48.833,
+      "y": -0.092,
+      "z": -12.994,
+      "nx": 1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "CREEK"
+    },
+    {
+      "x": -52.017,
+      "y": -0.085,
+      "z": -14.144,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "CREEK"
+    },
+    {
+      "x": -52.017,
+      "y": -0.074,
+      "z": -9.856,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "CREEK"
+    },
+    {
+      "x": -35.107,
+      "y": -0.16,
+      "z": -27.9,
+      "nx": -1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "CREEK"
+    },
+    {
+      "x": -30.893,
+      "y": -0.16,
+      "z": -27.9,
+      "nx": 1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "WEST LANE"
+    },
+    {
+      "x": -33.957,
+      "y": -0.146,
+      "z": -29.05,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "CREEK"
+    },
+    {
+      "x": -33.957,
+      "y": -0.14,
+      "z": -24.95,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "CREEK"
+    },
+    {
+      "x": -31.444,
+      "y": -0.016,
+      "z": 33.237,
+      "nx": -1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "CREEK"
+    },
+    {
+      "x": -27.556,
+      "y": 0.0,
+      "z": 33.237,
+      "nx": 1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "WEST LANE"
+    },
+    {
+      "x": -30.294,
+      "y": -0.002,
+      "z": 32.087,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "WEST LANE"
+    },
+    {
+      "x": -30.294,
+      "y": -0.001,
+      "z": 35.913,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "WEST LANE"
+    },
+    {
+      "x": -43.5,
+      "y": -0.481,
+      "z": 2.687,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "CREEK"
+    },
+    {
+      "x": -30.0,
+      "y": 0.047,
+      "z": 2.837,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "WEST LANE"
+    },
+    {
+      "x": -29.2,
+      "y": 0.047,
+      "z": 5.862,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "WEST LANE"
+    },
+    {
+      "x": -32.45,
+      "y": -0.001,
+      "z": 17.15,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "CREEK"
+    },
+    {
+      "x": -28.55,
+      "y": 0.0,
+      "z": 17.15,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "WEST LANE"
+    },
+    {
+      "x": -32.45,
+      "y": 0.157,
+      "z": 18.85,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "CREEK"
+    },
+    {
+      "x": -28.55,
+      "y": 0.0,
+      "z": 18.85,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "WEST LANE"
+    },
+    {
+      "x": -35.45,
+      "y": -0.122,
+      "z": -18.85,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "CREEK"
+    },
+    {
+      "x": -30.55,
+      "y": -0.11,
+      "z": -18.85,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "WEST LANE"
+    },
+    {
+      "x": -35.45,
+      "y": -0.116,
+      "z": -17.15,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "CREEK"
+    },
+    {
+      "x": -30.55,
+      "y": -0.09,
+      "z": -17.15,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "WEST LANE"
+    },
+    {
+      "x": 20.688,
+      "y": -0.1,
+      "z": 61.963,
+      "nx": -1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "PARKING"
+    },
+    {
+      "x": 25.601,
+      "y": -0.1,
+      "z": 61.963,
+      "nx": 1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "PARKING"
+    },
+    {
+      "x": 54.213,
+      "y": 0.178,
+      "z": -18.083,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 54.213,
+      "y": 0.251,
+      "z": -12.312,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 50.754,
+      "y": 0.15,
+      "z": 17.133,
+      "nx": -1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 51.904,
+      "y": 0.141,
+      "z": 15.983,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 51.904,
+      "y": 0.123,
+      "z": 19.936,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": -53.516,
+      "y": 0.018,
+      "z": 62.508,
+      "nx": -1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "WEST LANE"
+    },
+    {
+      "x": -49.121,
+      "y": 0.037,
+      "z": 62.508,
+      "nx": 1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "WEST LANE"
+    },
+    {
+      "x": -52.366,
+      "y": 0.016,
+      "z": 61.358,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "WEST LANE"
+    },
+    {
+      "x": 50.769,
+      "y": 0.207,
+      "z": -16.888,
+      "nx": -1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 49.85,
+      "y": 0.15,
+      "z": 13.198,
+      "nx": -1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 54.209,
+      "y": 0.179,
+      "z": 8.87,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 51.0,
+      "y": 0.15,
+      "z": 14.348,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 53.95,
+      "y": 0.126,
+      "z": -26.003,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 31.584,
+      "y": -0.083,
+      "z": 60.548,
+      "nx": -1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 36.42,
+      "y": 0.0,
+      "z": 60.548,
+      "nx": 1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 32.734,
+      "y": -0.057,
+      "z": 59.398,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 32.734,
+      "y": -0.057,
+      "z": 64.326,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 50.36,
+      "y": 0.2,
+      "z": 25.5,
+      "nx": -1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 53.991,
+      "y": 0.05,
+      "z": 25.5,
+      "nx": 1.0,
+      "nz": 0.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 52.175,
+      "y": 0.163,
+      "z": 24.35,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 52.175,
+      "y": 0.165,
+      "z": 28.194,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "crouch",
+      "peek": "over",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": -53.2,
+      "y": -0.019,
+      "z": 27.104,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "CREEK"
+    },
+    {
+      "x": -53.2,
+      "y": -0.045,
+      "z": 25.136,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "CREEK"
+    },
+    {
+      "x": 54.2,
+      "y": 0.162,
+      "z": -19.842,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 54.58,
+      "y": 0.104,
+      "z": -38.707,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "NORTH SHORE"
+    },
+    {
+      "x": 54.58,
+      "y": 0.007,
+      "z": -40.533,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "NORTH SHORE"
+    },
+    {
+      "x": -54.5,
+      "y": -0.057,
+      "z": -23.018,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "CREEK"
+    },
+    {
+      "x": -54.5,
+      "y": -0.049,
+      "z": -25.002,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "CREEK"
+    },
+    {
+      "x": 50.58,
+      "y": -0.18,
+      "z": 63.764,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 52.58,
+      "y": -0.18,
+      "z": 57.994,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 52.58,
+      "y": -0.172,
+      "z": 56.106,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": -25.44,
+      "y": 0.002,
+      "z": 63.185,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "WEST LANE"
+    },
+    {
+      "x": -54.49,
+      "y": 0.017,
+      "z": 59.044,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "WEST LANE"
+    },
+    {
+      "x": -54.49,
+      "y": 0.01,
+      "z": 57.096,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "WEST LANE"
+    },
+    {
+      "x": -54.24,
+      "y": -0.081,
+      "z": -17.585,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "CREEK"
+    },
+    {
+      "x": -54.24,
+      "y": -0.071,
+      "z": -19.395,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "CREEK"
+    },
+    {
+      "x": -54.05,
+      "y": -0.057,
+      "z": 14.5,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "CREEK"
+    },
+    {
+      "x": -54.05,
+      "y": -0.066,
+      "z": 12.6,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "CREEK"
+    },
+    {
+      "x": -47.05,
+      "y": -0.038,
+      "z": 18.291,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "CREEK"
+    },
+    {
+      "x": -47.05,
+      "y": -0.059,
+      "z": 16.369,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "CREEK"
+    },
+    {
+      "x": -49.56,
+      "y": -0.063,
+      "z": 21.307,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "CREEK"
+    },
+    {
+      "x": -49.56,
+      "y": -0.059,
+      "z": 19.453,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "CREEK"
+    },
+    {
+      "x": -48.32,
+      "y": -0.078,
+      "z": -27.625,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "CREEK"
+    },
+    {
+      "x": -48.32,
+      "y": -0.077,
+      "z": -29.715,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "CREEK"
+    },
+    {
+      "x": -52.74,
+      "y": -0.026,
+      "z": -28.212,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "CREEK"
+    },
+    {
+      "x": -52.74,
+      "y": -0.021,
+      "z": -30.188,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "CREEK"
+    },
+    {
+      "x": -50.66,
+      "y": -0.051,
+      "z": -34.014,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "CREEK"
+    },
+    {
+      "x": -50.66,
+      "y": -0.055,
+      "z": -35.826,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "CREEK"
+    },
+    {
+      "x": -25.22,
+      "y": 0.0,
+      "z": 41.862,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "WEST LANE"
+    },
+    {
+      "x": -25.22,
+      "y": 0.0,
+      "z": 40.078,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "WEST LANE"
+    },
+    {
+      "x": -25.2,
+      "y": -0.031,
+      "z": 49.416,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "WEST LANE"
+    },
+    {
+      "x": -25.2,
+      "y": -0.036,
+      "z": 47.604,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "WEST LANE"
+    },
+    {
+      "x": -31.24,
+      "y": 0.026,
+      "z": 45.684,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "CREEK"
+    },
+    {
+      "x": -31.24,
+      "y": 0.013,
+      "z": 43.996,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "CREEK"
+    },
+    {
+      "x": -29.53,
+      "y": 0.0,
+      "z": 40.764,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "WEST LANE"
+    },
+    {
+      "x": -49.75,
+      "y": 0.047,
+      "z": 56.308,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "WEST LANE"
+    },
+    {
+      "x": -49.75,
+      "y": 0.048,
+      "z": 54.492,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "WEST LANE"
+    },
+    {
+      "x": -44.82,
+      "y": 0.059,
+      "z": 49.928,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "CREEK"
+    },
+    {
+      "x": -44.82,
+      "y": 0.03,
+      "z": 48.032,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "CREEK"
+    },
+    {
+      "x": -43.68,
+      "y": 0.111,
+      "z": 55.51,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "WEST LANE"
+    },
+    {
+      "x": -43.68,
+      "y": 0.104,
+      "z": 53.57,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "WEST LANE"
+    },
+    {
+      "x": -46.55,
+      "y": 0.071,
+      "z": 58.451,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "WEST LANE"
+    },
+    {
+      "x": -46.55,
+      "y": 0.087,
+      "z": 56.629,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "WEST LANE"
+    },
+    {
+      "x": 50.8,
+      "y": 0.2,
+      "z": 23.753,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 44.61,
+      "y": -0.099,
+      "z": 58.166,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 44.61,
+      "y": -0.104,
+      "z": 56.014,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 50.2,
+      "y": -0.163,
+      "z": 53.789,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 50.2,
+      "y": -0.166,
+      "z": 51.971,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 42.42,
+      "y": -0.074,
+      "z": 54.906,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 42.42,
+      "y": -0.069,
+      "z": 53.154,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 48.16,
+      "y": -0.146,
+      "z": 55.068,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 46.91,
+      "y": -0.142,
+      "z": 61.553,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 46.91,
+      "y": -0.138,
+      "z": 59.667,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "EAST LANE"
+    },
+    {
+      "x": 29.77,
+      "y": -0.125,
+      "z": -41.233,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "NORTH SHORE"
+    },
+    {
+      "x": 29.77,
+      "y": -0.333,
+      "z": -42.967,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "NORTH SHORE"
+    },
+    {
+      "x": 25.42,
+      "y": -0.14,
+      "z": -41.331,
+      "nx": 0.0,
+      "nz": 1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "NORTH SHORE"
+    },
+    {
+      "x": 25.42,
+      "y": -0.363,
+      "z": -43.149,
+      "nx": 0.0,
+      "nz": -1.0,
+      "height_class": "stand",
+      "peek": "both",
+      "zone": "NORTH SHORE"
+    }
+  ]
+}

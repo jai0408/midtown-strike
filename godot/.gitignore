@@ -1,0 +1,8 @@
+# Godot cache and per-machine files
+.godot/
+*.translation
+export_presets.cfg
+/build/
+
+# Generated art: run `zsh tools/godot_sync_assets.sh` from the repo root
+/assets/

@@ -1,0 +1,201 @@
+{
+  "pine0": {
+    "cls": "tree",
+    "atlas": "leaf",
+    "h": 15.0,
+    "r": 4.6,
+    "trunk": 0.3,
+    "slots": [
+      "fol_bark",
+      "fol_leaf"
+    ]
+  },
+  "pine1": {
+    "cls": "tree",
+    "atlas": "leaf",
+    "h": 19.0,
+    "r": 5.0,
+    "trunk": 0.34,
+    "slots": [
+      "fol_bark",
+      "fol_leaf"
+    ]
+  },
+  "spruce0": {
+    "cls": "tree",
+    "atlas": "leaf",
+    "h": 16.0,
+    "r": 3.8,
+    "trunk": 0.28,
+    "slots": [
+      "fol_bark",
+      "fol_leaf"
+    ]
+  },
+  "birch0": {
+    "cls": "tree",
+    "atlas": "leaf",
+    "h": 10.5,
+    "r": 3.4,
+    "trunk": 0.15,
+    "slots": [
+      "fol_bark",
+      "fol_leaf"
+    ]
+  },
+  "birch1": {
+    "cls": "tree",
+    "atlas": "leaf",
+    "h": 9.0,
+    "r": 3.6,
+    "trunk": 0.14,
+    "slots": [
+      "fol_bark",
+      "fol_leaf"
+    ]
+  },
+  "maple0": {
+    "cls": "tree",
+    "atlas": "leaf",
+    "h": 11.0,
+    "r": 4.8,
+    "trunk": 0.25,
+    "slots": [
+      "fol_bark",
+      "fol_leaf"
+    ]
+  },
+  "bush0": {
+    "cls": "bush",
+    "atlas": "leaf",
+    "h": 1.35,
+    "r": 1.2,
+    "trunk": 0,
+    "slots": [
+      "fol_bark",
+      "fol_leaf"
+    ]
+  },
+  "bush1": {
+    "cls": "bush",
+    "atlas": "leaf",
+    "h": 1.1,
+    "r": 1.05,
+    "trunk": 0,
+    "slots": [
+      "fol_bark",
+      "fol_leaf"
+    ]
+  },
+  "blueberry0": {
+    "cls": "bush",
+    "atlas": "pl",
+    "h": 0.8,
+    "r": 0.8,
+    "trunk": 0,
+    "slots": [
+      "fol_bark",
+      "fol_pl"
+    ]
+  },
+  "fern0": {
+    "cls": "fern",
+    "atlas": "leaf",
+    "h": 1.05,
+    "r": 1.4,
+    "trunk": 0,
+    "slots": [
+      "fol_leaf"
+    ]
+  },
+  "fern1": {
+    "cls": "fern",
+    "atlas": "pl",
+    "h": 1.0,
+    "r": 1.4,
+    "trunk": 0,
+    "slots": [
+      "fol_pl"
+    ]
+  },
+  "clover0": {
+    "cls": "plant",
+    "atlas": "pl",
+    "h": 0.12,
+    "r": 0.8,
+    "trunk": 0,
+    "slots": [
+      "fol_pl"
+    ]
+  },
+  "lupine0": {
+    "cls": "plant",
+    "atlas": "pl",
+    "h": 1.1,
+    "r": 0.7,
+    "trunk": 0,
+    "slots": [
+      "fol_pl"
+    ]
+  },
+  "fireweed0": {
+    "cls": "plant",
+    "atlas": "pl",
+    "h": 1.6,
+    "r": 0.7,
+    "trunk": 0,
+    "slots": [
+      "fol_pl"
+    ]
+  },
+  "reed0": {
+    "cls": "tall",
+    "atlas": "pl",
+    "h": 1.9,
+    "r": 0.9,
+    "trunk": 0,
+    "slots": [
+      "fol_pl"
+    ]
+  },
+  "cattail0": {
+    "cls": "tall",
+    "atlas": "pl",
+    "h": 2.0,
+    "r": 0.9,
+    "trunk": 0,
+    "slots": [
+      "fol_pl"
+    ]
+  },
+  "rock0": {
+    "cls": "rock",
+    "atlas": "pl",
+    "h": 0.45,
+    "r": 0.6,
+    "trunk": 0,
+    "slots": [
+      "fol_rock"
+    ]
+  },
+  "rock1": {
+    "cls": "rock",
+    "atlas": "pl",
+    "h": 0.7,
+    "r": 1.0,
+    "trunk": 0,
+    "slots": [
+      "fol_rock"
+    ]
+  },
+  "grass0": {
+    "cls": "grass",
+    "atlas": "pl",
+    "h": 0.72,
+    "r": 0.55,
+    "trunk": 0,
+    "slots": [
+      "fol_pl"
+    ]
+  }
+}
