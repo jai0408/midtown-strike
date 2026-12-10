@@ -1,4 +1,4 @@
-"""Generates SourceAssets/textures/sky_clouds.png: a tileable cloud-coverage texture for the cheap sky-dome clouds.
+"""Generates out/textures/sky_clouds.png: a tileable cloud-coverage texture for the cheap sky-dome clouds.
 
 Spectral (1/f^beta) noise from an inverse FFT tiles seamlessly. R = coverage (soft-thresholded),
 G = a second, finer octave used for cloud shading. Deterministic (fixed seed), so rebuilds are identical.
@@ -17,7 +17,7 @@ COVERAGE_LOW, COVERAGE_HIGH = 0.50, 0.66     # noise values mapped to clear sky 
 SPECTRAL_BETA = 3.8                          # higher = softer, larger cloud shapes
 EDGE_BETA, EDGE_MIX = 2.5, 0.3               # finer octave mixed in for billowy edges
 
-OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "SourceAssets", "textures", "sky_clouds.png")
+OUT = os.path.join(os.path.join(os.path.dirname(os.path.abspath(__file__)), "out"), "textures", "sky_clouds.png")
 
 
 def spectral_noise(size, beta, rng):

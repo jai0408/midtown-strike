@@ -18,6 +18,13 @@ zsh tools/godot_sync_assets.sh            # copies the generated art into godot/
 godot --headless --path godot --import    # first import + class cache
 ```
 
+`tools/godot_sync_assets.sh` reads only files this repo builds. On a fresh clone, make the scenery export first (Blender, about a minute):
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --python tools/scenery_export/export_assets.py
+python3 tools/scenery_export/make_ground_masks.py && python3 tools/scenery_export/make_clouds.py
+```
+
 `tools/godot_sync_assets.sh` reads only files this repo builds:
 
 | Art | Source |
@@ -25,9 +32,9 @@ godot --headless --path godot --import    # first import + class cache
 | Cedar Lodge buildings and terrain | `tools/blender/glb/lodge.glb`, made by the Blender scripts. It's dequantized for Godot with `npx @gltf-transform/cli`. |
 | Soldier: 25 bones, 23 clips | Decoded from `src/chars/soldier2_asset.js`, built by `tools/build_soldier2_glb.mjs`. |
 | Weapons (M4, M1911, KSR-29, knife) | `tools/blender/glb/*.glb`. Their textures are re-encoded to PNG by `tools/glb_images_to_png.py`, because Godot's JPEG decoder rejects them. |
-| Foliage meshes and textures | `unreal/SourceAssets/`, made by `unreal/Scripts/export_assets.py`. |
-| PBR scenery (buildings, terrain, hillside, mountains) and its 50 game textures | `unreal/SourceAssets/lodge_scenery.gltf` + `textures/`, styled by `scripts/map/lodge_look.gd` and `shaders/`. Each mesh is placed from `center_game` in `data/scenery_manifest.json`. |
-| Map data (heightfield, colliders, spawns, cover points, weapon grips) | Committed in `godot/data/`, so the game still loads without `unreal/`. |
+| Foliage meshes and textures | `tools/scenery_export/out/` (gitignored), made in Blender by `tools/scenery_export/export_assets.py`. |
+| PBR scenery (buildings, terrain, hillside, mountains) and its 50 game textures | `tools/scenery_export/out/lodge_scenery.gltf` + `textures/`, styled by `scripts/map/lodge_look.gd` and `shaders/`. Each mesh is placed from `center_game` in `data/scenery_manifest.json`. |
+| Map data (heightfield, colliders, spawns, cover points, weapon grips) | Committed in `godot/data/`, so the game loads even before the export has been run. |
 
 None of the art is Epic content. The Unreal Mannequin, template animations and Megascans are licensed for Unreal Engine only, so the Godot version doesn't use them.
 

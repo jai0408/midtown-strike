@@ -1,6 +1,7 @@
-"""Export Cedar Lodge glTF 2.0 assets, PNG textures, and JSON manifests for UE 5.8.
+"""Export Cedar Lodge glTF 2.0 assets, PNG textures and JSON manifests (first written for UE 5.8, now read by Godot
+through tools/godot_sync_assets.sh).
 
-Run: /Applications/Blender.app/Contents/MacOS/Blender -b --python Scripts/export_assets.py
+Run from the repo root: /Applications/Blender.app/Contents/MacOS/Blender -b --python tools/scenery_export/export_assets.py
 """
 import base64, json, math, os, re, shutil, struct, sys, tempfile, zlib
 import bpy
@@ -9,11 +10,10 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from export_env import export_environment_maps
 
-UE_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-GAME_ROOT = os.path.abspath(os.path.join(UE_ROOT, ".."))  # midtown-strike repo root (this project lives in unreal/)
+GAME_ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # midtown-strike repo root
 LODGE_JS = os.path.join(GAME_ROOT, "src", "maps", "lodge_asset.js")
 FOLIAGE_JS = os.path.join(GAME_ROOT, "src", "world", "foliage_asset.js")
-OUT_DIR = os.path.join(UE_ROOT, "SourceAssets")
+OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "out")  # gitignored
 TEX_DIR = os.path.join(OUT_DIR, "textures")
 
 ZONES = [

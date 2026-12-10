@@ -1,4 +1,4 @@
-"""Generates SourceAssets/textures/ground_masks.png: forest-floor and shoreline masks for the playable terrain.
+"""Generates out/textures/ground_masks.png: forest-floor and shoreline masks for the playable terrain.
 
 Same mapping as terrain_splat.png in M_LodgeTerrain: 176 m square, PNG row 0 / column 0 = game z / x = -88 m, no flip.
   R = canopy: ground under each tree's drip line (0.8 x crown radius) turns to darker forest litter.
@@ -27,8 +27,7 @@ WET_WIDTH_M = 2.5
 WET_MAX_ABOVE_WATER_M = 0.75
 WET_Z_MARGIN_M = 4.0                # wet band may reach this far inland of the lake box edge
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC = os.path.join(ROOT, "SourceAssets")
+SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "out")
 OUT = os.path.join(SRC, "textures", "ground_masks.png")
 
 

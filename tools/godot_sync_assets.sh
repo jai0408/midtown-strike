@@ -3,12 +3,12 @@
 # Sources:
 #   tools/blender/glb/*.glb             (Blender scripts in tools/blender)
 #   src/chars/soldier2_asset.js         (procedural soldier GLB, base64; tools/build_soldier2_glb.mjs)
-#   unreal/SourceAssets/                (lodge foliage glTF + manifests + textures; unreal/Scripts/export_assets.py)
+#   tools/scenery_export/out/           (scenery + foliage glTF, manifests, textures; Blender: tools/scenery_export/export_assets.py)
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 GLB="$REPO/tools/blender/glb"
-SRC_ASSETS="$REPO/unreal/SourceAssets"
+SRC_ASSETS="$REPO/tools/scenery_export/out"
 OUT="$REPO/godot/assets"
 DATA="$REPO/godot/data"
 
@@ -45,7 +45,7 @@ if [[ -d "$SRC_ASSETS" ]]; then
     cp "$SRC_ASSETS/$f" "$DATA/$f"
   done
 else
-  echo "note: $SRC_ASSETS not found; using the committed godot/data JSON and skipping foliage meshes"
+  echo "note: $SRC_ASSETS not found; run Blender -b --python tools/scenery_export/export_assets.py first. Using the committed godot/data JSON; scenery and foliage meshes skipped"
 fi
 
 echo "synced into $OUT"

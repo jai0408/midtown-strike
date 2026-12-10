@@ -1,9 +1,9 @@
 """Generate deterministic tactical cover points for Cedar Lodge from lodge_data.json.
 
-Reads SourceAssets/lodge_data.json and SourceAssets/foliage_manifest.json, generates cover
+Reads out/lodge_data.json and out/foliage_manifest.json, generates cover
 points along vertical faces of ground-level colliders and around conifer tree trunks
 (pine/spruce), filters invalid or overcrowded points, and writes:
-  - SourceAssets/cover_points.json  ({"zones": [...], "points": [...]})
+  - out/cover_points.json  ({"zones": [...], "points": [...]})
   - Saved/Review/cover_points.png   (top-down verification plot)
 
 Run: ~/anaconda3/bin/python3 Scripts/make_cover_points.py
@@ -21,11 +21,11 @@ from matplotlib.patches import Circle, Rectangle
 import numpy as np
 
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LODGE_JSON = os.path.join(ROOT, "SourceAssets", "lodge_data.json")
-FOLIAGE_JSON = os.path.join(ROOT, "SourceAssets", "foliage_manifest.json")
-OUT_JSON = os.path.join(ROOT, "SourceAssets", "cover_points.json")
-OUT_PNG = os.path.join(ROOT, "Saved", "Review", "cover_points.png")
+ROOT = os.path.dirname(os.path.abspath(__file__))
+LODGE_JSON = os.path.join(ROOT, "out", "lodge_data.json")
+FOLIAGE_JSON = os.path.join(ROOT, "out", "foliage_manifest.json")
+OUT_JSON = os.path.join(ROOT, "out", "cover_points.json")
+OUT_PNG = os.path.join(ROOT, "out", "cover_points.png")
 
 # Generation & filtering parameters (all in game metres, Y up)
 MIN_COLLIDER_THICKNESS = 0.30     # skip colliders thinner than 0.3 m
