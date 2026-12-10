@@ -1,4 +1,4 @@
-// Cedar Lodge playable terrain (176 m square), ported from M_LodgeTerrain (unreal/Scripts/ue_env_materials.py).
+// Cedar Lodge playable terrain (176 m square), ported from M_LodgeTerrain (unreal/Scripts/ue_env_materials.py, removed 2026-12-10; in git history up to b689730).
 // terrain_splat.png: R grass (lawns), G soil (under trees), B gravel (yard, roads, trails), A rock (steep).
 // Layers tile in world metres; normals are world-aligned (tangent +X, bitangent +Z), since the mesh is a heightfield.
 shader_type spatial;

@@ -1,4 +1,4 @@
-// Distant mountain ring, ported from M_LodgeMountain (unreal/Scripts/ue_env_materials.py), metres instead of cm:
+// Distant mountain ring, ported from M_LodgeMountain (unreal/Scripts/ue_env_materials.py, removed 2026-12-10; in git history up to b689730), metres instead of cm:
 // cool grey rock broken up by strata and streaks, dark conifer forest on the gentle lower slopes, snow on high flats.
 shader_type spatial;
 render_mode cull_back;

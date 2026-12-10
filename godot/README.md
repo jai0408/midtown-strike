@@ -1,6 +1,6 @@
 # Midtown Strike — Godot 4.7
 
-The Godot port of the game. It replaces the Unreal version in `../unreal/`, which needs about 60 GB of disk. Godot needs about 340 MB.
+The Godot port of the game. It replaces the Unreal version, which needed about 60 GB of disk and was removed on 2026-12-10 (still in git history up to b689730). Godot needs about 340 MB.
 
 Cedar Lodge team deathmatch plays end to end:
 - **Teams:** you and 4 bots against 5 bots.

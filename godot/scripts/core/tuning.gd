@@ -1,6 +1,6 @@
 extends Node
 ## Gameplay numbers, ported from the Unreal C++ (cm -> m). Sources:
-## unreal/Source/CedarLodge/CedarGameData.cpp, CedarTypes.h, CedarCharacter.cpp, CedarTDMGameMode.cpp.
+## unreal/Source/CedarLodge/CedarGameData.cpp (removed 2026-12-10; in git history up to b689730),, CedarTypes.h, CedarCharacter.cpp, CedarTDMGameMode.cpp.
 
 enum Weapon { RIFLE, PISTOL, SNIPER, KNIFE }
 enum Stance { STAND, CROUCH, PRONE }

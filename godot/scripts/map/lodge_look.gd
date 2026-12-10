@@ -1,7 +1,7 @@
 class_name LodgeLook
 extends RefCounted
 ## Materials for the PBR scenery export (assets/scenery/lodge_scenery.gltf), keyed by the glTF material name and
-## driven by data/scenery_manifest.json. Same textures and choices as unreal/Scripts/ue_materials.py, which built
+## driven by data/scenery_manifest.json. Same textures and choices as unreal/Scripts/ue_materials.py (removed 2026-12-10; in git history up to b689730), which built
 ## the Unreal look: albedo x vertex colour, ORM, normal maps; glass, emissive lamps, car palette; the terrain and
 ## mountain shaders in res://shaders/.
 
