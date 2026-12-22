@@ -5,6 +5,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { LODGE_GLB, LODGE_DATA as D } from './lodge_asset.js';
 import { GROUND_LAYERS } from './lodge_ground_asset.js';
 import { LODGE_LIGHT } from './lodge_light_asset.js';
+import { createFleet } from '../world/vehicle_fleet.js';
+import { vehicleMaterial } from '../world/vehicle_material.js';
 import { buildScanProps } from '../world/scan_props.js';
 import { createLightVolume } from '../world/light_volume.js';
 import { buildFoliage } from '../world/foliage.js';
@@ -13,7 +15,8 @@ import { smoothPaint } from '../world/paint.js';
 import { scatterPlants, scatterStones } from './lodge_scatter.js';
 import { buildGridNav } from '../world/gridnav.js';
 import { applyTerrainSplat, setTerrainDetail, testTerrainLayers } from '../world/terrain.js';
-import { applyMountainShader, applyOuterGroundShader } from '../world/mountain.js';
+import { MOUNTAIN_RELIEF } from './lodge_mountain_asset.js';
+import { applyMountainShader, applyOuterGroundShader, loadMap } from '../world/mountain.js';
 import { World } from '../core/physics.js';
 import { getMaxAnisotropy, makeCanvas } from '../world/textures.js';
 import { createKoiPond } from '../world/pond.js';
@@ -136,6 +139,8 @@ function prepareMaterial(m, glass, matName) {
   }
 }
 
+const MIRROR_SIZE = { low: 256, medium: 512, high: 1024, ultra: 1024 };
+
 async function loadMinimap(mm) {
   const S = 512;
   const c = makeCanvas(S, S), g = c.getContext('2d');
@@ -177,17 +182,20 @@ export async function buildLodge(onProgress = () => {}) {
     scene.traverse((o) => { if (o.isMesh && o.material && o.material.name === 'terrain') mats.push(o.material); });
     try { for (const m of new Set(mats)) await applyTerrainSplat(m, layers); } catch (e) { console.warn('terrain splat failed', e); }
   }
-  // mountains: triplanar rock / forest / snow shader, rock texture from the terrain rock layer
-  if (layers && layers.layers[3]) {
+  // mountains: relief map, scanned rock, forest and snow
+  let mountainMaps = [];
+  {
     const mm = [];
     scene.traverse((o) => { if (o.isMesh && o.material && o.material.name === 'mountain') mm.push(o.material); });
-    for (const m of new Set(mm)) await applyMountainShader(m, layers.layers[3].albedo, D.sun && D.sun.dir);
+    try { for (const m of new Set(mm)) mountainMaps = await applyMountainShader(m, MOUNTAIN_RELIEF); } catch (e) { console.warn('mountain maps failed', e); }
   }
-  // outer terrain ring (88..160 m): break up olive hillside with granite outcrops & dark conifer mottling
-  {
+  // outer terrain ring (88..160 m)
+  if (mountainMaps.length) {
+    const floor = await loadMap(GROUND_LAYERS[1].albedo, true, THREE.RepeatWrapping);
+    mountainMaps = [...mountainMaps, floor];
     const gm = [];
     scene.traverse((o) => { if (o.isMesh && o.material && o.material.name === 'ground') gm.push(o.material); });
-    for (const m of new Set(gm)) applyOuterGroundShader(m);
+    for (const m of new Set(gm)) applyOuterGroundShader(m, mountainMaps[1], floor);
   }
   // the baked terrain colour is oversaturated under the strong sun
   scene.traverse((o) => {
@@ -217,7 +225,7 @@ export async function buildLodge(onProgress = () => {}) {
   // nothing grows in the pond: drop trees and bushes inside its rim (grass via the exclude test)
   const dry = (list) => (list || []).filter((t) => !inPond(t[0], t[2], -0.6));
   const extra = scatterPlants(D, groundAt, world);   // reeds, lupine, ferns, maples ... (fixed seed)
-  const plants = { ...D.foliage, trees: dry(D.foliage.trees).concat(extra.trees), bushes: dry(D.foliage.bushes).concat(extra.bushes).filter((b) => b[5] !== 'rock') };
+  const plants = { ...D.foliage, farTrees: D.farTrees, trees: dry(D.foliage.trees).concat(extra.trees), bushes: dry(D.foliage.bushes).concat(extra.bushes).filter((b) => b[5] !== 'rock') };
   // the small mossy rocks are scans too: [x, y, z, scale, yaw, kind] -> a scan placement
   const smallRocks = dry(D.foliage.bushes).concat(extra.bushes).filter((b) => b[5] === 'rock')
     .map(([x, y, z, s, yaw], i) => [`rock${i % 6}`, x, y - 0.08 * s, z, yaw, 0.42 * s]);
@@ -262,9 +270,16 @@ export async function buildLodge(onProgress = () => {}) {
   const props = await buildScanProps([...(D.props || []), ...smallRocks, ...scatterStones(D, groundAt)]);
   props.group.traverse((o) => { if (o.isMesh) casters.push([o, !/pebble/.test(o.name)]); });
 
+  const vehMat = vehicleMaterial();
+  const fleet = createFleet((D.fleet || []).map(([kind, x, y, z, yaw, tint]) => {
+    const c = new THREE.Color(tint).toArray();
+    return { kind, x, y, z, yaw, tint: c, tint2: c };
+  }), vehMat);
+  fleet.group.traverse((o) => { if (o.isMesh) casters.push([o, true]); });
+
   const group = new THREE.Group();
   group.name = 'lodge';
-  group.add(scene, props.group, foliage.group, water.mesh, pond.group, buses.group, phoenix.group);
+  group.add(scene, props.group, fleet.group, foliage.group, water.mesh, pond.group, buses.group, phoenix.group);
   const light = await createLightVolume(LODGE_LIGHT);   // baked bounced light
   light.apply(group);
 
@@ -305,9 +320,17 @@ export async function buildLodge(onProgress = () => {}) {
       const d = Math.hypot(camPos.x, camPos.z);
       if (!lit && d < 30) setInterior(true); else if (lit && d > 36) setInterior(false);
       foliage.update(dt, camPos, drawScale);   // no camera: trees behind the player still cast shadows
+      fleet.update(camPos, drawScale);
       water.update(dt);
       pond.update(dt);
       phoenix.update(dt);
+    },
+    /** After the atmosphere and quality are set: the lake photographs what it mirrors. */
+    captureReflections(renderer, scene3, quality) {
+      const from = new THREE.Vector3(0, D.water.y + 3, -75);
+      foliage.update(0, from, 1);
+      fleet.update(from, 1);
+      water.capture(renderer, scene3, from, MIRROR_SIZE[quality] || 256);
     },
     /** Where the player stands: grass and shrubs part around it (foliage.setFocus when present). */
     setFocus(x, y, z) { if (foliage.setFocus) foliage.setFocus(x, y, z); },
@@ -318,7 +341,7 @@ export async function buildLodge(onProgress = () => {}) {
     subName: (x, z) => (zoneName(x, z) === D.name ? '' : D.name),
     minimap,
     atmosphere: { preset: 'lodge', sunDir: D.sun && D.sun.dir },
-    staticShadow: { radius: 125, follow: 0, prepare: foliage.fillForStaticShadow },
+    staticShadow: { radius: 125, follow: 0, prepare(on) { foliage.fillForStaticShadow(on); fleet.fillForStaticShadow(on); } },
     photoLim: Math.min(D.half, 150),   // drone limits (+-m) and ceiling
     photoMaxY: 140,
     // menu background: a slow orbit round the lodge
@@ -335,6 +358,7 @@ export async function buildLodge(onProgress = () => {}) {
       light.setEnabled(on);
       setTerrainDetail(name === 'high' || name === 'ultra');
     },
-    dispose() { light.dispose(); props.dispose(); foliage.dispose(); water.dispose(); pond.dispose(); buses.dispose(); phoenix.dispose(); },
+    dispose() { for (const t of mountainMaps) t.dispose(); light.dispose(); props.dispose(); for (const o of fleet.group.children) { o.geometry.dispose(); o.dispose(); }
+      for (const t of [vehMat.map, vehMat.normalMap, vehMat.roughnessMap]) t.dispose(); vehMat.dispose(); foliage.dispose(); water.dispose(); pond.dispose(); buses.dispose(); phoenix.dispose(); },
   };
 }

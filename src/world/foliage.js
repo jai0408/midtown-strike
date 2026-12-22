@@ -22,7 +22,7 @@ const CHUNK = 32;
 const ORIGIN = new THREE.Vector3();
 // The leaf pictures are photo scans with their own crevice shading baked in: bring that back to a real leaf's albedo.
 // Impostors are baked unlit from LOD0, so they take the same gain. The plants atlas still holds some painted cells.
-const LEAF_GAIN = [1.22, 1.13, 1.0], IMPOSTOR_GAIN = LEAF_GAIN, PLANT_GAIN = [1.62, 1.36, 1.6], GRASS_GAIN = [2.5, 2.45, 1.6];
+const LEAF_GAIN = [1.22, 1.13, 1.0], IMPOSTOR_GAIN = [0.98, 0.93, 0.86], PLANT_GAIN = [1.62, 1.36, 1.6], GRASS_GAIN = [2.5, 2.45, 1.6];
 const TIME_WRAP = 20 * Math.PI; // wind frequencies are multiples of 0.1 so the wrap is seamless
 
 /** Per-quality settings. dist/lod0 are metres at drawScale 1; grass is the radius around the camera. */
@@ -30,13 +30,14 @@ const TIME_WRAP = 20 * Math.PI; // wind frequencies are multiples of 0.1 so the 
 let MAX_CULL = 1;
 const QUALITY = {
   // grass tufts ~ pi * grass^2 / spacing^2: low 0.8k, medium 5k, high 23k, ultra 51k (fewer where the mask thins out)
-  low: { dist: 70, lod0: 20, grass: 14, spacing: 0.86, shadow: false },
-  medium: { dist: 100, lod0: 28, grass: 24, spacing: 0.62, shadow: false },
-  high: { dist: 135, lod0: 52, grass: 36, spacing: 0.42, shadow: true },
-  ultra: { dist: 175, lod0: 75, grass: 46, spacing: 0.36, shadow: true },
+  low: { dist: 70, lod0: 20, grass: 14, spacing: 0.86, slope: 0.35, shadow: false },
+  medium: { dist: 100, lod0: 28, grass: 24, spacing: 0.62, slope: 0.6, shadow: false },
+  high: { dist: 135, lod0: 52, grass: 36, spacing: 0.42, slope: 1, shadow: true },
+  ultra: { dist: 175, lod0: 75, grass: 46, spacing: 0.36, slope: 1, shadow: true },
 };
 
 /** Draw / LOD0 distance multipliers per model class. */
+const SLOPE_TREES = ['spruce0', 'pine0', 'pine1'];
 const CLASS = {
   // trees reach far (the 8-triangle impostors cover the hillsides around the map); the rest stays near
   tree: { cull: 2.4, lod0: 1.0, shadow: true, amp: 0.38, flutter: 0.05 },
@@ -313,6 +314,47 @@ const SWAY = `
 `;
 
 /**
+ * Distant trees carry four pictures, one per 45 degrees. Only the one taken from nearest the camera's side is kept,
+ * turned to face the camera; drawn all at once they smear across each other. aCard = its right vector and offset.
+ */
+const BILLBOARD = `
+vec3 bbPos = position;
+{
+  #ifdef USE_INSTANCING
+  vec3 toCam = uCam - instanceMatrix[3].xyz;
+  vec2 v = vec2(dot(instanceMatrix[0].xyz, toCam), dot(instanceMatrix[2].xyz, toCam));
+  #else
+  vec2 v = uCam.xz;
+  #endif
+  v /= max(length(v), 1e-3);
+  vec2 side = vec2(-v.y, v.x);
+  float along = dot(side, aCard.xy);
+  side *= along < 0.0 ? -1.0 : 1.0;
+  vec2 mid = position.xz - aCard.xy * aCard.z;
+  bbPos.xz = mid + side * aCard.z;
+  if (abs(along) < 0.9238) bbPos = vec3(mid.x, 0.0, mid.y);   // not the nearest picture: collapse it
+  objectNormal = normalize(vec3(side.x * aCard.z * 0.28 + v.x * 0.45, 0.75, side.y * aCard.z * 0.28 + v.y * 0.45));
+}`;
+
+/** Adds aCard to an impostor geometry made of upright quads around one axis. */
+function addCardAttribute(g) {
+  const p = g.attributes.position, n = p.count, out = new Float32Array(n * 3);
+  let cx = 0, cz = 0;
+  for (let i = 0; i < n; i++) { cx += p.getX(i) / n; cz += p.getZ(i) / n; }
+  for (let q = 0; q < n; q += 4) {
+    let rx = 0, rz = 0;
+    for (let i = q + 1; i < q + 4; i++) {
+      const dx = p.getX(i) - p.getX(q), dz = p.getZ(i) - p.getZ(q);
+      if (dx * dx + dz * dz > rx * rx + rz * rz) { rx = dx; rz = dz; }
+    }
+    const l = Math.hypot(rx, rz) || 1;
+    rx /= l; rz /= l;
+    for (let i = q; i < q + 4; i++) out.set([rx, rz, (p.getX(i) - cx) * rx + (p.getZ(i) - cz) * rz], i * 3);
+  }
+  g.setAttribute('aCard', new THREE.BufferAttribute(out, 3));
+}
+
+/**
  * Builds a wind material.
  * @param {object} p {map, normalMap, normalScale, side, amp, flutter, fade, alphaTest, roughness, selfLit, twoSidedLight}
  */
@@ -327,8 +369,9 @@ function windMaterial(p) {
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\n' + VERT_PARS + (p.isBark ? 'varying float vBarkY;\n' : ''))
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + FADE + SWAY + (p.isBark ? 'vBarkY = transformed.y;\n' : ''));
+      .replace('#include <common>', '#include <common>\n' + VERT_PARS + (p.billboard ? 'attribute vec3 aCard;\n' : '') + (p.isBark ? 'varying float vBarkY;\n' : ''))
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + (p.billboard ? BILLBOARD : ''))
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (p.billboard ? 'transformed = bbPos;\n' : '') + FADE + SWAY + (p.isBark ? 'vBarkY = transformed.y;\n' : ''));
     if (p.isBark) {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying float vBarkY;')
@@ -394,7 +437,7 @@ function windMaterial(p) {
     }
   };
   m.userData.lightThrough = p.twoSidedLight ? 0.45 : 0;   // see light_volume.js
-  m.customProgramCacheKey = () => `foliage2-${p.amp}-${p.grass ? 'g' : 'f'}-${p.twoSidedLight ? 1 : 0}-${p.isBark ? 'b' : '0'}-${p.selfLit > 0 ? 1 : 0}`;
+  m.customProgramCacheKey = () => `foliage2-${p.amp}-${p.grass ? 'g' : 'f'}-${p.twoSidedLight ? 1 : 0}-${p.isBark ? 'b' : '0'}-${p.selfLit > 0 ? 1 : 0}-${p.billboard ? 'c' : ''}`;
   return m;
 }
 
@@ -493,7 +536,7 @@ export async function buildFoliage({ foliage, heightAt, quality = 'medium', excl
       const rock = cls === 'rock';
       m = windMaterial({
         map, normalMap, normalScale: imp ? 0 : cls === 'tree' ? 1.15 : 0.85, side: rock ? THREE.FrontSide : THREE.DoubleSide,
-        amp: c.amp, flutter: imp ? 0.02 : c.flutter, alphaTest: cls === 'tree' && !imp ? 0.48 : 0.45, roughness: rock ? 0.95 : 0.7, selfLit: rock ? 0 : 0.05, twoSidedLight: !rock, a2c: msaa,
+        amp: c.amp, flutter: imp ? 0.02 : c.flutter, alphaTest: cls === 'tree' && !imp ? 0.48 : 0.45, roughness: rock ? 0.95 : 0.7, selfLit: rock ? 0 : 0.05, twoSidedLight: !rock, a2c: msaa, billboard: imp,
       });
       if (!rock) m.color.setRGB(...(imp ? IMPOSTOR_GAIN : atlas === 'pl' ? PLANT_GAIN : LEAF_GAIN));
       matCache.set(key, m);
@@ -563,6 +606,7 @@ export async function buildFoliage({ foliage, heightAt, quality = 'medium', excl
       for (const key of ['bark', 'leaf']) {
         if (!L[key]) continue;
         const g = makeGeometry(L[key]);
+        if (L.imp) addCardAttribute(g);
         geoms.push(g);
         const mesh = new THREE.InstancedMesh(g, key === 'bark' ? barkMat : leafMatFor(cls, def.atlas, !!L.imp), n);
         if (!shared) {
@@ -586,6 +630,29 @@ export async function buildFoliage({ foliage, heightAt, quality = 'medium', excl
     }
     kinds.push(k);
   }
+  // ---- forest on the mountain slopes: always distant cards, never culled -------------------
+  const slopeForest = [];
+  const slope = (foliage && foliage.farTrees) || [];
+  for (let v = 0; v < SLOPE_TREES.length && slope.length; v++) {
+    const def = FOLIAGE_MODELS[SLOPE_TREES[v]];
+    const list = slope.filter((_, i) => i % SLOPE_TREES.length === v);
+    const g = makeGeometry(def.lod[1].leaf);
+    addCardAttribute(g);
+    geoms.push(g);
+    const mesh = new THREE.InstancedMesh(g, leafMatFor('tree', def.atlas, true), list.length);
+    mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 3), 3);
+    list.forEach(([x, y, z, s], i) => {
+      const h1 = hash(x * 8, z * 8, 7);
+      writeMatrix(mesh.instanceMatrix.array, i * 16, x, y, z, hash(x * 8, z * 8, 5) * 6.283, s, s, s);
+      tintFor(SLOPE_TREES[v], h1, hash(z * 8, x * 8, 9), tint);
+      mesh.instanceColor.array.set([tint.r, tint.g, tint.b], i * 3);
+    });
+    mesh.frustumCulled = false;
+    mesh.name = `slope_${SLOPE_TREES[v]}`;
+    group.add(mesh);
+    slopeForest.push({ mesh, n: list.length });
+  }
+
   const chunks = [...chunkMap.values()];
   for (const c of chunks) {
     c.min.y -= 1;
@@ -692,6 +759,7 @@ export async function buildFoliage({ foliage, heightAt, quality = 'medium', excl
       const casts = q.shadow && CLASS[k.cls].shadow;
       for (const L of k.lods) for (const m of L.meshes) m.castShadow = casts;
     }
+    for (const f of slopeForest) f.mesh.count = Math.round(f.n * q.slope);   // the list is in random order
     setGrass(q.grass, q.spacing);
     dirty = true;
   };
@@ -812,6 +880,7 @@ export async function buildFoliage({ foliage, heightAt, quality = 'medium', excl
     if (group.parent) group.parent.remove(group);
     for (const g of geoms) g.dispose();
     for (const k of kinds) for (const L of k.lods) for (const m of L.meshes) m.dispose();
+    for (const f of slopeForest) f.mesh.dispose();
     if (grass) grass.mesh.dispose();
     barkMat.dispose(); grassMat.dispose();
     for (const m of matCache.values()) m.dispose();

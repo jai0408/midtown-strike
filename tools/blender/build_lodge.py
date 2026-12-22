@@ -687,6 +687,15 @@ SCAN_PROPS = []   # [model, x, y, z, yaw, scale]: drawn by src/world/scan_props.
 MUTED = []        # not empty: emit() keeps its random draws but adds no geometry (a scan stands there)
 
 
+FLEET = []        # [kind, x, y, z, yaw, tint]: street vehicles of src/world/vehicle_fleet.js
+FLEET_KIND = {"pickup": ("humvee", 2.5, 1.12, 2.35), "suv": ("suv", 2.42, 1.0, 1.75)}   # model, half length, half width, height
+
+
+def trunk(x, y, z, yaw, length, girth):
+    """The scanned dead trunk (4.05 m long, about 1 m thick), centred on (x, z) and standing on y."""
+    SCAN_PROPS.append(["trunk", round(x, 3), round(y, 3), round(z, 3), round(yaw, 3), [round(length / 4.05, 3), round(girth, 3), round(girth, 3)]])
+
+
 def scanned(place):
     """The decorated prop still sets its colliders, but place(*its arguments) supplies scans for its geometry."""
     def wrap(fn):
@@ -2412,6 +2421,9 @@ def build_parking_props():
         pop()
         pop()
 
+    for i, (cx, cz, g) in enumerate([(-6.2, 64.3, 1.0), (-0.4, 64.05, 0.9), (5.6, 64.25, 0.78)]):   # one broken tree
+        trunk(cx, float(gh(cx, cz)) - 0.12, cz, [0.04, math.pi - 0.05, 0.05][i], 6.6, g)
+    MUTED.append(1)
     pts_log = [(-9.1, 64.55, 0.54), (-6.2, 64.22, 0.50), (-3.0, 63.98, 0.47), (0.2, 64.10, 0.44), (3.4, 64.34, 0.40), (6.4, 64.25, 0.36), (9.0, 64.05, 0.31)]
     for (ax, az, r0), (bx, bz, r1) in zip(pts_log[:-1], pts_log[1:]):
         ya, yb = float(gh(ax, az)) + r0 * 0.78, float(gh(bx, bz)) + r1 * 0.78
@@ -2437,6 +2449,7 @@ def build_parking_props():
         round_limb((bx, by, bz), (bx + dx, by + dy, bz + dz), r_b, r_b * 0.38, "#6f5d47", seg=6, caps=True)
     rock("rock", -9.35, fyL + 0.30, 65.05, 0.62, 0.42, 0.58, 33, 5, 8, "#777268", 0.25)
     rock("rock", -8.35, fyL + 0.18, 63.82, 0.38, 0.24, 0.36, 41, 4, 6, "#6e695f", 0.25)
+    MUTED.pop()
     fy = float(gh(0, 64.0))
     col(-9.0, fy, 63.5, 9.0, fy + 1.05, 64.9, F_DEFAULT, S_WOOD)
     reserve(-10, 60.8, 10, 65, 0.5)
@@ -2514,7 +2527,11 @@ def build_west_props():
     stone_wall(-36, -18, -30, -18, 0.9, 0.5)
     # fallen birch across creek bank
     fy = float(gh(-32, -3.5))
+    for cx, yaw in ((-35.8, 0.03), (-29.8, math.pi)):
+        trunk(cx, fy - 0.05, -5.5, yaw, 6.6, 0.68)
+    MUTED.append(1)
     cylx("log", -39.0, -26.5, fy + 0.3, -5.5, 0.28, r1=0.2, seg=8, tint="#e8e4dc", tile=1.0)
+    MUTED.pop()
     col(-39.0, fy, -5.9, -26.5, fy + 0.65, -5.1, F_DEFAULT, S_WOOD)
     reserve(-40, -6, -26, -5, 0.3)
     firewood(-33.0, 29.5, 0.0, 1.8, 8, 4)
@@ -2840,94 +2857,24 @@ def detail_tile():
 # ----------------------------------------------------------------------------------------------
 # backdrop: mountains + forest silhouette
 # ----------------------------------------------------------------------------------------------
+FAR_TREES = 7000
+
+
 def build_backdrop():
-    # High-resolution 360-degree seamless alpine mountain amphitheatre with foothills,
-    # glacially carved valleys, layered secondary ridges, and jagged Cascade-style peaks.
-    nth = 220
-    dists = [0, 18, 42, 72, 108, 150, 198, 250, 305, 365, 430, 500, 575, 655]
-    th = np.linspace(0, 2 * math.pi, nth, endpoint=False)
-    ct, st = np.cos(th), np.sin(th)
-    R = 160.0 / np.maximum(np.abs(ct), np.abs(st))
-
-    def ridged(xx, zz, octs, seed, gain=0.5):
-        tot = np.zeros_like(xx)
-        amp = 1.0
-        norm = 0.0
-        freq = 1.0
-        w = np.ones_like(xx)
-        for o in range(octs):
-            n = 1.0 - np.abs(vnoise(xx * freq, zz * freq, seed + o * 17) * 2.0 - 1.0)
-            n = n * n * w
-            w = np.clip(n * 1.85, 0.15, 1.0)
-            tot += amp * n
-            norm += amp
-            amp *= gain
-            freq *= 2.05
-        return tot / norm
-
-    # Seamless angular massif envelope (evaluated on unit circle so th=0..2pi has zero seam)
-    massif = 0.55 + 0.75 * ridged(ct * 2.1 + 3.4, st * 2.1 - 1.8, 4, 511)
-    saddles = 0.55 + 0.60 * fbm(ct * 3.2 - 5.1, st * 3.2 + 2.7, 3, 519)
-
-    P = []
-    for j, d in enumerate(dists):
-        rr = R + d
-        x, z = rr * ct, rr * st
-        if j == 0:
-            y = terrain_h(160 * np.clip(ct * R / 160, -1, 1), 160 * np.clip(st * R / 160, -1, 1))
-        else:
-            base = terrain_h(np.clip(R * ct, -160, 160), np.clip(R * st, -160, 160))
-            t = smooth(0.0, 655.0, d)
-            # Gentle rolling forested foothills close in, rising into sculpted alpine peaks
-            foothill = (26.0 * smooth(0.0, 165.0, d) + 32.0 * smooth(60.0, 260.0, d)) * (
-                0.55 + 0.65 * fbm(x * 0.0055 + 1.2, z * 0.0055 - 2.3, 4, 501)
-            )
-            # Multi-scale ridged alpine range with cross-cutting glacial spurs and valleys
-            r_main = ridged(x * 0.0031 + 4.7, z * 0.0031 - 2.9, 5, 503)
-            r_spur = ridged(x * 0.0068 - 3.1, z * 0.0068 + 6.4, 4, 507)
-            valley_cut = smooth(0.18, 0.78, fbm(x * 0.0024 - 1.5, z * 0.0024 + 3.8, 3, 523))
-            # Rise steeply between d=120..520, crest naturally near d=480..580
-            range_env = smooth(45.0, 440.0, d) ** 1.15 * (1.0 - 0.14 * smooth(540.0, 655.0, d))
-            alpine = (275.0 * range_env) * massif * (0.42 + 0.58 * saddles) * (
-                0.32 + 0.52 * r_main + 0.24 * r_spur
-            ) * (0.58 + 0.42 * valley_cut)
-            # Fine rocky ridge detail along upper slopes
-            detail = (9.0 + 18.0 * t) * (fbm(x * 0.019, z * 0.019, 3, 529) - 0.45) * smooth(20.0, 140.0, d)
-            y = base * (1.0 - 0.5 * t) + foothill + alpine + detail
-        P.append(np.stack([x, y, z], -1))
-    P = np.array(P)  # (rings, nth, 3)
-    rings = len(dists)
-    V = P.reshape(-1, 3)
-    I = []
-    for j in range(rings - 1):
-        for i in range(nth):
-            i2 = (i + 1) % nth
-            a, b = j * nth + i, j * nth + i2
-            c, d_ = (j + 1) * nth + i2, (j + 1) * nth + i
-            # Alternate diagonal per cell so ridge silhouettes never show stair-stepped biases
-            if (i + j) & 1:
-                I.append((a, d_, c))
-                I.append((a, c, b))
-            else:
-                I.append((a, d_, b))
-                I.append((b, d_, c))
-    I = np.array(I)
+    """The mountain ring; returns the trees on its lower slopes. Shaded by src/world/mountain.js (tools/pack_mountains.py)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import lodge_mountains
+    rim = lambda x, z: terrain_h(np.clip(x, -160, 160), np.clip(z, -160, 160))
+    m = lodge_mountains.Mountains(rim)
+    V, I = m.mesh(rim)
     N = smooth_normals(V, I)
     if N[:, 1].mean() < 0:
-        I = I[:, ::-1]
-        N = -N
-    # Fallback vertex colours (the runtime mountain shader paints procedural granite/forest/snow)
-    h = V[:, 1]
-    n = vnoise(V[:, 0] * 0.01, V[:, 2] * 0.01, 7)
-    forest = np.array(hexl("#263f2a"))
-    rockc = np.array(hexl("#666a70"))
-    snow = np.array(hexl("#e4eaf0"))
-    c = forest[None, :] * (0.85 + 0.3 * n)[:, None]
-    c = c * (1 - smooth(65, 130, h))[:, None] + rockc[None, :] * (0.85 + 0.3 * n)[:, None] * smooth(65, 130, h)[:, None]
-    c = c * (1 - smooth(175, 240, h + 30 * (n - 0.5)))[:, None] + snow[None, :] * smooth(175, 240, h + 30 * (n - 0.5))[:, None]
-    emit("mountain", V, N, np.zeros((len(V), 2)), I, colors=np.clip(c * 0.9, 0, 1))
-    # (the forest beyond the playable area used to be pale 5-sided cones here; it is now
-    # real trees in the foliage list, see the far forest in place_foliage(), drawn as impostors)
+        I, N = I[:, ::-1], -N
+    grey = np.tile(np.array(hexl("#7a7c80")), (len(V), 1))      # only seen if the shader's maps fail to load
+    emit("mountain", V, N, np.zeros((len(V), 2)), I, colors=grey)
+    np.savez_compressed(os.path.join(os.path.dirname(SURFACE_DIR), "relief.npz"), relief=np.round(m.relief() * 255).astype(np.uint8), half=lodge_mountains.HALF)
+    log("mountains: %d triangles, peak %.0f m" % (len(I), V[:, 1].max()))
+    return m.trees(FAR_TREES)
 
 
 # ----------------------------------------------------------------------------------------------
@@ -3633,6 +3580,7 @@ def _quad_glass(p0, p1, p2, p3, tint="#ffffff"):
 
 def vehicle(x, z, rot, kind, tint):
     y = float(gh(x, z))
+    MUTED.append(1)      # the bodies modelled here are replaced by the fleet; their random draws stay
     push(roty(rot), (x, y, z))
     W = 1.98
     hw = W / 2.0
@@ -3825,7 +3773,10 @@ def vehicle(x, z, rot, kind, tint):
         cylz("cartrim", xw, Rw, -0.78, 0.78, 0.048, seg=8, tint="#1d2024", dirt=False)
     pop()
     Lh = 2.8 if kind == "pickup" else 2.45
-    col_rot(x, z, Lh, W / 2, rot, y, y + (1.8 if kind == "pickup" else 1.95), F_DEFAULT, S_METAL)
+    MUTED.pop()
+    model, half_len, half_w, height = FLEET_KIND[kind]
+    FLEET.append([model, round(x, 3), round(y, 3), round(z, 3), round(rot - math.pi / 2, 4), tint])
+    col_rot(x, z, half_len, half_w, rot, y, y + height, F_DEFAULT, S_METAL)
     VEH_AO.append((x, z, rot, Lh, W / 2))
     reserve_rect_rot(x, z, Lh + 0.4, W / 2 + 0.4, rot)
 
@@ -4486,20 +4437,26 @@ def ground_details(trees):
             ex, ez = math.cos(rot) * L / 2, -math.sin(rot) * L / 2
             ya, yb = float(gh(x - ex, z - ez)), float(gh(x + ex, z + ez))
             yc = (ya + yb) / 2 + r * 0.85
+            trunk(x, min(ya, yb) - 0.08, z, rot, L, r * 2.2)
+            MUTED.append(1)
             push(roty(rot), (x, yc, z))
             cylx("log", -L / 2, L / 2, 0, 0, r, seg=8, tint="#a9a38d", caps=True, cap_mat="endgrain", cap_tile=2 * r, cap_uvo=(0.5, 0.5), r1=r * 0.85)
             for k in range(2):  # broken branch stubs
                 bx = rs.uniform(-L / 3, L / 3)
                 beam((bx, 0.0, 0.0), (bx + 0.1, r * 1.6, r * 0.7 * (1 if k else -1)), 0.035, "log", "#8c7e66", 0.035)
             pop()
+            MUTED.pop()
             col_rot(x, z, L / 2, r, rot, min(ya, yb), yc + r, F_DEFAULT, S_WOOD) if r > 0.28 else None
             nlog += 1
         elif nstump < 12:
             y = float(gh(x, z))
             r = rs.uniform(0.22, 0.38)
             h = rs.uniform(0.45, 0.95)
+            SCAN_PROPS.append(["stump", round(x, 3), round(y - 0.1, 3), round(z, 3), round(float(x * 7.3 % 6.283), 3), [round(r * 2.1, 3), round((h + 0.1) / 0.57, 3), round(r * 2.1, 3)]])
+            MUTED.append(1)
             cyly("log", x, y - 0.1, y + h, z, r, r1=r * 0.82, seg=8, tint="#a9a38d", caps="top", cap_mat="endgrain", cap_tile=2 * r * 0.82, cap_uvo=(0.5, 0.5))
             cyly("log", x, y - 0.15, y + 0.28, z, r * 1.5, r1=r, seg=8, tint="#8c8068", caps=False)
+            MUTED.pop()
             col(x - r, y, z - r, x + r, y + h, z + r, F_DEFAULT, S_WOOD)
             nstump += 1
     # leaf litter decals around trees (alpha-tested, merged into one primitive)
@@ -4956,7 +4913,7 @@ def main():
         if abs(x + 20) < 3 or 13 < x < 23:
             continue
         boulder(x, z, rs.uniform(0.25, 0.7), 400 + i, collide=False, sink=0.35)
-    # Visible granite rock outcrops along outer NE/E/NW foothills so hillsides never look smooth
+    # these outcrops stuck out of the hillsides, which are scanned rock now; only their random draws are kept
     for i in range(24):
         side = -1 if rs.rand() < 0.35 else 1
         x = side * rs.uniform(74, 132)
@@ -4965,7 +4922,10 @@ def main():
         if y < 2.0:
             continue
         rx, ry, rz = rs.uniform(2.8, 5.5), rs.uniform(1.8, 4.0), rs.uniform(2.4, 5.0)
-        rock("rock", x, y + ry * 0.28, z, rx, ry, rz, 600 + i, 4, 7, "#858688", 0.34, rs.uniform(0, 6), 1.4)
+        yaw = rs.uniform(0, 6)
+        MUTED.append(1)
+        rock("rock", x, y + ry * 0.28, z, rx, ry, rz, 600 + i, 4, 7, "#858688", 0.34, yaw, 1.4)
+        MUTED.pop()
     # --- terrain
     ix0, ix1, iz0, iz1 = TERR_INNER
     terrain_region(ix0, ix1, iz0, iz1, 1.0, None, True, True)
@@ -4977,7 +4937,7 @@ def main():
     terrain_skirt(-88, 88, -88, 88, 4.0, mat="ground")
     G["terrain"].nocolor = True
     log("terrain meshes")
-    build_backdrop()
+    far_trees = build_backdrop()
     log("backdrop")
     # --- textures
     tex = {}
@@ -5048,6 +5008,8 @@ def main():
         foliage=dict(trees=trees, bushes=bushes, grass=dict(n=gn, x0=-80.0, z0=-80.0, size=160.0, data=b64(grass.tobytes()))),
         sun=dict(dir=[round(v, 4) for v in sd]),
         props=SCAN_PROPS,
+        farTrees=far_trees,
+        fleet=FLEET,
     )
     data["terrainLayers"] = build_terrain_layers(aux, bool(os.environ.get("LODGE_NOTEX")))
     # --- glb

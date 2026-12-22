@@ -64,7 +64,7 @@ export function vehicleMaterial() {
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vRm = vec2(surf.x, iTint.w);
         vTint = surf.y < 0.5 ? vec3(1.0) : surf.y < 1.5 ? iTint.rgb : iTint2.rgb;
-        vWpY = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).y;`);
+        vWpY = transformed.y;   // height above the road, for the dirt`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vRm;\nvarying vec3 vTint;\nvarying float vWpY;')
       .replace('#include <color_fragment>', `

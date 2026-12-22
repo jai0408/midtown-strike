@@ -23,6 +23,8 @@ PROPS = {
     "barrel0": ("Barrel_01", None, 900, None),
     "barrel1": ("Barrel_02", None, 900, None),
     "tyre": ("old_tyre", None, 700, None),
+    "trunk": ("dead_tree_trunk_02", None, 1500, None),
+    "stump": ("tree_stump_01", None, 800, None),
     **{f"rock{i}": ("rock_moss_set_01", (f"rock_moss_set_01_rock0{i + 1}",), 1100, "unit") for i in range(6)},
     **{f"pebble{i}": ("rock_moss_set_01", (f"rock_moss_set_01_rock0{n}",), 60, "unit") for i, n in enumerate((1, 3, 4))},
 }

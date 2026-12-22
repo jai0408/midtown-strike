@@ -1,8 +1,5 @@
-// Lake surface: one big plane on the standard PBR material (so fog, the sky
-// reflection from scene.environment and the sun highlight come for free) with
-// two scrolling procedural normal layers, a depth-tinted body colour, a
-// Fresnel boost of the sky reflection and a shoreline fade driven by a small
-// depth texture baked from the terrain height.
+// Lake surface: one plane on the standard material, with drifting ripples, Fresnel reflection of a cube map
+// photographed once from the lake (mountains, forest, sky), a sun glint, and shallows that show the bed.
 import * as THREE from 'three';
 import { makeCanvas, getMaxAnisotropy } from './textures.js';
 import { RNG } from '../core/util.js';
@@ -73,109 +70,83 @@ function depthMap(level, rect, heightAt) {
 /**
  * @param {{y:number,x0:number,z0:number,x1:number,z1:number}} water lake plane in game space
  * @param {(x:number,z:number)=>number} heightAt terrain height, for the shoreline fade
- * @param {number[]} [sunDir] optional sun direction [x, y, z]
+ * @param {number[]} [sunDir] sun direction [x, y, z]
  */
 export function createWater(water, heightAt, sunDir = [-0.5003, 0.7204, 0.4803]) {
   const { y, x0, z0, x1, z1 } = water;
   const normals = rippleNormals();
   const depth = depthMap(y, water, heightAt);
-  const wDir = new THREE.Vector2(0.82, 0.57).normalize();
-  const sDir = new THREE.Vector3(sunDir[0], sunDir[1], sunDir[2]).normalize();
+  let mirror = null;      // cube of the surroundings, see capture()
+  const black = new THREE.CubeTexture();
   const uniforms = {
     uTime: { value: 0 },
     uNormalMap: { value: normals },
     uDepthMap: { value: depth.texture },
     uRect: { value: depth.rect },
-    uDeep: { value: new THREE.Color(0x021624) },
-    uMid: { value: new THREE.Color(0x072b38) },
-    uShallow: { value: new THREE.Color(0x1e5a5c) },
-    uWindDir: { value: wDir },
-    uSunDir: { value: sDir },
+    uMirror: { value: black },
+    uMirrorOn: { value: 0 },
+    uSunDir: { value: new THREE.Vector3(...sunDir).normalize() },
     uSunColor: { value: new THREE.Color(0xffedcc) },
   };
-  // roughness stays well above ~0.1: a mirror-sharp sun glint overflows half-float
-  // targets on phones (NaN squares through bloom). The shader also clamps its output.
-  const material = new THREE.MeshStandardMaterial({
-    color: 0x0a3442, roughness: 0.24, metalness: 0.05, transparent: true, opacity: 0.98, depthWrite: false, envMapIntensity: 1.8,
-  });
-  material.customProgramCacheKey = () => 'lodge-water-v2';
+  const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0, transparent: true, depthWrite: false });
+  material.customProgramCacheKey = () => 'lodge-water-v3';
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
+      .replace('#include <common>', '#include <common>\nvarying highp vec3 vWPos;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vWPos;
-        uniform float uTime;
+        varying highp vec3 vWPos;
+        uniform highp float uTime;
         uniform sampler2D uNormalMap, uDepthMap;
-        uniform vec4 uRect;
-        uniform vec3 uDeep, uMid, uShallow;
-        uniform vec2 uWindDir;
-        uniform vec3 uSunDir, uSunColor;`)
+        uniform samplerCube uMirror;
+        uniform float uMirrorOn;
+        uniform highp vec4 uRect;
+        uniform vec3 uSunDir, uSunColor;
+        vec2 ripple(highp vec2 uv) { return texture2D(uNormalMap, uv).xy * 2.0 - 1.0; }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec2 dUv = (vWPos.xz - uRect.xy) * uRect.zw;
         vec2 inside = step(vec2(0.0), dUv) * step(dUv, vec2(1.0));
         float depth = mix(1.0, texture2D(uDepthMap, clamp(dUv, 0.0, 1.0)).r, inside.x * inside.y);
-        
-        // Multi-stop alpine water color gradient: shallow emerald -> deep navy
-        vec3 wBody = mix(uShallow, uMid, smoothstep(0.02, 0.32, depth));
-        wBody = mix(wBody, uDeep, smoothstep(0.32, 0.85, depth));
-        diffuseColor.rgb = wBody;
-        
-        // Soft shoreline: natural shoreline fade over shallow water
-        diffuseColor.a *= smoothstep(0.0, 0.07, depth);
-        
-        // Dynamic shoreline wave lap & foam
-        float waveLap = sin(uTime * 2.2 - depth * 26.0);
-        float wFoam = smoothstep(0.003, 0.028, depth) * (1.0 - smoothstep(0.028, 0.11, depth)) * (0.5 + 0.5 * waveLap);`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        // clear mountain water: the bed shows through the shallows, dark green-blue beyond
+        diffuseColor.rgb = mix(vec3(0.050, 0.085, 0.070), vec3(0.010, 0.030, 0.036), smoothstep(0.0, 0.5, depth));
+        float wAlpha = mix(0.10, 0.97, smoothstep(0.0, 0.42, depth));
+        vec3 wN;
         {
-          vec2 p = vWPos.xz;
-          // Physically wind-aligned waves:
-          // Octave 1: primary swell along wind direction
-          vec2 flow1 = uWindDir * (uTime * 0.018);
-          // Octave 2: angled chop (+24 deg)
-          vec2 wRot1 = vec2(uWindDir.x * 0.91 - uWindDir.y * 0.41, uWindDir.y * 0.91 + uWindDir.x * 0.41);
-          vec2 flow2 = wRot1 * (uTime * 0.028);
-          // Octave 3: fine capillary ripples (-20 deg)
-          vec2 wRot2 = vec2(uWindDir.x * 0.94 + uWindDir.y * 0.34, uWindDir.y * 0.94 - uWindDir.x * 0.34);
-          vec2 flow3 = wRot2 * (uTime * 0.042);
-          
-          vec3 n1 = texture2D(uNormalMap, p * 0.038 + flow1).xyz * 2.0 - 1.0;
-          vec3 n2 = texture2D(uNormalMap, p * 0.095 + flow2).xyz * 2.0 - 1.0;
-          vec3 n3 = texture2D(uNormalMap, p * 0.22 - flow3).xyz * 2.0 - 1.0;
-          
-          // Slope dampens in very shallow water
-          vec2 sl = (n1.xy * 0.52 + n2.xy * 0.33 + n3.xy * 0.15) * mix(0.2, 0.7, smoothstep(0.0, 0.25, depth));
-          vec3 wn = normalize(vec3(sl.x, 1.0, sl.y));
-          normal = normalize((viewMatrix * vec4(wn, 0.0)).xyz);
-          wFoam *= 0.6 + 0.4 * n2.x;
+          highp vec2 p = vWPos.xz;
+          float far = length(vWPos - cameraPosition);
+          // a light breeze: four small wave sets in different directions; the finest fade out before they shimmer
+          vec2 s = ripple(p * 0.021 + vec2(0.006, 0.004) * uTime) * 0.30
+                 + ripple(mat2(0.80, -0.60, 0.60, 0.80) * p * 0.067 + vec2(-0.011, 0.008) * uTime) * 0.34
+                 + ripple(mat2(0.28, -0.96, 0.96, 0.28) * p * 0.19 + vec2(0.020, 0.013) * uTime) * 0.26 * (1.0 - smoothstep(25.0, 90.0, far))
+                 + ripple(mat2(-0.62, -0.78, 0.78, -0.62) * p * 0.53 + vec2(-0.031, 0.022) * uTime) * 0.16 * (1.0 - smoothstep(8.0, 35.0, far));
+          // calm and ruffled patches drift across the lake
+          float gust = 0.55 + 0.9 * texture2D(uNormalMap, p * 0.0043 + uTime * 0.0009).x;
+          s *= 0.15 * gust * mix(0.35, 1.0, smoothstep(0.0, 0.25, depth)) / (1.0 + far * 0.008);
+          wN = normalize(vec3(s.x, 1.0, s.y));
         }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);`)
       .replace('#include <opaque_fragment>', `
         {
-          vec3 vDir = normalize(vViewPosition);
-          float NdotV = clamp(dot(normal, vDir), 0.0, 1.0);
-          
-          // Physically-based Fresnel reflection (water IOR 1.333, F0 = 0.02, pow-free)
-          float f1 = 1.0 - NdotV, f2 = f1 * f1;
+          vec3 toEye = normalize(cameraPosition - vWPos);
+          float c = clamp(dot(wN, toEye), 0.0, 1.0), f1 = 1.0 - c, f2 = f1 * f1;
           float fresnel = 0.02 + 0.98 * f2 * f2 * f1;
-          outgoingLight += reflectedLight.indirectSpecular * (fresnel * 2.0);
-          
-          // Sun specular glint track across the waves (Call of Duty Mobile style sun glints)
-          vec3 sunV = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz);
-          vec3 hv = sunV + vDir;
-          vec3 halfVec = hv / max(length(hv), 1e-4);   // zero when looking straight against the sun
-          float NdotH = max(dot(normal, halfVec), 1e-4);
-          float g1 = NdotH * NdotH; float g2 = g1 * g1; float g3 = g2 * g2;
-          float sunGlint = min(g3 * g3 * g3 * g2 * 7.0 + g3 * g2 * 1.2, 16.0);
-          outgoingLight += uSunColor * (sunGlint * fresnel * 0.45);
-          
-          // Shoreline foam highlight
-          outgoingLight += vec3(0.65, 0.75, 0.78) * clamp(wFoam, 0.0, 1.0);
-          
-          // Safe half-float clamping to prevent GPU bloom artifacts
-          if (!(dot(outgoingLight, vec3(1.0)) < 20000.0)) outgoingLight = vec3(0.0);
+          vec3 r = reflect(-toEye, wN);
+          r.y = max(abs(r.y), 0.012);
+          vec3 sky = mix(vec3(0.42, 0.58, 0.78), textureCube(uMirror, r, 1.2).rgb, uMirrorOn);
+          float spec = max(dot(wN, normalize(uSunDir + toEye)), 0.0);
+          spec *= spec; spec *= spec; spec *= spec; spec *= spec; spec *= spec; spec *= spec; spec *= spec; spec *= spec;   // ^256
+          vec3 body = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
+          // thin bright line where the water laps the shore
+          float lap = 0.012 + 0.008 * sin(uTime * 0.9 + vWPos.x * 0.35 + wN.x * 30.0);
+          float foam = smoothstep(lap * 0.3, lap, depth) * (1.0 - smoothstep(lap, lap * 1.8, depth)) * 0.07;
+          float a = max(mix(wAlpha, 1.0, fresnel), foam);
+          // premultiplied by hand: the reflection must not fade with the see-through shallows
+          outgoingLight = (body * wAlpha * (1.0 - fresnel) + sky * fresnel + uSunColor * min(spec * 6.0, 8.0) + vec3(0.55) * foam) / a;
+          diffuseColor.a = a * smoothstep(0.0, 0.008, depth);
+          if (!(dot(outgoingLight, vec3(1.0)) < 20000.0)) outgoingLight = vec3(0.0);   // NaN guard for phones
           outgoingLight = clamp(outgoingLight, 0.0, 24.0);
         }
         #include <opaque_fragment>`);
@@ -189,12 +160,32 @@ export function createWater(water, heightAt, sunDir = [-0.5003, 0.7204, 0.4803])
   mesh.frustumCulled = false;
   mesh.name = 'water';
 
+  /** Photographs the surroundings once, from just above the lake; the mountains are far enough for that to hold everywhere. */
+  function capture(renderer, scene, from, size) {
+    if (mirror) mirror.dispose();
+    mirror = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    const cam = new THREE.CubeCamera(0.5, 2000, mirror);
+    cam.position.copy(from);
+    const tone = renderer.toneMapping;
+    renderer.toneMapping = THREE.NoToneMapping;
+    mesh.visible = false;
+    try {
+      cam.update(renderer, scene);
+      uniforms.uMirror.value = mirror.texture;
+      uniforms.uMirrorOn.value = 1;
+    } finally {
+      mesh.visible = true;
+      renderer.toneMapping = tone;
+    }
+  }
+
   return {
-    mesh,
+    mesh, capture,
     update(dt) { uniforms.uTime.value = (uniforms.uTime.value + dt) % 4096; },
     dispose() {
       mesh.geometry.dispose(); material.dispose();
-      normals.dispose(); depth.texture.dispose();
+      normals.dispose(); depth.texture.dispose(); black.dispose();
+      if (mirror) mirror.dispose();
     },
   };
 }

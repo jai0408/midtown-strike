@@ -215,6 +215,11 @@ function bindSettings(rootEl, rerender) {
 // ---------------------------------------------------------------------------
 // maps: built lazily on first use (loading screen), then kept for instant switching
 // ---------------------------------------------------------------------------
+function applyMapQuality() {
+  map.setQuality(settings.quality, view.quality.post);
+  if (map.captureReflections) map.captureReflections(view.renderer, view.scene, settings.quality);
+}
+
 /** Put a built map into the scene (and the match / HUD, once they exist). */
 function installMap(next) {
   if (map && map !== next) {
@@ -225,7 +230,7 @@ function installMap(next) {
   view.scene.add(map.group);
   view.setStaticShadow(map.staticShadow ? { group: map.group, ...map.staticShadow } : null);
   if (atmoFor !== map.id) { view.setAtmosphere(map.atmosphere); atmoFor = map.id; }
-  map.setQuality(settings.quality, view.quality.post);
+  applyMapQuality();
   if (game) { game.stop(); game.setMap(map); }   // a running match holds bodies of the old world
   if (hud) hud.setMap(map);
   if (settings.lastMap !== map.id) { settings.lastMap = map.id; saveSettings(); }
@@ -270,7 +275,7 @@ async function switchMap(id) {
 }
 
 function applySettings(key) {
-  if (key === 'quality') { view.setQuality(settings.quality); map.setQuality(settings.quality, view.quality.post); }
+  if (key === 'quality') { view.setQuality(settings.quality); applyMapQuality(); }
   if (key === 'soldierModel' && game) { for (const a of game.actors) a.setSoldierModel(settings.soldierModel); }
   if (key === 'view' && game && game.player) game.player.fp = settings.view === 'fpp';
   if (key === 'volume') audio.setVolume(settings.volume);

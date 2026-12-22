@@ -1,6 +1,6 @@
 // Scanned props (crates, barrels, tyres, rocks) as instanced meshes, one draw call per model.
 //
-//   const props = await buildScanProps(placements);     // [[model, x, y, z, yaw, scale], ...]
+//   const props = await buildScanProps(placements);     // [[model, x, y, z, yaw, scale or [sx, sy, sz]], ...]
 //   scene.add(props.group);  props.dispose();
 //
 // Models and textures: src/world/scan_props_asset.js (tools/blender/build_scan_props.py + tools/pack_props.py).
@@ -57,7 +57,7 @@ export async function buildScanProps(placements) {
     const model = SCAN_MODELS[key];
     const mesh = new THREE.InstancedMesh(geometryOf(model), materials.get(model.asset), list.length);
     list.forEach(([, x, y, z, yaw, scale], i) => {
-      mesh.setMatrixAt(i, m4.compose(at.set(x, y, z), turn.setFromAxisAngle(UP, yaw), size.setScalar(scale)));
+      mesh.setMatrixAt(i, m4.compose(at.set(x, y, z), turn.setFromAxisAngle(UP, yaw), Array.isArray(scale) ? size.set(...scale) : size.setScalar(scale)));
     });
     mesh.computeBoundingSphere();
     mesh.name = 'scan_' + key;
