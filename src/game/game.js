@@ -68,6 +68,8 @@ function allyMarker() {
   return s;
 }
 
+const FIND_HEIGHT = 12;         // metres above or below a place that still count as being there
+
 export class Game {
   constructor({ view, map, hud, input, audio, settings }) {
     this.view = view;
@@ -389,7 +391,7 @@ export class Game {
     let nearest = null, nd = Infinity, found = 0;
     for (const s of this.sectors) {
       const d = Math.hypot(p.x - s.x, p.z - s.z);
-      if (!s.secured && p.alive && d < s.r) this._foundPlace(s);
+      if (!s.secured && p.alive && d < s.r && Math.abs(p.y - this.map.groundAt(s.x, s.z)) < FIND_HEIGHT) this._foundPlace(s);
       if (s.secured) found++;
       else if (d < nd) { nd = d; nearest = s; }
     }
