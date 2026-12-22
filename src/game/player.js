@@ -219,7 +219,7 @@ export class Player extends Actor {
       if (this.stance !== STAND) {
         this.sliding = false;
         this.setStance(STAND);
-      } else if (!this.tryMantle() && b.onGround) {
+      } else if (!this.tryMantle() && b.onGround && !b.steep) {
         b.vy = JUMP_V;
         b.onGround = false;
         this._landDip = Math.min(this._landDip + 0.035, 0.05);

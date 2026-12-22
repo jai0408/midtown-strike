@@ -19,35 +19,31 @@ import { FOLIAGE_TEX, FOLIAGE_MODELS } from './foliage_asset.js';
 import { F_DEFAULT, S_WOOD } from '../core/physics.js';
 
 const CHUNK = 32;
-const ORIGIN = new THREE.Vector3();
 // The leaf pictures are photo scans with their own crevice shading baked in: bring that back to a real leaf's albedo.
 // Impostors are baked unlit from LOD0, so they take the same gain. The plants atlas still holds some painted cells.
 const LEAF_GAIN = [1.22, 1.13, 1.0], IMPOSTOR_GAIN = [0.98, 0.93, 0.86], PLANT_GAIN = [1.62, 1.36, 1.6], GRASS_GAIN = [2.5, 2.45, 1.6];
 const TIME_WRAP = 20 * Math.PI; // wind frequencies are multiples of 0.1 so the wrap is seamless
 
-/** Per-quality settings. dist/lod0 are metres at drawScale 1; grass is the radius around the camera. */
-/** The farthest any class draws, as a multiple of dist (chunk-level early out). */
-let MAX_CULL = 1;
+/** Per-quality settings. dist / lod0 / far (trees) are metres at drawScale 1; grass is the radius around the camera. */
 const QUALITY = {
   // grass tufts ~ pi * grass^2 / spacing^2: low 0.8k, medium 5k, high 23k, ultra 51k (fewer where the mask thins out)
-  low: { dist: 70, lod0: 20, grass: 14, spacing: 0.86, slope: 0.35, shadow: false },
-  medium: { dist: 100, lod0: 28, grass: 24, spacing: 0.62, slope: 0.6, shadow: false },
-  high: { dist: 135, lod0: 52, grass: 36, spacing: 0.42, slope: 1, shadow: true },
-  ultra: { dist: 175, lod0: 75, grass: 46, spacing: 0.36, slope: 1, shadow: true },
+  low: { dist: 70, far: 420, lod0: 20, grass: 14, spacing: 0.86, slope: 0.35, shadow: false },
+  medium: { dist: 100, far: 800, lod0: 28, grass: 24, spacing: 0.62, slope: 0.6, shadow: false },
+  high: { dist: 135, far: 1700, lod0: 52, grass: 36, spacing: 0.42, slope: 1, shadow: true },
+  ultra: { dist: 175, far: 2300, lod0: 75, grass: 46, spacing: 0.36, slope: 1, shadow: true },
 };
 
 /** Draw / LOD0 distance multipliers per model class. */
 const SLOPE_TREES = ['spruce0', 'pine0', 'pine1'];
 const CLASS = {
-  // trees reach far (the 8-triangle impostors cover the hillsides around the map); the rest stays near
-  tree: { cull: 2.4, lod0: 1.0, shadow: true, amp: 0.38, flutter: 0.05 },
+  // trees reach QUALITY.far (8-triangle impostors); the rest stays near
+  tree: { cull: 0, lod0: 1.0, shadow: true, amp: 0.38, flutter: 0.05 },
   bush: { cull: 0.5, lod0: 0.45, shadow: false, amp: 0.07, flutter: 0.035 },
   fern: { cull: 0.32, lod0: 0.4, shadow: false, amp: 0.06, flutter: 0.03 },
   plant: { cull: 0.3, lod0: 0.4, shadow: false, amp: 0.06, flutter: 0.03 },
   tall: { cull: 0.45, lod0: 0.4, shadow: false, amp: 0.1, flutter: 0.03 },
   rock: { cull: 0.4, lod0: 0.4, shadow: false, amp: 0, flutter: 0 },
 };
-MAX_CULL = Math.max(...Object.values(CLASS).map((c) => c.cull));
 
 // ---------------------------------------------------------------------------------------------
 // decoding
@@ -518,7 +514,7 @@ function tintFor(model, h1, h2, out) {
  * @returns {Promise<{group:THREE.Group, update:Function, colliders:number[][], setQuality:Function, setFocus:Function, dispose:Function}>}
  *   update(dt, camPos, drawScale, camera?) passes the camera to also cull chunks outside the view.
  */
-export async function buildFoliage({ foliage, heightAt, quality = 'medium', exclude = null, msaa = true }) {
+export async function buildFoliage({ foliage, heightAt, quality = 'medium', exclude = null, grassAt = null, msaa = true }) {
   const tex = await loadTextures(4);
   const group = new THREE.Group();
   group.name = 'foliage';
@@ -670,6 +666,7 @@ export async function buildFoliage({ foliage, heightAt, quality = 'medium', excl
   let lastGrassPos = null;
 
   const sampleMask = (x, z) => {
+    if (grassAt && (x < gm.x0 || z < gm.z0 || x > gm.x0 + gm.size || z > gm.z0 + gm.size)) return grassAt(x, z);
     const f = (gm.n - 1) / gm.size;
     const gx = Math.min(gm.n - 1.001, Math.max(0, (x - gm.x0) * f)), gz = Math.min(gm.n - 1.001, Math.max(0, (z - gm.z0) * f));
     const i = Math.floor(gx), j = Math.floor(gz), fx = gx - i, fz = gz - j;
@@ -765,8 +762,9 @@ export async function buildFoliage({ foliage, heightAt, quality = 'medium', excl
   };
   applyQuality();
 
-  const refreshInstances = (cam, camera) => {
-    const dist = q.dist * scale, lod0 = q.lod0 * scale;
+  const refreshInstances = (cam, camera, around = 0) => {
+    // a shadow pass takes every tree within `around` of the eye, in full detail: impostor cards cast the wrong outline
+    const dist = q.dist * scale, lod0 = around || q.lod0 * scale, treeFar = around || q.far * scale;
     const margin = q.shadow ? 40 : 0; // sun shadows from off-screen trees reach into the view
     let useFrustum = false;
     if (camera && camera.projectionMatrix && camera.matrixWorldInverse) {
@@ -777,7 +775,7 @@ export async function buildFoliage({ foliage, heightAt, quality = 'medium', excl
     for (const k of kinds) { k.cursor[0] = 0; k.cursor[1] = 0; }
     for (const c of chunks) {
       const dx = Math.max(c.min.x - cam.x, 0, cam.x - c.max.x), dz = Math.max(c.min.z - cam.z, 0, cam.z - c.max.z);
-      if (dx * dx + dz * dz > dist * dist * MAX_CULL * MAX_CULL) continue;   // per-kind cull below
+      if (dx * dx + dz * dz > treeFar * treeFar) continue;   // per-kind cull below
       if (useFrustum) {
         c.sphere.radius += margin;
         const vis = frustum.intersectsSphere(c.sphere);
@@ -786,7 +784,7 @@ export async function buildFoliage({ foliage, heightAt, quality = 'medium', excl
       }
       for (const r of c.ranges) {
         const k = r.k, cc = CLASS[k.cls];
-        const cull2 = dist * cc.cull * dist * cc.cull, l02 = lod0 * cc.lod0 * lod0 * cc.lod0;
+        const reach = k.cls === 'tree' ? treeFar : dist * cc.cull, cull2 = reach * reach, l02 = lod0 * cc.lod0 * lod0 * cc.lod0;
         const hasLod1 = k.lods.length > 1;
         for (let i = r.start; i < r.start + r.count; i++) {
           const ex = k.xz[i * 2] - cam.x, ez = k.xz[i * 2 + 1] - cam.z;
@@ -817,15 +815,12 @@ export async function buildFoliage({ foliage, heightAt, quality = 'medium', excl
   };
 
   /**
-   * For the static map-wide shadow: draws every tree of the map while `on`,
+   * For the static wide shadow: draws every tree within `reach` of (x, z) while `on`,
    * and restores the camera's own selection afterwards. Undergrowth never casts.
    */
-  function fillForStaticShadow(on) {
+  function fillForStaticShadow(on, x = 0, z = 0, reach = 190) {
     if (!on) { dirty = true; if (lastView) refreshInstances(lastView.pos, lastView.camera); return; }
-    const keep = scale;
-    scale = 1e4;   // no distance cull, and LOD0 throughout: impostor cards cast the wrong outline
-    refreshInstances(ORIGIN, null);
-    scale = keep;
+    refreshInstances({ x, z }, null, reach);
   }
   let lastView = null;
 

@@ -64,7 +64,7 @@ export function createFarShadow(renderer, scene) {
   const centre = new THREE.Vector2(1e9, 1e9);
   let opts = null, size = 0, distance = 420;
 
-  /** o: { group, radius, follow (metres moved before a refresh, 0 = fixed at the origin), prepare?(on, x, z, reach) } or null */
+  /** o: { group, radius, follow (metres moved before a refresh, 0 = fixed at the origin), home? (centre stays at the origin within this many metres), prepare?(on, x, z, reach) } or null */
   function setMap(o) { opts = o; centre.set(1e9, 1e9); apply(); }
   /** How far back the sun camera stands: far enough that the tallest roofs stay in front of its near plane. */
   function setDistance(d) { if (d === distance) return; distance = d; centre.set(1e9, 1e9); apply(); }
@@ -83,14 +83,15 @@ export function createFarShadow(renderer, scene) {
   }
 
   /** Re-renders the map if it is stale. Actors are hidden: a static map would freeze their shadows in place. */
-  function update(camera, sunDir, sun) {
+  function update(camera, sunDir, sun, level) {
     if (!light.visible) return;
-    const x = opts.follow ? camera.position.x : 0, z = opts.follow ? camera.position.z : 0;
+    const eye = camera.position, away = opts.follow && !(Math.max(Math.abs(eye.x), Math.abs(eye.z)) < (opts.home || 0));
+    const x = away ? eye.x : 0, z = away ? eye.z : 0, y = level(x, z);
     light.shadow.intensity = sun.shadow.intensity;
     if (Math.hypot(x - centre.x, z - centre.y) <= (opts.follow || 1)) return;
     centre.set(x, z);
-    light.target.position.set(x, 0, z);
-    light.position.set(x + sunDir.x * distance, sunDir.y * distance, z + sunDir.z * distance);
+    light.target.position.set(x, y, z);
+    light.position.set(x + sunDir.x * distance, y + sunDir.y * distance, z + sunDir.z * distance);
     light.updateMatrixWorld(); light.target.updateMatrixWorld();
 
     const hidden = scene.children.filter((c) => c !== opts.group && !c.isLight && c.visible);

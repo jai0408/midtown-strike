@@ -24,7 +24,7 @@ export function buildGridNav(world, bounds, { step = 3.5, extra = [], minGround 
     return nodes.length - 1;
   };
   // eye-height ray between two ground points; props and walls (anything solid) block it
-  const los = (x0, z0, x1, z1) => world.clear(x0, g(x0, z0) + EYE, z0, x1, g(x1, z1) + EYE, z1, F_SOLID);
+  const los = (x0, z0, x1, z1) => world.clear(x0, g(x0, z0) + EYE, z0, x1, g(x1, z1) + EYE, z1, F_SOLID, false);
   const link = (i, j) => {
     if (i < 0 || j < 0 || i === j) return;
     const a = nodes[i], b = nodes[j];

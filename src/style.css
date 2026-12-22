@@ -186,10 +186,10 @@ button { font: inherit; color: inherit; }
 button { cursor: pointer; }
 .foot { margin-top: 1.4vh; display: flex; justify-content: space-between; font-size: 2vh; opacity: .6; letter-spacing: .06em; }
 
-.cards { display: flex; gap: 2vw; height: 100%; }
-.card { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; padding: 2.6vh 2.2vw; min-height: 34vh; background: linear-gradient(180deg, rgba(10, 16, 40, .25), rgba(10, 16, 40, .86)); border: 1px solid rgba(255, 255, 255, .22); border-radius: 1.6vh; }
-.card small { font-size: 2vh; letter-spacing: .2em; color: var(--amber); }
-.card h2 { margin: .6vh 0; font-size: 5.4vh; letter-spacing: .08em; }
+.cards { display: flex; gap: 1.2vw; height: 100%; }
+.card { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 2.4vh 1.3vw; min-height: 34vh; background: linear-gradient(180deg, rgba(10, 16, 40, .25), rgba(10, 16, 40, .86)); border: 1px solid rgba(255, 255, 255, .22); border-radius: 1.6vh; }
+.card small { font-size: 1.9vh; letter-spacing: .14em; color: var(--amber); }
+.card h2 { margin: .6vh 0; font-size: min(4.6vh, 2.35vw); letter-spacing: .05em; }
 .card p { margin: 0 0 2vh; font-size: 2.5vh; line-height: 1.35; opacity: .9; max-width: 44ch; }
 .cta { align-self: flex-start; padding: 1.7vh 4.4vw; font-size: 3vh; font-weight: 900; letter-spacing: .16em; color: #14100a; background: var(--amber); border: 0; border-radius: .8vh; }
 .cta:active { transform: scale(.97); }

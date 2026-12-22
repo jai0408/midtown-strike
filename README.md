@@ -133,6 +133,7 @@ You also carry frag grenades that bounce and roll.
 - **City Sweep:** an open-world mode. Lead a fire team across all of Midtown and clear nine
   hostile strongpoints. Subway entrances give fast travel and resupply.
 - **Team Deathmatch, Cedar Lodge:** 6 v 6 around the lodge, first to 30.
+- **Free Roam, Cedar Valley:** walk one square mile round the lodge, up to the 220 m summit, and find ten places.
 
 ## Controls
 

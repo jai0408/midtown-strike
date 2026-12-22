@@ -43,6 +43,11 @@ export const MODES = {
     hotspots: LODGE_DATA.hotspots,
     spawnUse: 6, jitter: 0.25,
   },
+  valley: {
+    id: 'valley', kind: 'explore', map: 'lodge', name: 'FREE ROAM', place: 'CEDAR VALLEY · 1 SQ MI', wide: true,
+    blurb: 'Walk the whole valley with your fire team, from the lakeshore to the top of Eagle Crag. Find all ten places. Patrols roam the woods.',
+    base: { x: -11, z: 57 }, findRadius: 26, goal: 'EAGLE CRAG',
+  },
 };
 
 let markerTex = null;
@@ -119,7 +124,10 @@ export class Game {
     this.prompt = null;
     this.nearStation = null;
     this.objective = null;
+    this.sectors = null;
+    if (this.map.setRoam) this.map.setRoam(mode.kind === 'explore');
     if (mode.kind === 'tdm') this._setupTdm();
+    else if (mode.kind === 'explore') this._setupExplore();
     else this._setupSweep();
     this.hud.begin(this);
     this.audio.startAmbient();
@@ -145,7 +153,8 @@ export class Game {
     for (let i = 0; i < 24; i++) {
       const r = i === 0 ? 0 : radius * Math.sqrt(i / 24), a = i * 2.4;
       const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
-      if (Math.abs(px) > this.map.half - 4 || Math.abs(pz) > this.map.half - 4) continue;
+      const L = w.limits;
+      if (px < L.x0 + 4 || px > L.x1 - 4 || pz < L.z0 + 4 || pz > L.z1 - 4) continue;
       if (w.fits(px, w.groundAt(px, pz), pz, 0.55, 1.9)) return { x: px, z: pz };
     }
     return { x, z };
@@ -260,7 +269,7 @@ export class Game {
   _hiddenSpot(cx, cz, rMin, rMax) {
     for (let k = 0; k < 14; k++) {
       const a = rand(0, 6.283), r = rand(rMin, rMax);
-      const H = this.map.half, x = clamp(cx + Math.cos(a) * r, -H + 6, H - 6), z = clamp(cz + Math.sin(a) * r, -H + 6, H - 6);
+      const L = this.world.limits, x = clamp(cx + Math.cos(a) * r, L.x0 + 6, L.x1 - 6), z = clamp(cz + Math.sin(a) * r, L.z0 + 6, L.z1 - 6);
       if (!this.world.fits(x, this.world.groundAt(x, z), z, 0.6, 1.9)) continue;
       if (k < 10 && this.inPlayerView(x, z)) continue;
       return { x, z };
@@ -299,12 +308,28 @@ export class Game {
     this.objective = nearest ? { x: nearest.x, z: nearest.z, name: nearest.name, dist: nd, left, remaining: nearest.remaining } : null;
 
     // roaming patrols keep the streets between strongpoints dangerous
+    this._updatePatrols(dt, nd < 90 ? 6 : 5, 24, 42);
+    this._rejoinSquad();
+    // fast travel prompt
+    this.nearStation = null;
+    if (p.alive) {
+      for (const st of this.stations) {
+        if (Math.abs(st.x - p.x) < 3.4 && Math.abs(st.z - p.z) < 3.4) { this.nearStation = st; break; }
+      }
+    }
+    this.hud.setPrompt(this.nearStation ? 'SUBWAY · FAST TRAVEL + RESUPPLY' : null);
+    if (this.nearStation && this.input.pressed.interact) this.hud.openTravel(this);
+    if (!left && !this.over) this.finish('MISSION COMPLETE');
+  }
+
+  /** Every now and then a few hostiles come looking for the player; bodies and lost patrols go. */
+  _updatePatrols(dt, most, gapMin, gapMax) {
+    const p = this.player;
     this.patrolT -= dt;
     if (this.patrolT <= 0 && p.alive) {
-      this.patrolT = rand(24, 42);
+      this.patrolT = rand(gapMin, gapMax);
       const hostiles = this.actors.filter((a) => a.team === HOSTILES && a.alive).length;
-      const inSector = nd < 90;
-      if (hostiles < (inSector ? 6 : 5)) {
+      if (hostiles < most) {
         const node = this.nav.randomNode(p.x, p.z, 75, 150);
         if (node && !this.inPlayerView(node.x, node.z)) {
           const n = 2 + (Math.random() < 0.4 ? 1 : 0);
@@ -327,7 +352,11 @@ export class Game {
         this.removeActor(a);
       }
     }
-    // fallen squad mates rejoin after a while
+  }
+
+  /** Fallen squad mates come back after a while. */
+  _rejoinSquad() {
+    const p = this.player;
     for (let i = 0; i < this.squad.length; i++) {
       const s = this.squad[i];
       if (!s.alive && s.deadT > 18 && p.alive) {
@@ -336,16 +365,46 @@ export class Game {
         this.hud.toast(s.name + ' rejoined the fire team', null, 'info');
       }
     }
-    // fast travel prompt
-    this.nearStation = null;
-    if (p.alive) {
-      for (const st of this.stations) {
-        if (Math.abs(st.x - p.x) < 3.4 && Math.abs(st.z - p.z) < 3.4) { this.nearStation = st; break; }
-      }
+  }
+
+  // -------------------------------------------------------------------------
+  // Free roam (Cedar Valley)
+  // -------------------------------------------------------------------------
+  _setupExplore() {
+    const m = this.mode, p = this.player;
+    // the HUD draws places as sectors: found = secured
+    this.sectors = this.map.places.map((q) => ({ name: q.name, x: q.x, z: q.z, r: m.findRadius, open: true, remaining: 0, bots: [], secured: Math.hypot(q.x - m.base.x, q.z - m.base.z) < 70 }));
+    this.base = m.base;
+    const goal = this.sectors.find((s) => s.name === m.goal);
+    p.revive(m.base.x, m.base.z, Math.atan2(m.base.x - goal.x, m.base.z - goal.z));
+    this.squad = [];
+    for (let i = 0; i < 2; i++) this._spawnSquadMate(i);
+    this.patrolT = 45;
+    this.hud.banner('CEDAR VALLEY', 'Find all ' + this.sectors.length + ' places · M shows the map');
+  }
+
+  _updateExplore(dt) {
+    const p = this.player;
+    this.elapsed += dt;
+    let nearest = null, nd = Infinity, found = 0;
+    for (const s of this.sectors) {
+      const d = Math.hypot(p.x - s.x, p.z - s.z);
+      if (!s.secured && p.alive && d < s.r) this._foundPlace(s);
+      if (s.secured) found++;
+      else if (d < nd) { nd = d; nearest = s; }
     }
-    this.hud.setPrompt(this.nearStation ? 'SUBWAY · FAST TRAVEL + RESUPPLY' : null);
-    if (this.nearStation && this.input.pressed.interact) this.hud.openTravel(this);
-    if (!left && !this.over) this.finish('MISSION COMPLETE');
+    this.objective = nearest ? { x: nearest.x, z: nearest.z, y: this.map.groundAt(nearest.x, nearest.z), name: nearest.name, dist: nd, label: `${nearest.name} · ${Math.round(nd)} m · ${found} of ${this.sectors.length} places found` } : null;
+    this._updatePatrols(dt, 3, 50, 95);
+    this._rejoinSquad();
+    if (!nearest && !this.over) this.finish('MISSION COMPLETE');
+  }
+
+  _foundPlace(s) {
+    s.secured = true;
+    this.player.resupply();
+    this.audio.objective();
+    const left = this.sectors.filter((q) => !q.secured).length;
+    this.hud.banner(s.name, `${left ? left + ' more to find' : 'All places found'} · ${Math.round(this.map.groundAt(s.x, s.z))} m up · ammo restocked`);
   }
 
   travelTo(st) {
@@ -417,6 +476,7 @@ export class Game {
       if (this.respawnT <= 0) this._respawnPlayer();
     }
     if (this.mode.kind === 'tdm') this._updateTdm(dt);
+    else if (this.mode.kind === 'explore') this._updateExplore(dt);
     else this._updateSweep(dt);
 
     this.fx.update(dt, this.camera, this.view.renderer.domElement.height);

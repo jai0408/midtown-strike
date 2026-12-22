@@ -207,6 +207,7 @@ export async function applyTerrainSplat(mat, T) {
         reflectedLight.indirectSpecular *= dCrevice;
         reflectedLight.directDiffuse *= mix(1.0, dCrevice, 0.4);   // crevices are too fine for the shadow map`);
   };
+  mat.userData.scans = { albedo, surface, tile: L.map((l) => l.tile || 4) };   // the valley ground uses the same layers
   mat.customProgramCacheKey = () => 'lodge-terrain-splat-v3';
   mat.needsUpdate = true;
   return mat;

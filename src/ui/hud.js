@@ -127,6 +127,7 @@ export class Hud {
   begin(game) {
     this.root.classList.remove('hidden', 'photo');
     const tdm = game.mode.kind === 'tdm';
+    this.base = (game.mode.wide && this.map.minimapWide) || this.map.minimap;
     this.el.topbar.style.display = tdm ? '' : 'none';
     this.el.objective.style.display = tdm ? 'none' : '';
     this.el.dead.classList.remove('show');
@@ -334,7 +335,7 @@ export class Hud {
       this._set('clock', fmtTime(game.clock), (v) => { el.clock.textContent = v; });
     } else {
       const o = game.objective;
-      this._set('obj', o ? `${o.name} · ${Math.round(o.dist)} m · ${o.remaining} hostile${o.remaining === 1 ? '' : 's'} · ${o.left} left` : 'ALL STRONGPOINTS CLEARED', (v) => { el.objective.textContent = v; });
+      this._set('obj', o && o.label ? o.label : o ? `${o.name} · ${Math.round(o.dist)} m · ${o.remaining} hostile${o.remaining === 1 ? '' : 's'} · ${o.left} left` : game.mode.kind === 'explore' ? 'ALL PLACES FOUND' : 'ALL STRONGPOINTS CLEARED', (v) => { el.objective.textContent = v; });
     }
 
     // compass
@@ -348,7 +349,7 @@ export class Hud {
       el.compassObj.style.display = '';
       el.compassObj.style.transform = `translateX(${clamp(rel * 2, -118, 118)}px)`;
       // world marker
-      _p.set(o.x, 14, o.z).project(cam);
+      _p.set(o.x, (o.y || 0) + 14, o.z).project(cam);
       if (_p.z < 1 && Math.abs(_p.x) < 0.94 && Math.abs(_p.y) < 0.9 && o.dist > 45) {
         markerShown = true;
         el.marker.style.transform = `translate(${((_p.x * 0.5 + 0.5) * W).toFixed(0)}px, ${((-_p.y * 0.5 + 0.5) * H).toFixed(0)}px)`;
@@ -412,8 +413,9 @@ export class Hud {
       for (const s of game.sectors) {
         const x = (s.x - p.x) * k, z = (s.z - p.z) * k;
         if (Math.hypot(x, z) > half + 40) continue;
-        g.strokeStyle = s.secured ? 'rgba(80,170,255,0.9)' : 'rgba(255,70,70,0.9)';
-        g.fillStyle = s.secured ? 'rgba(80,170,255,0.16)' : 'rgba(255,70,70,0.16)';
+        const c = s.secured ? '80,170,255' : s.open ? '255,176,32' : '255,70,70';
+        g.strokeStyle = `rgba(${c},0.9)`;
+        g.fillStyle = `rgba(${c},0.16)`;
         g.lineWidth = 2;
         g.beginPath(); g.arc(x, z, s.r * k, 0, 7); g.fill(); g.stroke();
       }
@@ -471,8 +473,8 @@ export class Hud {
     g.font = `700 ${Math.round(N * 0.02)}px sans-serif`;
     if (game.sectors) {
       for (const s of game.sectors) {
-        g.strokeStyle = s.secured ? '#50aaff' : '#ff4646';
-        g.fillStyle = s.secured ? 'rgba(80,170,255,0.22)' : 'rgba(255,70,70,0.22)';
+        g.strokeStyle = s.secured ? '#50aaff' : s.open ? '#ffb020' : '#ff4646';
+        g.fillStyle = s.secured ? 'rgba(80,170,255,0.22)' : s.open ? 'rgba(255,176,32,0.22)' : 'rgba(255,70,70,0.22)';
         g.lineWidth = 2;
         g.beginPath(); g.arc(X(s.x), Z(s.z), s.r * k, 0, 7); g.fill(); g.stroke();
         g.fillStyle = '#fff';

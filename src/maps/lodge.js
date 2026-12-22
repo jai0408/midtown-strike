@@ -15,14 +15,20 @@ import { smoothPaint } from '../world/paint.js';
 import { scatterPlants, scatterStones } from './lodge_scatter.js';
 import { buildGridNav } from '../world/gridnav.js';
 import { applyTerrainSplat, setTerrainDetail, testTerrainLayers } from '../world/terrain.js';
-import { MOUNTAIN_RELIEF } from './lodge_mountain_asset.js';
-import { applyMountainShader, applyOuterGroundShader, loadMap } from '../world/mountain.js';
+import { MOUNTAIN_ROCK } from './lodge_mountain_asset.js';
+import { loadMap } from '../world/mountain.js';
+import { buildValley, LAKE_RECT, PLACES, PLAY } from './lodge_valley.js';
+import { buildOpenNav } from '../world/open_nav.js';
 import { World } from '../core/physics.js';
 import { getMaxAnisotropy, makeCanvas } from '../world/textures.js';
 import { createKoiPond } from '../world/pond.js';
 import { POND, inPond, pondDrop } from '../world/pond_shape.js';
 import { buildSchoolBuses } from '../world/school_bus.js';
 import { createPhoenix } from '../world/phoenix.js';
+
+const MAX_CLIMB = 0.78;       // 38 degrees
+const WALL_FOOT = -7;         // only the invisible walls reach this deep
+const WADE = 1.1;             // metres of water a body walks into
 
 // let the loading screen repaint between the heavy steps
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -164,6 +170,10 @@ export async function buildLodge(onProgress = () => {}) {
   onProgress(0.4);
   await tick();
   const scene = gltf.scene;
+  // the exported backdrop round the yard: the valley ground replaces it
+  const old = [];
+  scene.traverse((o) => { if (o.isMesh && /^(ground|mountain)$/.test(o.material.name)) old.push(o); });
+  for (const o of old) { o.removeFromParent(); o.geometry.dispose(); o.material.dispose(); }
   const casters = [];   // [mesh, wants to cast]
   scene.traverse((o) => {
     if (!o.isMesh) return;
@@ -182,21 +192,11 @@ export async function buildLodge(onProgress = () => {}) {
     scene.traverse((o) => { if (o.isMesh && o.material && o.material.name === 'terrain') mats.push(o.material); });
     try { for (const m of new Set(mats)) await applyTerrainSplat(m, layers); } catch (e) { console.warn('terrain splat failed', e); }
   }
-  // mountains: relief map, scanned rock, forest and snow
-  let mountainMaps = [];
-  {
-    const mm = [];
-    scene.traverse((o) => { if (o.isMesh && o.material && o.material.name === 'mountain') mm.push(o.material); });
-    try { for (const m of new Set(mm)) mountainMaps = await applyMountainShader(m, MOUNTAIN_RELIEF); } catch (e) { console.warn('mountain maps failed', e); }
-  }
-  // outer terrain ring (88..160 m)
-  if (mountainMaps.length) {
-    const floor = await loadMap(GROUND_LAYERS[1].albedo, true, THREE.RepeatWrapping);
-    mountainMaps = [...mountainMaps, floor];
-    const gm = [];
-    scene.traverse((o) => { if (o.isMesh && o.material && o.material.name === 'ground') gm.push(o.material); });
-    for (const m of new Set(gm)) applyOuterGroundShader(m, mountainMaps[1], floor);
-  }
+  let scans = null;
+  scene.traverse((o) => { if (o.isMesh && o.material.userData.scans) scans = o.material.userData.scans; });
+  const rock = await loadMap(MOUNTAIN_ROCK, true, THREE.RepeatWrapping);
+  const rawGroundAt = makeGroundAt(D.height);
+  const valley = await buildValley({ arrays: scans, rock, yardGroundAt: rawGroundAt, waterY: D.water.y });
   // the baked terrain colour is oversaturated under the strong sun
   scene.traverse((o) => {
     if (o.isMesh && o.material && o.material.name === 'terrain') {
@@ -211,13 +211,23 @@ export async function buildLodge(onProgress = () => {}) {
   scene.traverse((o) => { o.matrixAutoUpdate = false; });
 
   // -- physics ---------------------------------------------------------------
-  const rawGroundAt = makeGroundAt(D.height);
   // the koi pond basin is dug into the ground (shape shared via world/pond_shape.js)
-  const groundAt = (x, z) => rawGroundAt(x, z) - pondDrop(x, z);
-  const world = new World(D.half, 8);
+  const groundAt = (x, z) => valley.groundAt(x, z) - pondDrop(x, z);
+  const half = Math.max(-PLAY.x0, PLAY.x1, -PLAY.z0, PLAY.z1) + 4;
+  const world = new World(half, 8);
   world.groundAt = groundAt;
   world.rough = true;   // terrain dips below 0 at the creek and the shore
-  for (const c of D.colliders) world.addBox(c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]);
+  world.roof = valley.ground.top + 1;
+  world.maxClimb = MAX_CLIMB;
+  world.gentle = D.bounds;            // the pond and the creek banks of the yard stay climbable
+  world.wade = D.water.y - WADE;
+  world.limits = PLAY;
+  // the exported data ends with invisible walls: round the yard and along its shore. Free roam lifts them.
+  const walls = [];
+  for (const c of D.colliders) {
+    const i = world.addBox(c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]);
+    if (c[1] <= WALL_FOOT) walls.push([i, c[6]]);
+  }
   onProgress(0.55);
   await tick();
 
@@ -225,11 +235,16 @@ export async function buildLodge(onProgress = () => {}) {
   // nothing grows in the pond: drop trees and bushes inside its rim (grass via the exclude test)
   const dry = (list) => (list || []).filter((t) => !inPond(t[0], t[2], -0.6));
   const extra = scatterPlants(D, groundAt, world);   // reeds, lupine, ferns, maples ... (fixed seed)
-  const plants = { ...D.foliage, farTrees: D.farTrees, trees: dry(D.foliage.trees).concat(extra.trees), bushes: dry(D.foliage.bushes).concat(extra.bushes).filter((b) => b[5] !== 'rock') };
+  const near = (list) => list.filter((t) => valley.inYard(t[0], t[2]));
+  const plants = {
+    ...D.foliage, farTrees: valley.farTrees,
+    trees: near(dry(D.foliage.trees)).concat(extra.trees, valley.trees),
+    bushes: near(dry(D.foliage.bushes)).concat(extra.bushes).filter((b) => b[5] !== 'rock'),
+  };
   // the small mossy rocks are scans too: [x, y, z, scale, yaw, kind] -> a scan placement
-  const smallRocks = dry(D.foliage.bushes).concat(extra.bushes).filter((b) => b[5] === 'rock')
+  const smallRocks = near(dry(D.foliage.bushes)).concat(extra.bushes).filter((b) => b[5] === 'rock')
     .map(([x, y, z, s, yaw], i) => [`rock${i % 6}`, x, y - 0.08 * s, z, yaw, 0.42 * s]);
-  const foliage = await buildFoliage({ foliage: plants, heightAt: groundAt, quality: 'medium', exclude: (x, z) => inPond(x, z, -0.4) });
+  const foliage = await buildFoliage({ foliage: plants, heightAt: groundAt, quality: 'medium', grassAt: valley.grassAt, exclude: (x, z) => inPond(x, z, -0.4) });
   for (const c of foliage.colliders) world.addBox(c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]);
   // foliage reacts to sun / hemi like everything else (no extra self-lit glow). Its colours come
   // from the foliage textures: don't recolour here, the bark and leaf materials are shared by
@@ -257,15 +272,17 @@ export async function buildLodge(onProgress = () => {}) {
 
   // -- nav -------------------------------------------------------------------
   const b = D.bounds;
-  const nav = buildGridNav(world, { x0: b.x0 + 2, x1: b.x1 - 2, z0: b.z0 + 2, z1: b.z1 - 2 }, {
+  const yardNav = buildGridNav(world, { x0: b.x0 + 2, x1: b.x1 - 2, z0: b.z0 + 2, z1: b.z1 - 2 }, {
     step: 3.5, extra: D.hotspots, minGround: D.water.y + 0.2,
   });
+  const nav = buildOpenNav(world, PLAY, { minGround: D.water.y + 0.1, local: { nav: yardNav, bounds: b } });
   onProgress(0.88);
   await tick();
 
   // -- water, minimap --------------------------------------------------------
-  const water = createWater(D.water, groundAt, D.sun && D.sun.dir);
+  const water = createWater({ y: D.water.y, ...LAKE_RECT }, groundAt, D.sun && D.sun.dir);
   const minimap = await loadMinimap(D.minimap);
+  const minimapWide = valley.drawMap(minimap);
 
   const props = await buildScanProps([...(D.props || []), ...smallRocks, ...scatterStones(D, groundAt)]);
   props.group.traverse((o) => { if (o.isMesh) casters.push([o, !/pebble/.test(o.name)]); });
@@ -279,7 +296,7 @@ export async function buildLodge(onProgress = () => {}) {
 
   const group = new THREE.Group();
   group.name = 'lodge';
-  group.add(scene, props.group, fleet.group, foliage.group, water.mesh, pond.group, buses.group, phoenix.group);
+  group.add(scene, valley.ground.mesh, props.group, fleet.group, foliage.group, water.mesh, pond.group, buses.group, phoenix.group);
   const light = await createLightVolume(LODGE_LIGHT);   // baked bounced light
   light.apply(group);
 
@@ -306,7 +323,9 @@ export async function buildLodge(onProgress = () => {}) {
   const zoneName = (x, z) => {
     let best = null;
     for (const q of zones) if (x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1 && (!best || q.area < best.area)) best = q;
-    return best ? best.name : (z < D.water.z1 ? 'LAKESHORE' : D.name);
+    if (best) return best.name;
+    if (valley.inYard(x, z)) return z < D.water.z1 ? 'LAKESHORE' : D.name;
+    return valley.placeAt(x, z) || valley.regionAt(x, z);
   };
 
   return {
@@ -316,9 +335,15 @@ export async function buildLodge(onProgress = () => {}) {
     group, world, nav, light,
     ctx: { emitters: [], stations: [], buildings: [], parks: [] },
     setInterior,
-    update(dt, camPos, drawScale = 1) {
+    /** true: the whole valley is open; false: the invisible walls hold everyone in the yard. */
+    setRoam(on) {
+      for (const [i, flags] of walls) world.setFlags(i, on ? 0 : flags);
+      nav.refresh();
+    },
+    update(dt, camPos, drawScale = 1, camera = null) {
       const d = Math.hypot(camPos.x, camPos.z);
       if (!lit && d < 30) setInterior(true); else if (lit && d > 36) setInterior(false);
+      valley.ground.update(camPos, camera);
       foliage.update(dt, camPos, drawScale);   // no camera: trees behind the player still cast shadows
       fleet.update(camPos, drawScale);
       water.update(dt);
@@ -328,22 +353,25 @@ export async function buildLodge(onProgress = () => {}) {
     /** After the atmosphere and quality are set: the lake photographs what it mirrors. */
     captureReflections(renderer, scene3, quality) {
       const from = new THREE.Vector3(0, D.water.y + 3, -75);
+      valley.ground.update(from);
       foliage.update(0, from, 1);
       fleet.update(from, 1);
       water.capture(renderer, scene3, from, MIRROR_SIZE[quality] || 256);
     },
     /** Where the player stands: grass and shrubs part around it (foliage.setFocus when present). */
     setFocus(x, y, z) { if (foliage.setFocus) foliage.setFocus(x, y, z); },
-    half: D.half,
+    half,
+    places: PLACES,
     bounds: D.bounds,
     groundAt,
     zoneName,
     subName: (x, z) => (zoneName(x, z) === D.name ? '' : D.name),
     minimap,
+    minimapWide,
     atmosphere: { preset: 'lodge', sunDir: D.sun && D.sun.dir },
-    staticShadow: { radius: 125, follow: 0, prepare(on) { foliage.fillForStaticShadow(on); fleet.fillForStaticShadow(on); } },
-    photoLim: Math.min(D.half, 150),   // drone limits (+-m) and ceiling
-    photoMaxY: 140,
+    staticShadow: { radius: 125, follow: 45, home: 82, prepare(on, x, z, reach) { foliage.fillForStaticShadow(on, x, z, reach); fleet.fillForStaticShadow(on); } },
+    photoBox: PLAY,        // where the camera drone may fly, and its ceiling
+    photoMaxY: 420,
     // menu background: a slow orbit round the lodge
     flyover(t, cam) {
       const a = t * 0.05 + 0.4;
@@ -355,10 +383,11 @@ export async function buildLodge(onProgress = () => {}) {
       const on = name !== 'low';
       for (const [m, wants] of casters) m.castShadow = on && wants;
       foliage.setQuality(name);
+      valley.ground.setQuality(name);
       light.setEnabled(on);
       setTerrainDetail(name === 'high' || name === 'ultra');
     },
-    dispose() { for (const t of mountainMaps) t.dispose(); light.dispose(); props.dispose(); for (const o of fleet.group.children) { o.geometry.dispose(); o.dispose(); }
+    dispose() { rock.dispose(); valley.ground.dispose(); light.dispose(); props.dispose(); for (const o of fleet.group.children) { o.geometry.dispose(); o.dispose(); }
       for (const t of [vehMat.map, vehMat.normalMap, vehMat.roughnessMap]) t.dispose(); vehMat.dispose(); foliage.dispose(); water.dispose(); pond.dispose(); buses.dispose(); phoenix.dispose(); },
   };
 }

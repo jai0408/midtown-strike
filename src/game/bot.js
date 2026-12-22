@@ -131,11 +131,13 @@ export class Bot extends Actor {
     this.goal = { x, z };
     const b = this.body;
     const raw = this.game.nav.findPath(b.x, b.z, x, z);
-    // shift intermediate waypoints sideways so squads do not walk in single file
+    // shift intermediate waypoints sideways so squads do not walk in single file (on open ground only where it can be walked)
+    const nav = this.game.nav;
     for (let i = 0; i < raw.length - 1; i++) {
       const p0 = i === 0 ? { x: b.x, z: b.z } : raw[i - 1], p1 = raw[i + 1];
       const dx = p1.x - p0.x, dz = p1.z - p0.z, l = Math.hypot(dx, dz) || 1;
-      raw[i] = { x: raw[i].x + (-dz / l) * this.lane * 4.5, z: raw[i].z + (dx / l) * this.lane * 4.5 };
+      const q = { x: raw[i].x + (-dz / l) * this.lane * 4.5, z: raw[i].z + (dx / l) * this.lane * 4.5 };
+      if (!nav.walkable || (nav.walkable(p0.x, p0.z, q.x, q.z) && nav.walkable(q.x, q.z, p1.x, p1.z))) raw[i] = q;
     }
     this.path = raw;
     this.pathI = 0;
@@ -148,7 +150,9 @@ export class Bot extends Actor {
     const b = this.body, p = this.path[this.pathI];
     let dx = p.x - b.x, dz = p.z - b.z;
     const d = Math.hypot(dx, dz);
-    if (d < (this.pathI === this.path.length - 1 ? 2.2 : 4)) {
+    const last = this.pathI === this.path.length - 1, next = this.path[this.pathI + 1], nav = this.game.nav;
+    // corners are cut only where the short cut can be walked
+    if (d < (last ? 2.2 : 4) && (last || d < 1.2 || !nav.walkable || nav.walkable(b.x, b.z, next.x, next.z))) {
       this.pathI++;
       return this.pathI >= this.path.length;
     }

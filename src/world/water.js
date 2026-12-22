@@ -5,7 +5,7 @@ import { makeCanvas, getMaxAnisotropy } from './textures.js';
 import { RNG } from '../core/util.js';
 
 const MAX_DEPTH = 5;   // metres of water that map to depth = 1
-const COVER = 200;     // the depth map covers at most +-COVER m; beyond it the lake counts as deep
+const COVER = 300;     // the depth map covers at most +-COVER m; beyond it the lake counts as deep
 
 /** Tileable ripple normals, from a few analytic sine waves (no per-pixel noise, so no seams). */
 function rippleNormals(size = 256) {

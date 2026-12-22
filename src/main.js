@@ -228,6 +228,7 @@ function installMap(next) {
   }
   map = next;
   view.scene.add(map.group);
+  view.setGround(map.world.rough ? map.groundAt : null);
   view.setStaticShadow(map.staticShadow ? { group: map.group, ...map.staticShadow } : null);
   if (atmoFor !== map.id) { view.setAtmosphere(map.atmosphere); atmoFor = map.id; }
   applyMapQuality();
@@ -509,10 +510,10 @@ function updatePhoto(dt) {
   const fast = K.has('ShiftLeft') || K.has('ShiftRight'), slow = K.has('AltLeft') || K.has('AltRight');
   _want.multiplyScalar(FLY_SPEED * (fast ? 4 : slow ? 0.25 : 1));
   photo.vel.lerp(_want, 1 - Math.exp(-dt / FLY_EASE));
-  const pos = cam.position, lim = map.photoLim;
+  const pos = cam.position, lim = map.photoBox || { x0: -map.photoLim, x1: map.photoLim, z0: -map.photoLim, z1: map.photoLim };
   pos.addScaledVector(photo.vel, dt);
-  pos.x = clamp(pos.x, -lim, lim);
-  pos.z = clamp(pos.z, -lim, lim);
+  pos.x = clamp(pos.x, lim.x0, lim.x1);
+  pos.z = clamp(pos.z, lim.z0, lim.z1);
   pos.y = clamp(pos.y, map.groundAt(pos.x, pos.z) + 0.3, map.photoMaxY);
   map.update(0, pos, view.quality.draw, cam);     // before the photo, so it shows what this camera sees
   if (P.fire || P.shutter) takePhoto();
@@ -596,9 +597,12 @@ function openTravel(travel) {
   if (document.exitPointerLock) document.exitPointerLock();
   overlayEl.classList.remove('hidden');
   const stations = game.stations.slice().sort((a, b) => a.name.localeCompare(b.name));
+  const legend = game.mode.kind === 'explore' ? ' Orange circles: places to find; blue ones are found. The light lines are trails.'
+    : (game.stations.length ? ' Green dots: subway entrances' : '')
+      + (game.sectors ? ' (walk up to one to fast travel). Red circles: hostile strongpoints; blue ones are secured.' : (game.stations.length ? '.' : '') + ' The dashed line is the combat zone.');
   overlayEl.innerHTML = `<div class="panel"><div class="travel"><canvas width="640" height="640"></canvas>
     <div class="list"><h2>${travel ? 'SUBWAY · FAST TRAVEL' : map.name}</h2>
-    ${travel ? stations.map((s, i) => `<button data-i="${i}">${s.name}</button>`).join('') : `<p style="font-size:2.3vh;line-height:1.5;opacity:.85">White arrow: you. Blue: Marines.${game.stations.length ? ' Green dots: subway entrances' : ''}${game.sectors ? ' (walk up to one to fast travel). Red circles: hostile strongpoints; blue ones are secured.' : (game.stations.length ? '.' : '') + ' The dashed line is the combat zone.'}</p>`}
+    ${travel ? stations.map((s, i) => `<button data-i="${i}">${s.name}</button>`).join('') : `<p style="font-size:2.3vh;line-height:1.5;opacity:.85">White arrow: you. Blue: Marines.${legend}</p>`}
     <button class="close" data-a="close">${travel ? 'CANCEL' : 'CLOSE'}</button></div></div></div>`;
   const cv = overlayEl.querySelector('canvas');
   const spots = hud.drawFullMap(cv, game);

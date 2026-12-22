@@ -130,6 +130,11 @@ export function createScene(canvas, qualityName = 'medium') {
   let sunDistance = ATMOSPHERES.midtown.sunDistance;
   let fogFar = null;   // the preset's own fog distance (null: follow the draw distance)
   let fogUncapped = false;
+  // height the shadow boxes centre on, in coarse steps so that they stay put on gentle ground
+  let groundAt = null;
+  const LEVEL_STEP = 12;
+  const level = (x, z) => (groundAt ? Math.round(groundAt(x, z) / LEVEL_STEP) * LEVEL_STEP : 0);
+  const farNow = () => (fogUncapped && fogFar ? Math.max(q.far, fogFar) : q.far);
   const fogFarNow = () => (fogUncapped && fogFar ? fogFar : Math.min(fogFar || Infinity, q.far * 0.82));
   function setupShadow() {
     sun.castShadow = q.shadow > 0;
@@ -175,6 +180,8 @@ export function createScene(canvas, qualityName = 'medium') {
     scene.fog.near = A.fog.near;
     fogFar = A.fog.far; fogUncapped = !!A.fog.uncapped;
     scene.fog.far = fogFarNow();
+    camera.far = farNow();
+    camera.updateProjectionMatrix();
     renderer.toneMappingExposure = A.exposure;
     if (exposureU) exposureU.value = A.exposure;
     envFloor.material.color.set(A.envFloor);
@@ -287,7 +294,7 @@ export function createScene(canvas, qualityName = 'medium') {
     Object.assign(q, supported(QUALITY[name] || QUALITY.medium));
     if (farShadow) farShadow.setSize(q.farShadow);
     setupShadow(); setupPost(); applyReflect();
-    camera.far = q.far;
+    camera.far = farNow();
     scene.fog.far = fogFarNow();
     camera.updateProjectionMatrix();
     scale = 1;
@@ -305,11 +312,12 @@ export function createScene(canvas, qualityName = 'medium') {
       if (_fwd.lengthSq() > 1e-4) _fwd.normalize(); else _fwd.set(0, 0, -1);
       const tx = Math.round((camera.position.x + _fwd.x * SHADOW_R * 0.62) / step) * step;
       const tz = Math.round((camera.position.z + _fwd.z * SHADOW_R * 0.62) / step) * step;
-      sun.target.position.set(tx, 0, tz);
-      sun.position.set(tx + sunDir.x * sunDistance, sunDir.y * sunDistance, tz + sunDir.z * sunDistance);
+      const ty = level(tx, tz);
+      sun.target.position.set(tx, ty, tz);
+      sun.position.set(tx + sunDir.x * sunDistance, ty + sunDir.y * sunDistance, tz + sunDir.z * sunDistance);
       sun.target.updateMatrixWorld();
     }
-    if (farShadow) farShadow.update(camera, sunDir, sun);
+    if (farShadow) farShadow.update(camera, sunDir, sun, level);
     if (q.post === true && composer) {
       renderer.toneMapping = THREE.NoToneMapping;
       composer.render();
@@ -319,5 +327,5 @@ export function createScene(canvas, qualityName = 'medium') {
     } else renderer.render(scene, camera);
   }
 
-  return { renderer, scene, camera, resize, render, setScale, setQuality, setAtmosphere, setStaticShadow: (o) => farShadow && farShadow.setMap(o), getScale: () => scale, quality: q, sunDir };
+  return { renderer, scene, camera, resize, render, setScale, setQuality, setAtmosphere, setGround: (f) => { groundAt = f; }, setStaticShadow: (o) => farShadow && farShadow.setMap(o), getScale: () => scale, quality: q, sunDir };
 }

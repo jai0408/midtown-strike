@@ -1,6 +1,6 @@
 # Cedar Lodge: one square mile
 
-Status: plan only, nothing built. Made 2026-12-22 by Claude Code with two independent Antigravity plans (design, technical).
+Status: phase 1 (ground) is built, see the end; phases 2 to 6 are not. Made 2026-12-22 by Claude Code with two independent Antigravity plans (design, technical).
 
 ![Layout](layout.jpg)
 
@@ -66,3 +66,11 @@ Twelve fighters spread over a square mile would mostly walk (5.7 min across). So
 1. **The view from the summit** shows everything at once, and High already takes 18 to 22 ms. Tested in phase 1, before art is made.
 2. **Phones:** memory and file size (the page is 33 MB now; limit 45 MB). Needs a real phone test after phase 1.
 3. **Animals:** no free, realistic, animated deer found so far. Birds and fish can be made here; deer would be built in Blender or bought.
+
+## Phase 1 as built
+- `tools/valley/build_valley.py` (20 s, numpy + Pillow) writes `src/maps/valley_asset.js`: heights, relief, zones, trails, places, trees.
+- The yard did not turn. The valley was turned 180 degrees round it instead, so its baked light, match and data are untouched: yard x = -250 - layout x, yard z = 232 - layout z.
+- `src/world/valley_ground.js` draws the ground, `src/maps/lodge_valley.js` assembles it, `src/world/open_nav.js` finds routes, `src/core/physics.js` has the slope, wading and hill rules.
+- Free Roam mode: squad of two, light patrols, ten places to find. Invisible yard walls are lifted there and stand again in team deathmatch.
+- Measured (M2, 1600 x 900): summit view 10.1 ms High, 4.1 ms Medium. 10 000 rays: 4 graze a crest by under 2 cm, none wrongly blocked. No steep slope could be climbed in 150 tries. All 45 routes between places work, median 8 ms, worst 191 ms on a first search across the map. Four of four bots walked from the yard to the summit in 4 min 20 s.
+- Still plain: dry river bed (phase 3), empty places (phase 4), sparse undergrowth (phase 2). Hills shade the ground but not yet trees and soldiers.

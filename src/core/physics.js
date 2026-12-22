@@ -5,6 +5,7 @@ import { clamp } from './util.js';
 
 export const GRAVITY = 15.5;
 export const STEP_HEIGHT = 0.5;
+const SLIP_MAX = 7, SLIP_GAIN = 6;   // m/s a body slides down ground too steep to stand on
 
 // Collider flags
 export const F_SOLID = 1;      // blocks movement
@@ -40,6 +41,11 @@ export class World {
     this.groundAt = () => 0;
     // true for rolling terrain (may dip below 0): rays then march the height field
     this.rough = false;
+    this.roof = Infinity;           // nothing of a rough ground is higher
+    this.maxClimb = Infinity;       // rise per metre a body can walk up; steeper ground is a wall and sheds bodies
+    this.gentle = null;             // {x0,x1,z0,z1}: maxClimb does not apply here
+    this.wade = -Infinity;          // bodies do not walk to lower ground than this
+    this.limits = { x0: -half, x1: half, z0: -half, z1: half };   // where bodies may go
     this._q = [];
     // result of the last raycast
     this.hit = { t: Infinity, x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, box: -1, surf: S_GROUND };
@@ -84,6 +90,11 @@ export class World {
       }
     }
     return i;
+  }
+
+  /** Give a disabled collider its flags back, or change them. */
+  setFlags(i, flags) {
+    this.flags[i] = flags;
   }
 
   /** Disable a collider (used for destructible / removed props). */
@@ -135,7 +146,7 @@ export class World {
     let best = maxT;
     let box = -1;
     let axis = 1;
-    if (ground && this.rough && dy < -1e-6) {
+    if (ground && this.rough) {
       const t = this._groundMarch(ox, oy, oz, dx, dy, dz, Math.min(best, maxT));
       if (t >= 0 && t < best) { best = t; box = -2; }
     } else if (ground && dy < -1e-6) {
@@ -230,15 +241,21 @@ export class World {
     return this._finish(best, box, axis, ox, oy, oz, dx, dy, dz, maxT);
   }
 
-  /** First crossing of a downward ray with the height field (-1 for none): coarse steps, then bisection. */
+  /** First crossing of a ray with the height field (-1 for none): steps as long as the ray is high, then bisection. */
   _groundMarch(ox, oy, oz, dx, dy, dz, tMax) {
     const gAt = this.groundAt;
     let t0 = 0, d0 = oy - gAt(ox, oz);
-    if (d0 < 0) return -1;                      // starts under the surface
-    const tLow = (oy + 8) / -dy;                // nothing is lower than -8 m: stop the march there
-    const end = Math.min(tMax, tLow);
-    const step = 1.5;
-    for (let t = step; ; t += step) {
+    // a muzzle dipped into a slope: go on from where the ray surfaces, if it does so at once
+    while (d0 <= 0) {
+      if (t0 >= 1 || t0 >= tMax) return 0;     // really underground
+      t0 = Math.min(t0 + 0.25, tMax);
+      d0 = oy + dy * t0 - gAt(ox + dx * t0, oz + dz * t0);
+    }
+    // nothing is lower than -8 m or higher than the roof: stop the march there
+    const end = Math.min(tMax, dy < 0 ? (oy + 8) / -dy : dy > 0 ? (this.roof - oy) / dy : Infinity);
+    if (end <= t0) return -1;
+    for (let t = t0; ;) {
+      t += Math.min(4, Math.max(0.35, d0 * 0.5));
       const tt = Math.min(t, end);
       const d1 = oy + dy * tt - gAt(ox + dx * tt, oz + dz * tt);
       if (d1 <= 0) {
@@ -250,7 +267,7 @@ export class World {
         return b;
       }
       if (tt >= end) return -1;
-      t0 = tt;
+      t0 = tt; d0 = d1;
     }
   }
 
@@ -276,6 +293,11 @@ export class World {
     h.nx = 0; h.ny = 0; h.nz = 0;
     if (box === -2) {
       h.ny = 1;
+      if (this.rough) {
+        const e = 0.4, g = this.groundAt, sx = (g(h.x - e, h.z) - g(h.x + e, h.z)) / (2 * e), sz = (g(h.x, h.z - e) - g(h.x, h.z + e)) / (2 * e);
+        const l = Math.hypot(sx, 1, sz);
+        h.nx = sx / l; h.ny = 1 / l; h.nz = sz / l;
+      }
       h.surf = S_GROUND;
     } else {
       if (axis === 0) h.nx = dx > 0 ? -1 : 1;
@@ -286,13 +308,13 @@ export class World {
     return best;
   }
 
-  /** True when nothing with `mask` lies between two points. */
-  clear(ax, ay, az, bx, by, bz, mask = F_SEE) {
+  /** True when nothing with `mask` lies between two points. Hills count too, unless `ground` is false. */
+  clear(ax, ay, az, bx, by, bz, mask = F_SEE, ground = this.rough) {
     let dx = bx - ax, dy = by - ay, dz = bz - az;
     const len = Math.hypot(dx, dy, dz);
     if (len < 1e-4) return true;
     dx /= len; dy /= len; dz /= len;
-    return this.raycast(ax, ay, az, dx, dy, dz, len, mask, false) >= len;
+    return this.raycast(ax, ay, az, dx, dy, dz, len, mask, ground) >= len;
   }
 
   /** Highest walkable surface under a body standing at (x,z) with feet near y. */
@@ -327,17 +349,20 @@ export class World {
    */
   stepBody(b, dt) {
     const speed = Math.hypot(b.vx, b.vz);
-    const steps = Math.max(1, Math.ceil((speed * dt) / (b.radius * 0.9)));
+    const sloped = this.rough && this.maxClimb < Infinity;
+    const steps = Math.max(1, Math.ceil(((speed + (sloped ? SLIP_MAX : 0)) * dt) / (b.radius * 0.9)));
     const sdt = dt / steps;
     b.hitBox = -1;
     for (let s = 0; s < steps; s++) {
+      const x0 = b.x, z0 = b.z;
       b.x += b.vx * sdt;
       b.z += b.vz * sdt;
+      if (sloped) this._resolveSlope(b, x0, z0, sdt);
       this._resolveXZ(b);
     }
-    const lim = this.half - b.radius - 0.5;
-    b.x = clamp(b.x, -lim, lim);
-    b.z = clamp(b.z, -lim, lim);
+    const L = this.limits, m = b.radius + 0.5;
+    b.x = clamp(b.x, L.x0 + m, L.x1 - m);
+    b.z = clamp(b.z, L.z0 + m, L.z1 - m);
 
     const prevY = b.y;
     const wasGround = b.onGround;
@@ -370,6 +395,33 @@ export class World {
         }
       }
     }
+  }
+
+  /** Rise per metre of the ground, in its steepest direction. */
+  slopeAt(x, z) {
+    const g = this.groundAt, e = 0.5;
+    return Math.hypot(g(x + e, z) - g(x - e, z), g(x, z + e) - g(x, z - e)) / (2 * e);
+  }
+
+  /** Ground too steep to climb: a step uphill turns along the slope, and whoever stands there slips down. */
+  _resolveSlope(b, x0, z0, dt) {
+    const G = this.gentle, g = this.groundAt;
+    b.steep = false;
+    if (b.y < this.wade + STEP_HEIGHT && g(b.x, b.z) < Math.min(this.wade, g(x0, z0))) { b.x = x0; b.z = z0; b.vx = b.vz = 0; return; }
+    if (G && b.x > G.x0 && b.x < G.x1 && b.z > G.z0 && b.z < G.z1) return;
+    const e = 0.5, y0 = g(x0, z0);
+    let y1 = g(b.x, b.z);
+    if (b.y > y1 + STEP_HEIGHT && b.y > y0 + STEP_HEIGHT) return;       // on a roof, a rock, or well up in the air
+    const sx = (g(b.x + e, b.z) - g(b.x - e, b.z)) / (2 * e), sz = (g(b.x, b.z + e) - g(b.x, b.z - e)) / (2 * e), s = Math.hypot(sx, sz);
+    if (s <= this.maxClimb) return;
+    b.steep = true;
+    const nx = sx / s, nz = sz / s, up = (b.x - x0) * nx + (b.z - z0) * nz;
+    if (up > 0) { b.x -= nx * up; b.z -= nz * up; }
+    const slip = Math.min(SLIP_MAX, 1 + (s - this.maxClimb) * SLIP_GAIN) * dt;
+    b.x -= nx * slip; b.z -= nz * slip;
+    y1 = g(b.x, b.z);
+    // a gully: no way up along it either; and nobody slides on into deep water
+    if (y1 > y0 + 1e-4 || (y1 < this.wade && y1 < y0)) { b.x = x0; b.z = z0; }
   }
 
   _resolveXZ(b) {
@@ -418,7 +470,7 @@ export function makeBody(radius = 0.38, height = 1.8) {
   return {
     x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0,
     radius, height, onGround: true, landSpeed: 0,
-    hitBox: -1, hitNX: 0, hitNZ: 0,
+    hitBox: -1, hitNX: 0, hitNZ: 0, steep: false,
   };
 }
 
