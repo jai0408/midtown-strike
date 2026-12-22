@@ -8,28 +8,13 @@ import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 const FACES = 6;
 const BAKE_TILES = 8;   // strips per face, so no single draw is long enough to trip a phone GPU watchdog
 
-const bakeFragment = `
-  precision highp float;
-  uniform int face;
-  uniform float size;
-  uniform vec3 sunDir, skyTint, cloudTint;
-  uniform float turbidity, cloudCover, cloudScale, cloudBright;
-
+const ATMOSPHERE_GLSL = `
   const float PI = 3.14159265;
   const float RE = 6360e3, RA = 6420e3;
   const vec3 BR = vec3(5.8e-6, 13.5e-6, 33.1e-6);
   const vec3 BO = vec3(1.5e-6, 4.4e-6, 0.2e-6);
   const float BM = 4.0e-6;
 
-  vec3 faceDir(vec2 st) {
-    vec2 c = st * 2.0 - 1.0;
-    if (face == 0) return vec3(1.0, -c.y, -c.x);
-    if (face == 1) return vec3(-1.0, -c.y, c.x);
-    if (face == 2) return vec3(c.x, 1.0, c.y);
-    if (face == 3) return vec3(c.x, -1.0, -c.y);
-    if (face == 4) return vec3(c.x, -c.y, 1.0);
-    return vec3(-c.x, -c.y, -1.0);
-  }
   float toShell(vec3 o, vec3 d, float r) {
     float b = dot(o, d), c = dot(o, o) - r * r;
     return -b + sqrt(max(b * b - c, 0.0));
@@ -60,7 +45,36 @@ const bakeFragment = `
     // the last term stands in for multiple scattering, which keeps the horizon and dusk zenith from going black
     return 22.0 * (sumR * BR * (pr + 0.035) + sumM * bm * (pm + 0.02));
   }
+`;
 
+// the zenith colour that lights the clouds is the same for every pixel, so the vertex shader works it out
+const bakeVertex = `
+  precision highp float;
+  uniform vec3 sunDir;
+  uniform float turbidity;
+  varying vec3 vZenith;
+  ${ATMOSPHERE_GLSL}
+  void main() { vZenith = atmosphere(vec3(0.0, 1.0, 0.0)); gl_Position = vec4(position.xy, 0.0, 1.0); }
+`;
+
+const bakeFragment = `
+  precision highp float;
+  varying vec3 vZenith;
+  uniform int face;
+  uniform float size;
+  uniform vec3 sunDir, skyTint, cloudTint;
+  uniform float turbidity, cloudCover, cloudScale, cloudBright;
+
+  ${ATMOSPHERE_GLSL}
+  vec3 faceDir(vec2 st) {
+    vec2 c = st * 2.0 - 1.0;
+    if (face == 0) return vec3(1.0, -c.y, -c.x);
+    if (face == 1) return vec3(-1.0, -c.y, c.x);
+    if (face == 2) return vec3(c.x, 1.0, c.y);
+    if (face == 3) return vec3(c.x, -1.0, -c.y);
+    if (face == 4) return vec3(c.x, -c.y, 1.0);
+    return vec3(-c.x, -c.y, -1.0);
+  }
   float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   float noise(vec3 x) {
     vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
@@ -93,7 +107,7 @@ const bakeFragment = `
       float mu = dot(d, sunDir);
       float phase = mix(hg(mu, 0.62), hg(mu, -0.12), 0.45) * 4.0 * PI;
       vec3 sunC = exp(-(BR + BO) * 8000.0 / max(sunDir.y + 0.06, 0.05) * 0.8) * 3.1;
-      vec3 amb = atmosphere(vec3(0.0, 1.0, 0.0)) * 2.4 + col * 0.45;
+      vec3 amb = vZenith * 2.4 + col * 0.45;
       float T = 1.0; vec3 L = vec3(0.0);
       for (int i = 0; i < CLOUD_STEPS; i++) {
         vec3 p = d * (t0 + (float(i) + jitter) * dt);
@@ -119,7 +133,8 @@ const bakeFragment = `
 
 /** The dome mesh plus bake(look, sunDir). */
 export function createSky(renderer) {
-  const phone = renderer.capabilities.maxTextureSize < 8192 || /Android|iPhone|iPad/i.test(navigator.userAgent);
+  const phone = renderer.capabilities.maxTextureSize < 8192 || /Android|iPhone|iPad/i.test(navigator.userAgent)
+    || navigator.maxTouchPoints > 1;   // iPads call themselves Macs;
   const size = phone ? 512 : 1024;
   const ext = renderer.extensions;
   const type = ext.has('EXT_color_buffer_float') || ext.has('EXT_color_buffer_half_float') ? THREE.HalfFloatType : THREE.UnsignedByteType;
@@ -135,7 +150,7 @@ export function createSky(renderer) {
       skyTint: { value: new THREE.Color(1, 1, 1) }, cloudTint: { value: new THREE.Color(1, 1, 1) },
       turbidity: { value: 1 }, cloudCover: { value: 0 }, cloudScale: { value: 1 }, cloudBright: { value: 1 },
     },
-    vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    vertexShader: bakeVertex,
     fragmentShader: bakeFragment, depthTest: false, depthWrite: false, toneMapped: false,
   });
   const quad = new FullScreenQuad(bakeMat);
@@ -163,7 +178,7 @@ export function createSky(renderer) {
         void main() {
           vec3 d = normalize(vDir);
           vec3 col = textureCube(tSky, d).rgb * gain;
-          float mu = max(dot(d, sunDir), 0.0);
+          float mu = max(dot(d, sunDir), 1e-4);
           float lum = dot(col, vec3(0.3333));
           float veil = 1.0 - smoothstep(1.1, 2.6, lum) * 0.75;   // a cloud in front of the sun hides the disc
           col += sunCol * (smoothstep(0.99985, 0.99996, mu) * 30.0 + pow(mu, 900.0) * 1.2) * sunDisc * veil;

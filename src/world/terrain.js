@@ -175,13 +175,15 @@ export async function applyTerrainSplat(mat, T) {
           // warm dusty crushed-stone patches & compacted wheel-path variation
           a2 *= mix(vec3(0.73, 0.72, 0.68), vec3(0.93, 0.90, 0.84), clamp(gMacro, 0.0, 1.0));
           // a driven yard is not one even carpet of stones: fines gather in worn patches, damp stays in the hollows
-          float nBig = tNoise(p * 0.16 + 3.7), nMid = tNoise(p * 0.62 + 11.0), nFine = tNoise(p * 2.7);
-          float dust = smoothstep(0.44, 0.72, nBig * 0.5 + nMid * 0.34 + nFine * 0.16);
+          float nBig = tNoise(p * 0.16 + 3.7), nMid = tNoise(p * 0.62 + 11.0), gravelRelief = 0.0;
+          if (bw.z > 0.01) {   // gravel only
+          float dust = smoothstep(0.44, 0.72, nBig * 0.5 + nMid * 0.34 + tNoise(p * 2.7) * 0.16);
           float damp = smoothstep(0.52, 0.78, tNoise(p * 0.11 + 41.0) * 0.65 + tNoise(p * 0.47 + 23.0) * 0.35);
           vec3 fines = vec3(0.245, 0.212, 0.168) * (0.86 + 0.28 * tNoise(p * 9.0));
           a2 = mix(a2, fines, dust * 0.72);
           a2 *= mix(1.0, 0.62, damp);
-          float gravelRelief = ${GRAVEL_NORMAL_KEEP.toFixed(2)} * (1.0 - dust * 0.75);
+          gravelRelief = ${GRAVEL_NORMAL_KEEP.toFixed(2)} * (1.0 - dust * 0.75);
+          }
           a0 *= mix(vec3(0.82, 0.86, 0.80), vec3(1.16, 1.06, 0.86), nBig * 0.6 + nMid * 0.4);   // lush to sun-dried
           a1 *= 0.78 + 0.44 * nMid;
           vec3 detail = (a0 * bw.x + a1 * bw.y + a2 * bw.z + a3 * bw.w) * 0.90;

@@ -58,7 +58,7 @@ const gatherFragment = `
           float vv = dot(v, v), f = max(r2 - vv, 0.0) / r2;
           sum += f * f * max(dot(v, N) - bias, 0.0) / (sqrt(vv) + 0.02);
         }
-        ao = pow(clamp(1.0 - sum * 2.6 / ${AO_SAMPLES}.0, 0.0, 1.0), aoPower);
+        ao = pow(clamp(1.0 - sum * 2.6 / ${AO_SAMPLES}.0, 1e-4, 1.0), aoPower);   // some GPUs return NaN for pow(0, x)
         ao = mix(ao, 1.0, smoothstep(90.0, 190.0, z));
       }
     }
@@ -145,6 +145,8 @@ const composeFragment = `
     float phase = 0.32 / (4.0 * 3.14159265) + 0.6 * (1.0 - 0.5625) / (4.0 * 3.14159265 * pow(max(1.5625 - 1.5 * mu, 1e-3), 1.5));
     vec3 inscatter = hazeCol + sunCol * phase * shaftGain * g.y * g.y;
     c = mix(c, inscatter, sky ? fog * 0.35 : fog);
+    s = c.r + c.g + c.b;
+    if (!(s >= 0.0 && s < 60000.0)) c = vec3(0.0);
     gl_FragColor = vec4(c, 1.0);
   }
 `;

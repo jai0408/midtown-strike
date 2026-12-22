@@ -34,6 +34,7 @@ export const QUALITY = {
   ultra: { height: 1600, draw: 1.6, far: 2100, aa: true, shadow: 4096, farShadow: 4096, post: true, ssr: true },   // Retina laptops and desktops
 };
 
+const SHADOW_BIAS = 0.138;   // metres
 const _fwd = new THREE.Vector3();
 
 // One preset = everything that sets a map's mood. fog.far null = follow the draw distance.
@@ -42,7 +43,7 @@ export const ATMOSPHERES = {
   // dusk over Manhattan: a low sun behind thin cloud, the towers in cool sky light, the signs doing the rest
   midtown: {
     sky: { gain: 0.95, tint: 0xd2d0ff, turbidity: 1.8, sunElevation: 0.075, clouds: 0.46, cloudScale: 0.8, cloudBright: 0.55, sunCol: 0xffb070, sunDisc: 0.5 },
-    sunDir: [-0.82, 0.44, 0.36], sunColor: 0xffc9a0, sunIntensity: 1.5,
+    sunDir: [-0.82, 0.44, 0.36], sunDistance: 800, sunColor: 0xffc9a0, sunIntensity: 1.5,
     hemi: { sky: 0xb2bdd4, ground: 0x5a4a40, intensity: 1.8 },
     fog: { color: 0x33425a, near: 140, far: 1100 },
     exposure: 2.0, envIntensity: 1.35, envFloor: 0x2a2826, shadowR: 42, shadowRadius: 2.2, shadowNormalBias: 0.032, shadowIntensity: 0.92,
@@ -54,7 +55,7 @@ export const ATMOSPHERES = {
   // clear afternoon at Cedar Lodge: strong warm sun against blue sky light, cumulus over the peaks
   lodge: {
     sky: { gain: 1.0, turbidity: 1.0, clouds: 0.5, cloudScale: 1.0, cloudBright: 1.0, sunCol: 0xfff0d8 },
-    sunDir: [-0.5003, 0.7204, 0.4803], sunColor: 0xffe4bd, sunIntensity: 5.6,
+    sunDir: [-0.5003, 0.7204, 0.4803], sunDistance: 180, sunColor: 0xffe4bd, sunIntensity: 5.6,
     hemi: { sky: 0xc9d6e8, ground: 0x7a6a4a, intensity: 0.6 },
     fog: { color: 0x9db8d6, near: 120, far: 2300, uncapped: true },
     exposure: 2.4, envIntensity: 0.7, envFloor: 0x4c4a38, shadowR: 36, shadowRadius: 2.4, shadowNormalBias: 0.028, shadowIntensity: 0.94,
@@ -66,10 +67,16 @@ export const ATMOSPHERES = {
 };
 
 export function createScene(canvas, qualityName = 'medium') {
-  const q = { ...(QUALITY[qualityName] || QUALITY.medium) };
+  const preset = QUALITY[qualityName] || QUALITY.medium;
   const renderer = new THREE.WebGLRenderer({
-    canvas, antialias: q.aa, alpha: false, stencil: false, powerPreference: 'high-performance',
+    canvas, antialias: preset.aa, alpha: false, stencil: false, powerPreference: 'high-performance',
   });
+  // the post chains need a renderable half-float target; a GPU without one draws straight to the screen instead
+  const hdr = renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
+  const supported = (p) => (hdr ? { ...p } : { ...p, post: false, ssr: false });
+  // three.js cannot attach a depth texture to a target multisampled through this extension
+  const msaa = !renderer.extensions.has('WEBGL_multisampled_render_to_texture');
+  const q = supported(preset);
   renderer.setClearColor(0x1a1c24);
   renderer.toneMapping = LOW_TONE_MAPPING;
   renderer.toneMappingExposure = 1.0;
@@ -120,21 +127,25 @@ export function createScene(canvas, qualityName = 'medium') {
   const farShadow = CASCADE ? createFarShadow(renderer, scene) : null;
   if (farShadow) farShadow.setSize(q.farShadow);
   let SHADOW_R = ATMOSPHERES.midtown.shadowR, shadowRadius = 2.5, shadowNormalBias = 0.05, shadowIntensity = 0.86;
+  let sunDistance = ATMOSPHERES.midtown.sunDistance;
   let fogFar = null;   // the preset's own fog distance (null: follow the draw distance)
   let fogUncapped = false;
   const fogFarNow = () => (fogUncapped && fogFar ? fogFar : Math.min(fogFar || Infinity, q.far * 0.82));
   function setupShadow() {
     sun.castShadow = q.shadow > 0;
-    if (!sun.castShadow) return;
     const sh = sun.shadow;
+    if (!sun.castShadow) {
+      if (sh.map) { sh.map.dispose(); sh.map = null; }
+      return;
+    }
     if (sh.mapSize.x !== q.shadow) {
       sh.mapSize.set(q.shadow, q.shadow);
       if (sh.map) { sh.map.dispose(); sh.map = null; }
     }
     const c = sh.camera;
-    c.left = -SHADOW_R; c.right = SHADOW_R; c.top = SHADOW_R; c.bottom = -SHADOW_R; c.near = 15; c.far = 360;
+    c.left = -SHADOW_R; c.right = SHADOW_R; c.top = SHADOW_R; c.bottom = -SHADOW_R; c.near = 15; c.far = sunDistance + 180;
     c.updateProjectionMatrix();
-    sh.bias = -0.0004; sh.normalBias = shadowNormalBias;
+    sh.bias = -SHADOW_BIAS / (c.far - c.near); sh.normalBias = shadowNormalBias;
     sh.radius = q.shadow >= 2048 ? shadowRadius : shadowRadius * 0.65;
     sh.intensity = shadowIntensity;
   }
@@ -164,6 +175,8 @@ export function createScene(canvas, qualityName = 'medium') {
     if (exposureU) exposureU.value = A.exposure;
     envFloor.material.color.set(A.envFloor);
     scene.environmentIntensity = A.envIntensity;
+    sunDistance = A.sunDistance;
+    if (farShadow) farShadow.setDistance(Math.max(420, sunDistance));
     SHADOW_R = A.shadowR; shadowRadius = A.shadowRadius; shadowNormalBias = A.shadowNormalBias;
     shadowIntensity = A.shadowIntensity !== undefined ? A.shadowIntensity : 0.85;
     pendingGrade = A.grade; pendingLight = A.light;
@@ -199,7 +212,17 @@ export function createScene(canvas, qualityName = 'medium') {
       });
     }
   }
+  /** Frees the render targets of the chain this quality does not use (over 100 MB at High). */
+  function dropUnusedPost() {
+    if (medPost && q.post !== 'lite') { medPost.dispose(); medPost = null; }
+    if (composer && q.post !== true) {
+      for (const pass of composer.passes) pass.dispose();
+      composer.dispose();
+      composer = lightPass = streetRefl = bloom = exposureU = gradeU = null;
+    }
+  }
   function setupPost() {
+    dropUnusedPost();
     if (q.post === 'lite') {
       if (!medPost) medPost = new MediumPostPipeline(renderer);
       syncPostLook();
@@ -209,7 +232,7 @@ export function createScene(canvas, qualityName = 'medium') {
     if (composer) { syncPostLook(); return; }
     // the scene itself is drawn (multisampled, with depth) by the light pass; the chain after it is plain HDR
     composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }));
-    lightPass = new SceneLightPass(scene, camera, { samples: q.aa ? 4 : 0 });
+    lightPass = new SceneLightPass(scene, camera, { samples: q.aa && msaa ? 4 : 0 });
     lightPass.sunDir = sunDir;
     lightPass.farShadow = farShadow;
     composer.addPass(lightPass);
@@ -257,10 +280,8 @@ export function createScene(canvas, qualityName = 'medium') {
     resize(true);
   }
   function setQuality(name) {
-    const n = QUALITY[name] || QUALITY.medium;
-    q.height = n.height; q.draw = n.draw; q.far = n.far; q.shadow = n.shadow; q.farShadow = n.farShadow;
+    Object.assign(q, supported(QUALITY[name] || QUALITY.medium));
     if (farShadow) farShadow.setSize(q.farShadow);
-    q.post = n.post; q.ssr = n.ssr;
     setupShadow(); setupPost(); applyReflect();
     camera.far = q.far;
     scene.fog.far = fogFarNow();
@@ -281,7 +302,7 @@ export function createScene(canvas, qualityName = 'medium') {
       const tx = Math.round((camera.position.x + _fwd.x * SHADOW_R * 0.62) / step) * step;
       const tz = Math.round((camera.position.z + _fwd.z * SHADOW_R * 0.62) / step) * step;
       sun.target.position.set(tx, 0, tz);
-      sun.position.set(tx + sunDir.x * 180, sunDir.y * 180, tz + sunDir.z * 180);
+      sun.position.set(tx + sunDir.x * sunDistance, sunDir.y * sunDistance, tz + sunDir.z * sunDistance);
       sun.target.updateMatrixWorld();
     }
     if (farShadow) farShadow.update(camera, sunDir, sun);

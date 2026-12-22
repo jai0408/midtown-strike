@@ -19,7 +19,7 @@ const AGX_GLSL = `
     c = inset * max(c, vec3(1e-6));
     c = clamp((log2(max(c, vec3(1e-6))) + 12.47393) / 16.5, 0.0, 1.0);
     c = agxCurve(c);
-    c = pow(max(c, vec3(0.0)), vec3(contrast));
+    c = pow(max(c, vec3(1e-5)), vec3(contrast));
     float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
     c = max(vec3(l) + (c - vec3(l)) * sat, vec3(0.0));
     return clamp(outset * c, 0.0, 1.0);   // already display-encoded
@@ -53,7 +53,7 @@ export function installLowToneMapping() {
   if (!src.includes(CUSTOM_STUB)) { console.warn('grade: three.js tone mapping chunk changed, using its AgX'); return THREE.AgXToneMapping; }
   THREE.ShaderChunk.tonemapping_pars_fragment = src.replace(CUSTOM_STUB, `${AGX_GLSL.replace(/\bagx/g, 'lowAgx')}
   vec3 CustomToneMapping( vec3 color ) {   // decoded again: three encodes to sRGB afterwards
-    return pow( lowAgx( color * toneMappingExposure, ${LOW_CONTRAST.toFixed(2)}, ${LOW_SAT.toFixed(2)} ), vec3( 2.2 ) );
+    return pow( max( lowAgx( color * toneMappingExposure, ${LOW_CONTRAST.toFixed(2)}, ${LOW_SAT.toFixed(2)} ), vec3( 1e-5 ) ), vec3( 2.2 ) );
   }`);
   return THREE.CustomToneMapping;
 }

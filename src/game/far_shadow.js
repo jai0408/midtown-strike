@@ -9,6 +9,8 @@ import * as THREE from 'three';
 
 const DIR_SHADOW_LINE = 'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;';
 
+const RE_DIRECT_LINE = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+
 /** Width of the blend at the rim of a shadow box, in shadow-map UV. Shared with the fade in scene.js. */
 export const SHADOW_EDGE = '0.14';
 
@@ -30,20 +32,27 @@ export function patchShadowCascade() {
 			}
 			directLight.color *= clamp( _near, 0.0, 1.0 );
 		}
-		#else
+		#elif !( ( UNROLLED_LOOP_INDEX == 1 ) && ( NUM_DIR_LIGHT_SHADOWS == 2 ) )
 		${DIR_SHADOW_LINE}
 		#endif`);
+  // light 1 only carries the far map: shading it would cost a second BRDF multiplied by zero
+  const chunk = THREE.ShaderChunk.lights_fragment_begin, at = chunk.indexOf(RE_DIRECT_LINE, chunk.indexOf('_nearW'));
+  if (at >= 0) {
+    THREE.ShaderChunk.lights_fragment_begin = `${chunk.slice(0, at)}
+		#if !( ( UNROLLED_LOOP_INDEX == 1 ) && ( NUM_DIR_LIGHT_SHADOWS == 2 ) )
+		${RE_DIRECT_LINE}
+		#endif${chunk.slice(at + RE_DIRECT_LINE.length)}`;
+  }
   return true;
 }
 
-const SUN_DISTANCE = 420;
+const DEPTH_BIAS = 0.75;   // metres
 
 export function createFarShadow(renderer, scene) {
   const light = new THREE.DirectionalLight(0xffffff, 0);
   light.castShadow = true;
   light.visible = false;
   light.shadow.autoUpdate = false;
-  light.shadow.bias = -0.0009;
   light.shadow.normalBias = 0.12;
   light.shadow.radius = 1.4;
   scene.add(light, light.target);
@@ -51,17 +60,23 @@ export function createFarShadow(renderer, scene) {
   const probe = new THREE.PerspectiveCamera(10, 1, 0.1, 1);   // the refresh needs a camera, not a picture
   const probeRT = new THREE.WebGLRenderTarget(4, 4);
   const centre = new THREE.Vector2(1e9, 1e9);
-  let opts = null, size = 0;
+  let opts = null, size = 0, distance = 420;
 
   /** o: { group, radius, follow (metres moved before a refresh, 0 = fixed at the origin), prepare?(on) } or null */
   function setMap(o) { opts = o; centre.set(1e9, 1e9); apply(); }
+  /** How far back the sun camera stands: far enough that the tallest roofs stay in front of its near plane. */
+  function setDistance(d) { if (d === distance) return; distance = d; centre.set(1e9, 1e9); apply(); }
   function setSize(n) { if (n === size) return; size = n; centre.set(1e9, 1e9); apply(); }
   function apply() {
     light.visible = size > 0 && !!opts;
-    if (!light.visible) return;
+    if (!light.visible) {
+      if (light.shadow.map) { light.shadow.map.dispose(); light.shadow.map = null; }
+      return;
+    }
     const sh = light.shadow, r = opts.radius;
     if (sh.mapSize.x !== size) { sh.mapSize.set(size, size); if (sh.map) { sh.map.dispose(); sh.map = null; } }
-    Object.assign(sh.camera, { left: -r, right: r, top: r, bottom: -r, near: 20, far: SUN_DISTANCE * 2 });
+    Object.assign(sh.camera, { left: -r, right: r, top: r, bottom: -r, near: 20, far: distance * 2 });
+    sh.bias = -DEPTH_BIAS / (distance * 2 - 20);
     sh.camera.updateProjectionMatrix();
   }
 
@@ -73,7 +88,7 @@ export function createFarShadow(renderer, scene) {
     if (Math.hypot(x - centre.x, z - centre.y) <= (opts.follow || 1)) return;
     centre.set(x, z);
     light.target.position.set(x, 0, z);
-    light.position.set(x + sunDir.x * SUN_DISTANCE, sunDir.y * SUN_DISTANCE, z + sunDir.z * SUN_DISTANCE);
+    light.position.set(x + sunDir.x * distance, sunDir.y * distance, z + sunDir.z * distance);
     light.updateMatrixWorld(); light.target.updateMatrixWorld();
 
     const hidden = scene.children.filter((c) => c !== opts.group && !c.isLight && c.visible);
@@ -94,5 +109,5 @@ export function createFarShadow(renderer, scene) {
     }
   }
 
-  return { light, setMap, setSize, update, invalidate: () => centre.set(1e9, 1e9), get active() { return light.visible && !!light.shadow.map; } };
+  return { light, setMap, setSize, setDistance, update, invalidate: () => centre.set(1e9, 1e9), get active() { return light.visible && !!light.shadow.map; } };
 }
