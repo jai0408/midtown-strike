@@ -1,7 +1,7 @@
 // The square mile of ground around the yard: one small grid patch, instanced over a quadtree and lifted by a height
 // texture in the vertex shader. Each level slides into the next coarser one before the switch, so no seams or pops.
 //
-//   const v = await createValleyGround(VALLEY, { arrays, rock, hole });
+//   const v = await createValleyGround(VALLEY, { arrays, rock, litter, lichen, hole });
 //   scene.add(v.mesh);  v.update(camPos, camera);  v.heightAt(x, z)
 import * as THREE from 'three';
 import { makeCanvas } from './textures.js';
@@ -65,15 +65,17 @@ vWPos = transformed;`;
 
 const FRAGMENT_PARS = `
 varying highp vec3 vWPos;
-uniform sampler2D uRelief, uZones, uRock;
+uniform sampler2D uRelief, uZones, uRock, uLitter, uLichen;
 uniform highp sampler2DArray uAlb, uSurf;
 uniform highp vec4 uSpan;              // x0, z0, 1 / size
 uniform vec4 uHole;
 uniform vec3 uTile;
 ${MOUNTAIN_NOISE_GLSL}
-vec3 vgSun = vec3(1.0);
 float vgCrevice = 1.0, vgRough = 0.95;
 vec3 vgN = vec3(0.0, 1.0, 0.0);
+vec3 lichenAt(highp vec3 p, vec3 w) {
+  return texture2D(uLichen, p.zy).rgb * w.x + texture2D(uLichen, p.xz).rgb * w.y + texture2D(uLichen, p.xy).rgb * w.z;
+}
 vec3 rockAt(highp vec3 p, vec3 w) {
   return texture2D(uRock, p.zy).rgb * w.x + texture2D(uRock, p.xz).rgb * w.y + texture2D(uRock, p.xy).rgb * w.z;
 }
@@ -105,7 +107,11 @@ const COLOR = `#include <color_fragment>
 
   vec3 a = vec3(0.0); vec4 s = vec4(0.0);
   layer(1.0, uTile.y, vWPos.xz, gx, gy, soil, a, s);
-  a = mix(vec3(dot(a, vec3(0.3333))), a, 0.62) * vec3(0.74, 0.78, 0.76);        // needles and leaf litter, not red earth
+  a = mix(vec3(dot(a, vec3(0.3333))), a, 0.38) * vec3(0.60, 0.66, 0.58);        // needles and leaf litter, not red earth
+  // fallen leaves in drifts between bare needles
+  float drift = soil * smoothstep(0.38, 0.66, mid * 0.65 + small * 0.35) * (1.0 - alp);
+  vec3 leaves = texture2D(uLitter, vWPos.xz * 0.31).rgb;
+  a = mix(a, mix(vec3(dot(leaves, vec3(0.3333))), leaves, 0.75) * vec3(0.86, 0.80, 0.72) * soil, drift * 0.85);
   vec3 g = vec3(0.0);
   layer(0.0, uTile.x, vWPos.xz, gx, gy, grass, g, s);
   a += mix(vec3(dot(g, vec3(0.3333))), g, 0.80) * vec3(0.80, 0.74, 0.76);
@@ -115,6 +121,9 @@ const COLOR = `#include <color_fragment>
   s /= max(grass + soil + gravel, 0.01);
   a *= mix(vec3(0.72, 0.80, 0.62), vec3(1.16, 1.10, 0.96), mid) * mix(0.84, 1.14, big);
   a = mix(a, a * vec3(0.62, 0.80, 0.50), soil * smoothstep(0.45, 0.7, small * 0.4 + mid * 0.6));   // moss
+  // from afar the floor of a forest is its undergrowth, not its soil
+  float distant = smoothstep(45.0, 220.0, length(vViewPosition)) * soil * (1.0 - alp);
+  a = mix(a, vec3(0.046, 0.062, 0.026) * mix(0.75, 1.3, mid), distant * 0.8);
   vgRough = mix(0.8, 1.0, s.b);
   vgCrevice = mix(0.55, 1.0, s.a);
   vec2 dn = (s.xy * 2.0 - 1.0) * (1.0 - smoothstep(25.0, 80.0, length(vViewPosition)));
@@ -123,9 +132,14 @@ const COLOR = `#include <color_fragment>
     vec3 w = vgN * vgN; w *= w; w /= w.x + w.y + w.z;
     vec3 r0 = rockAt(vWPos * 0.031, w), r1 = rockAt(vWPos * 0.14 + 0.37, w);
     float l1 = dot(r1, vec3(0.3333));
-    vec3 rock = r0 * (0.45 + 1.8 * l1);
+    vec3 rock = r0 * (0.7 + 2.6 * l1);
+    float close = 1.0 - smoothstep(25.0, 70.0, length(vViewPosition));
+    vec3 r2 = lichenAt(vWPos * 0.42, w);
+    r2 = mix(vec3(dot(r2, vec3(0.3333))), r2, 0.4);
+    rock *= mix(1.0, 0.35 + 1.9 * dot(r2, vec3(0.3333)), close);
+    rock = mix(rock, r2 * 0.8, close * 0.35 * smoothstep(0.4, 0.7, mid));
     float grey = dot(rock, vec3(0.3333));
-    rock = mix(grey * vec3(0.95, 0.99, 1.05), rock, 0.4) * mix(0.75, 1.3, big) * mix(0.6, 1.2, smoothstep(0.25, 0.7, rel.b));
+    rock = mix(grey * vec3(1.02, 1.0, 0.96), rock, 0.2) * mix(0.75, 1.3, big) * mix(0.8, 1.2, smoothstep(0.25, 0.7, rel.b));
     float ledge = smoothstep(0.55, 0.75, vgN.y + (l1 - 0.35) * 0.6) * (1.0 - alp) * smoothstep(0.35, 0.65, mid);
     rock = mix(rock, a * 0.8, ledge * 0.7);
     a = mix(a, rock, steep);
@@ -137,14 +151,13 @@ const COLOR = `#include <color_fragment>
   float snow = smoothstep(0.95 - 0.33 * cold, 1.05 - 0.33 * cold, vgN.y + (0.52 - rel.b) * 0.7 + (mid - 0.5) * 0.18) * smoothstep(0.02, 0.2, cold);
   a = mix(a, vec3(0.80, 0.84, 0.90), snow);
   vgRough = mix(vgRough, 0.7, snow);
-  vgCrevice *= mix(0.55, 1.12, smoothstep(0.15, 0.6, rel.b));
+  vgCrevice *= mix(mix(0.55, 0.85, steep), 1.12, smoothstep(0.15, 0.6, rel.b));
   vgN = normalize(vgN + vec3(dn.x, 0.0, -dn.y) * 0.9);
-  vgSun = vec3(smoothstep(0.1, 0.8, zone.b));
   diffuseColor.rgb = a;
 }`;
 
 /** @param {{arrays:{albedo,surface,tile:number[]}, rock:THREE.Texture, hole:number[]}} o ground scans and the yard's rectangle */
-export async function createValleyGround(V, { arrays, rock, hole }) {
+export async function createValleyGround(V, { arrays, rock, litter, lichen, hole }) {
   const H = V.height, n = H.n, data = await decodeHeights(H);
   const [relief, zones] = await Promise.all([loadMap(V.relief, false, THREE.ClampToEdgeWrapping), loadMap(V.zones, false, THREE.ClampToEdgeWrapping)]);
   const heights = new THREE.DataTexture(data, n, n, THREE.RedFormat, THREE.FloatType);
@@ -221,7 +234,7 @@ export async function createValleyGround(V, { arrays, rock, hole }) {
 
   const uniforms = {
     uHeights: { value: heights }, uGrid: { value: new THREE.Vector4(H.x0, H.z0, inv, n - 1) }, uEye: { value: new THREE.Vector3() }, uReach: { value: REACH.medium },
-    uRelief: { value: relief }, uZones: { value: zones }, uRock: { value: rock }, uAlb: { value: arrays.albedo }, uSurf: { value: arrays.surface },
+    uRelief: { value: relief }, uZones: { value: zones }, uRock: { value: rock }, uLitter: { value: litter }, uLichen: { value: lichen }, uAlb: { value: arrays.albedo }, uSurf: { value: arrays.surface },
     uSpan: { value: new THREE.Vector4(H.x0, H.z0, 1 / size, 0) }, uHole: { value: new THREE.Vector4(...hole) }, uTile: { value: new THREE.Vector3(...arrays.tile.slice(0, 3).map((t) => 1 / t)) },
   };
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 });
@@ -237,12 +250,12 @@ export async function createValleyGround(V, { arrays, rock, hole }) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vgRough;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(vgN, 0.0)).xyz);')
       .replace('#include <aomap_fragment>', `
-        reflectedLight.directDiffuse *= vgSun * mix(1.0, vgCrevice, 0.4);     // hills shade each other: baked
-        reflectedLight.directSpecular *= vgSun * 0.5;
+        reflectedLight.directDiffuse *= mix(1.0, vgCrevice, 0.4);
+        reflectedLight.directSpecular *= 0.5;
         reflectedLight.indirectDiffuse *= vgCrevice;
         reflectedLight.indirectSpecular *= vgCrevice;`);
   };
-  mat.customProgramCacheKey = () => 'valley-ground-v1';
+  mat.customProgramCacheKey = () => 'valley-ground-v2';
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'valley';
   mesh.frustumCulled = false;

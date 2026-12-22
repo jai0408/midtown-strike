@@ -74,3 +74,13 @@ Twelve fighters spread over a square mile would mostly walk (5.7 min across). So
 - Free Roam mode: squad of two, light patrols, ten places to find. Invisible yard walls are lifted there and stand again in team deathmatch.
 - Measured (M2, 1600 x 900): summit view 10.1 ms High, 4.1 ms Medium. 10 000 rays: 4 graze a crest by under 2 cm, none wrongly blocked. No steep slope could be climbed in 150 tries. All 45 routes between places work, median 8 ms, worst 191 ms on a first search across the map. Four of four bots walked from the yard to the summit in 4 min 20 s.
 - Still plain: dry river bed (phase 3), empty places (phase 4), sparse undergrowth (phase 2). Hills shade the ground but not yet trees and soldiers.
+
+## Phase 2 as built
+
+- 20,000 trees in the play area (11,000 before), pines taking over above 120 m; 7,000 more on the rim.
+- `src/world/undergrowth.js`: ferns, nettles, shrubs, flowers and heath round the camera (60 m on High), one draw call. Kinds follow height, meadow and distance to water, in 17 m patches. Pictures: `bake_scan_cards.py -- wild` + `tools/pack_wild.py`.
+- `src/world/wild_props.js`: about 850 cliff faces and outcrops, 420 boulders, fallen trunks, stumps and dead branches, placed by rule from the ground. Boulders, trunks and stumps have collision boxes. Cliff scans have none: they stand where nobody can climb, and bullets hit the ground behind them.
+- `src/world/hill_shade.js`: the height up to which the hills' shadow reaches, computed at load (4 m grid) and applied to the sun on every lit material through `light_volume.js`. It replaced the baked blue channel of the zone picture. With the sun at 46 degrees only about 2% of the valley is in hill shade.
+- Leaf litter, lichen detail on near rock, and an undergrowth tone for distant forest floor in `valley_ground.js`.
+- Measured on the M2, 1600x900: High 9-15 ms (summit 11), Medium 5-8, Low 2-9, Ultra 13-25. File 42.5 MB (limit 45).
+- Still plain: dry river (phase 3), empty places and bare summit (phase 4), grass ends 36 m from the eye.

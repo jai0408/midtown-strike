@@ -10,11 +10,13 @@ import io
 import json
 import os
 
-from PIL import Image
+from PIL import Image, ImageEnhance
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(os.path.dirname(ROOT), 'polyhaven_raw')
 OUT = os.path.join(ROOT, 'src', 'world', 'scan_props_asset.js')
+# desert rock: how much of its colour is kept, so that it fits the grey granite of the valley
+COLOUR = {'namaqualand_boulder_03': 0.22, 'namaqualand_cliff_01': 0.22, 'namaqualand_cliff_02': 0.22, 'rock_face_01': 0.5, 'rock_face_02': 0.5, 'mountainside': 0.5}
 KINDS = {'albedo': ('diff', 1024, 78), 'normal': ('nor_gl', 1024, 78), 'orm': ('arm', 512, 74)}
 
 
@@ -26,6 +28,8 @@ def uri(asset, kind, size, quality):
     else:                                       # no packed map: roughness alone, no occlusion, not a metal
         rough = Image.open(glob.glob(os.path.join(folder, '*_rough_1k.*'))[0]).convert('L')
         im = Image.merge('RGB', (Image.new('L', rough.size, 255), rough, Image.new('L', rough.size, 0)))
+    if kind == 'diff' and asset in COLOUR:
+        im = ImageEnhance.Color(im).enhance(COLOUR[asset])
     if im.size[0] != size:
         im = im.resize((size, size), Image.LANCZOS)
     buf = io.BytesIO()

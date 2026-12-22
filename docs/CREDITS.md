@@ -33,5 +33,8 @@ not required, but deserved. Reduced and re-packed by the scripts in `tools/` (st
 | Drums, ammunition crates, tyres | Barrel_01, Barrel 02 (Jorge Camacho); Old Military Crate (Jack Mavar); Old Tyre (MP) |
 | Boulders and stones | Rock Moss Set 01 (Kless Gyzen) |
 | Ground | Leafy Grass (Charlotte Baglioni); Forest Leaves 02 (Rob Tuytel); Rocky Trail (Amal Kumar); Rock Face 03 (Dario Barresi, Rico Cilliers) |
+| Undergrowth of the square mile | Nettle Plant, Shrub 01, Shrub 04, Weed Plant 02, Dandelion 01, Celandine 01, Periwinkle Plant, Pine Sapling Small, Fern 02 |
+| Cliffs, boulders, dead wood | Rock Face 01, Rock Face 02, Mountainside, Namaqualand Cliff 01 and 02, Namaqualand Boulder 03, Dry Branches Medium 01, Tree Stump 02 |
+| Leaf litter, lichen rock | Leaves Forest Ground, Lichen Rock |
 | Bark, logs, planks, roofs | Pine Bark (Dimitrios Savva); Wood Trunk Wall (Amal Kumar); Weathered Brown Planks (Dimitrios Savva, Rico Cilliers); Grey Roof 01 (Rob Tuytel) |
 | Sky light in the light bake | Alps Field (Andreas Mischok) |

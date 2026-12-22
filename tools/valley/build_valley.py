@@ -29,7 +29,7 @@ X0, Z0 = CX - CELL * (N - 1) / 2, CZ - CELL * (N - 1) / 2
 DROP = 6.0                               # layout heights count from 6 m below the yard
 WATER = -1.2
 LAKE = (10.0, -153.0, 150.0, 105.0)      # centre and half axes
-TREES_PLAY, TREES_RIM = 11000, 7000
+TREES_PLAY, TREES_RIM = 20000, 7000
 
 PLACES = {   # layout x, z, height
     'CEDAR LODGE': (-250, 232, 6), 'BOATHOUSE COVE': (-440, 375, 7), 'OLD SAWMILL': (-560, 130, 30),

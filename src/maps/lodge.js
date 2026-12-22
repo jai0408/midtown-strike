@@ -8,6 +8,10 @@ import { LODGE_LIGHT } from './lodge_light_asset.js';
 import { createFleet } from '../world/vehicle_fleet.js';
 import { vehicleMaterial } from '../world/vehicle_material.js';
 import { buildScanProps } from '../world/scan_props.js';
+import { WILD } from '../world/wild_asset.js';
+import { createHillShade } from '../world/hill_shade.js';
+import { createUndergrowth } from '../world/undergrowth.js';
+import { createWildProps } from '../world/wild_props.js';
 import { createLightVolume } from '../world/light_volume.js';
 import { buildFoliage } from '../world/foliage.js';
 import { createWater } from '../world/water.js';
@@ -196,7 +200,8 @@ export async function buildLodge(onProgress = () => {}) {
   scene.traverse((o) => { if (o.isMesh && o.material.userData.scans) scans = o.material.userData.scans; });
   const rock = await loadMap(MOUNTAIN_ROCK, true, THREE.RepeatWrapping);
   const rawGroundAt = makeGroundAt(D.height);
-  const valley = await buildValley({ arrays: scans, rock, yardGroundAt: rawGroundAt, waterY: D.water.y });
+  const [litter, lichen] = await Promise.all([loadMap(WILD.leaves, true, THREE.RepeatWrapping), loadMap(WILD.lichen, true, THREE.RepeatWrapping)]);
+  const valley = await buildValley({ arrays: scans, rock, litter, lichen, yardGroundAt: rawGroundAt, waterY: D.water.y });
   // the baked terrain colour is oversaturated under the strong sun
   scene.traverse((o) => {
     if (o.isMesh && o.material && o.material.name === 'terrain') {
@@ -246,6 +251,9 @@ export async function buildLodge(onProgress = () => {}) {
     .map(([x, y, z, s, yaw], i) => [`rock${i % 6}`, x, y - 0.08 * s, z, yaw, 0.42 * s]);
   const foliage = await buildFoliage({ foliage: plants, heightAt: groundAt, quality: 'medium', grassAt: valley.grassAt, exclude: (x, z) => inPond(x, z, -0.4) });
   for (const c of foliage.colliders) world.addBox(c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]);
+  const wild = await createWildProps({ ground: valley.ground, area: PLAY, clear: valley.clear });
+  for (const c of wild.colliders) world.addBox(...c);
+  const under = await createUndergrowth({ site: valley.siteAt });
   // foliage reacts to sun / hemi like everything else (no extra self-lit glow). Its colours come
   // from the foliage textures: don't recolour here, the bark and leaf materials are shared by
   // every tree kind, so tinting by mesh name changed other trees too.
@@ -296,8 +304,9 @@ export async function buildLodge(onProgress = () => {}) {
 
   const group = new THREE.Group();
   group.name = 'lodge';
-  group.add(scene, valley.ground.mesh, props.group, fleet.group, foliage.group, water.mesh, pond.group, buses.group, phoenix.group);
-  const light = await createLightVolume(LODGE_LIGHT);   // baked bounced light
+  group.add(scene, valley.ground.mesh, props.group, fleet.group, foliage.group, wild.group, under.group, water.mesh, pond.group, buses.group, phoenix.group);
+  const hill = createHillShade({ heightAt: valley.groundAt, ...valley.span, sunDir: new THREE.Vector3(...D.sun.dir).normalize() });
+  const light = await createLightVolume(LODGE_LIGHT, hill);   // baked bounced light
   light.apply(group);
 
   // the lodge interior gets almost no sky light: a few warm point lights, no shadows.
@@ -334,6 +343,7 @@ export async function buildLodge(onProgress = () => {}) {
     deploy: 'DEPLOYING TO CEDAR LODGE',
     group, world, nav, light,
     ctx: { emitters: [], stations: [], buildings: [], parks: [] },
+    wild, hill,
     setInterior,
     /** true: the whole valley is open; false: the invisible walls hold everyone in the yard. */
     setRoam(on) {
@@ -344,6 +354,8 @@ export async function buildLodge(onProgress = () => {}) {
       const d = Math.hypot(camPos.x, camPos.z);
       if (!lit && d < 30) setInterior(true); else if (lit && d > 36) setInterior(false);
       valley.ground.update(camPos, camera);
+      under.update(camPos);
+      wild.update(camPos);
       foliage.update(dt, camPos, drawScale);   // no camera: trees behind the player still cast shadows
       fleet.update(camPos, drawScale);
       water.update(dt);
@@ -355,6 +367,7 @@ export async function buildLodge(onProgress = () => {}) {
       const from = new THREE.Vector3(0, D.water.y + 3, -75);
       valley.ground.update(from);
       foliage.update(0, from, 1);
+      wild.update(from);
       fleet.update(from, 1);
       water.capture(renderer, scene3, from, MIRROR_SIZE[quality] || 256);
     },
@@ -383,11 +396,13 @@ export async function buildLodge(onProgress = () => {}) {
       const on = name !== 'low';
       for (const [m, wants] of casters) m.castShadow = on && wants;
       foliage.setQuality(name);
+      under.setQuality(name);
+      wild.setQuality(name);
       valley.ground.setQuality(name);
       light.setEnabled(on);
       setTerrainDetail(name === 'high' || name === 'ultra');
     },
-    dispose() { rock.dispose(); valley.ground.dispose(); light.dispose(); props.dispose(); for (const o of fleet.group.children) { o.geometry.dispose(); o.dispose(); }
+    dispose() { rock.dispose(); litter.dispose(); lichen.dispose(); wild.dispose(); under.dispose(); valley.ground.dispose(); light.dispose(); props.dispose(); for (const o of fleet.group.children) { o.geometry.dispose(); o.dispose(); }
       for (const t of [vehMat.map, vehMat.normalMap, vehMat.roughnessMap]) t.dispose(); vehMat.dispose(); foliage.dispose(); water.dispose(); pond.dispose(); buses.dispose(); phoenix.dispose(); },
   };
 }

@@ -7,6 +7,7 @@ import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 RAW = os.environ.get("POLYHAVEN_RAW") or os.path.join(os.path.dirname(ROOT), "polyhaven_raw")
 DTYPE = {5126: np.float32, 5125: np.uint32, 5123: np.uint16, 5121: np.uint8}
+SOLID = {"periwinkle_plant"}      # marked as cut out, but modelled leaf by leaf
 WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
 
 
@@ -45,7 +46,9 @@ def load(asset):
         alpha = None
         if m.get("alphaMode", "OPAQUE") != "OPAQUE" and diff:
             alpha = diff.replace("_diff_1k.jpg", "_alpha_1k.png")
-            assert os.path.isfile(alpha), "missing alpha map " + alpha
+            if asset in SOLID:
+                alpha = None
+            assert alpha is None or os.path.isfile(alpha), "missing alpha map " + alpha
         mats[m["name"]] = {"diff": diff, "nor": tex(m.get("normalTexture")), "alpha": alpha}
     meshes = {}
     for m in g["meshes"]:

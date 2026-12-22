@@ -240,6 +240,74 @@ def whole(sc, co, cards, asset, name, picks, res, view):
         cards[f"{name}{i}"] = bake(sc, co, f"{name}{i}", prims, mats, origin, right, up, res)
 
 
+# clump name: (asset, which of its plants, tallest first, or None for all, plants, width m, depth m, plant scale range)
+CLUMPS = {
+    "nettle0": ("nettle_plant", slice(0, 4), 26, 0.95, 0.4, (2.3, 3.6)),
+    "nettle1": ("nettle_plant", slice(0, 4), 18, 0.8, 0.4, (2.0, 3.2)),
+    "shrub0": ("shrub_01", None, 13, 0.9, 0.4, (1.6, 2.2)),
+    "shrub1": ("shrub_01", None, 9, 0.8, 0.4, (1.7, 2.4)),
+    "sage0": ("shrub_04", None, 14, 0.8, 0.35, (2.4, 3.8)),
+    "sage1": ("shrub_04", None, 9, 0.6, 0.3, (2.6, 4.2)),
+    "weed0": ("weed_plant_02", None, 12, 0.9, 0.5, (1.3, 2.1)),
+    "dandelion0": ("dandelion_01", None, 9, 0.9, 0.4, (1.2, 1.8)),
+    "celandine0": ("celandine_01", None, 14, 0.95, 0.4, (1.2, 1.9)),
+    "celandine1": ("celandine_01", None, 9, 0.8, 0.4, (1.4, 2.1)),
+    "periwinkle0": ("periwinkle_plant", None, 12, 0.9, 0.35, (1.0, 1.7)),
+    "sapling0": ("pine_sapling_small", slice(0, 1), 1, 0, 0, (1, 1)),
+    "sapling1": ("pine_sapling_small", slice(1, 2), 1, 0, 0, (1, 1)),
+    "sapling2": ("pine_sapling_small", slice(2, 3), 1, 0, 0, (1, 1)),
+    "fernside0": ("fern_02", None, 5, 0.7, 0.5, (0.9, 1.3)),
+    "fernside1": ("fern_02", None, 4, 0.5, 0.4, (1.0, 1.4)),
+}
+
+
+def plants_of(prims):
+    """Some scans hold a row of plants in one mesh: split it at the empty gaps along x."""
+    x = np.concatenate([p.pos[p.tri][:, :, 0].mean(1) for p in prims])
+    edges = np.linspace(x.min(), x.max() + 1e-6, 241)
+    full = np.histogram(x, edges)[0] > 0
+    cuts = [edges[0]] + [(edges[a] + edges[b]) / 2 for a, b in gaps(full) if b - a >= 4] + [edges[-1]]
+    out = []
+    for a, b in zip(cuts, cuts[1:]):
+        part = [p.pick((p.pos[p.tri][:, :, 0].mean(1) >= a) & (p.pos[p.tri][:, :, 0].mean(1) < b)) for p in prims]
+        part = [p for p in part if len(p.tri) > 60]
+        if part:
+            out.append(part)
+    return out
+
+
+def gaps(full):
+    empty = np.flatnonzero(~full)
+    return [(r[0], r[-1] + 1) for r in np.split(empty, np.flatnonzero(np.diff(empty) > 1) + 1) if len(r)]
+
+
+def turned(prim, yaw, k, at):
+    c, s = np.cos(yaw), np.sin(yaw)
+    m = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
+    return sg.Prim(prim.pos @ m.T * k + at, prim.nor @ m.T, prim.uv, prim.tri, prim.mat)
+
+
+def clumps(sc, co, cards):
+    """Side pictures of small plants standing together: single ones are 10 to 40 cm and vanish in a forest."""
+    for name, (asset, parts, count, width, depth, scale) in CLUMPS.items():
+        meshes, mats = sg.load(asset)
+        rng = np.random.default_rng(sum(map(ord, name)))
+        tall = lambda m: -max(np.ptp(p.pos[:, 1]) for p in m)
+        pick = sorted((q for m in meshes.values() for q in plants_of(m)) if asset.startswith("shrub") else meshes.values(), key=tall)[parts or slice(None)]
+        prims = []
+        for i in range(count):
+            plant = pick[i % len(pick)]
+            P = np.concatenate([p.pos for p in plant])
+            foot = np.array([(P[:, 0].min() + P[:, 0].max()) / 2, P[:, 1].min(), (P[:, 2].min() + P[:, 2].max()) / 2])
+            # taller towards the middle
+            x = (i + 0.5) / count * 2 - 1 if count > 1 else 0
+            k = rng.uniform(*scale) * (1 - 0.35 * x * x)
+            at = np.array([x * width / 2 + rng.uniform(-0.05, 0.05) * (count > 1), 0, rng.uniform(-0.5, 0.5) * depth])
+            for p in plant:
+                prims.append(turned(sg.Prim(p.pos - foot, p.nor, p.uv, p.tri, p.mat), rng.uniform(0, 6.283), k, at))
+        cards[name] = bake(sc, co, name, prims, mats, np.zeros(3), np.array([1.0, 0, 0]), UP, (512, 512))
+
+
 # ---------------------------------------------------------------- conifers
 def kd(points):
     tree = KDTree(len(points))
@@ -340,6 +408,9 @@ JOBS = {
     "under": lambda sc, co, cards: (whole(sc, co, cards, "fern_02", "fern", 4, (512, 512), "top"),
                                     whole(sc, co, cards, "grass_medium_01", "grass", 6, (512, 512), "side"), {})[2],
 }
+
+
+JOBS["wild"] = lambda sc, co, cards: (clumps(sc, co, cards), {})[1]
 
 
 def main():

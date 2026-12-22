@@ -13,6 +13,7 @@ export const SKILLS = {
   hardened: { acc: 0.32, react: 0.42, turn: 7.0, burst: [3, 6], pause: [0.4, 0.9] },
   veteran: { acc: 0.42, react: 0.3, turn: 9.0, burst: [4, 7], pause: [0.3, 0.7] },
 };
+const OUT_OF_SIGHT = 250;      // metres: nobody notices a squad mate vanish from here
 const RUN = 4.5, WALK = 2.4;
 
 export class Bot extends Actor {
@@ -391,7 +392,7 @@ export class Bot extends Actor {
       // squad mate: keep a loose formation around the leader
       const l = this.follow;
       const d = Math.hypot(l.x - b.x, l.z - b.z);
-      if (d > 90 && !g.inPlayerView(b.x, b.z)) {
+      if (d > OUT_OF_SIGHT || (d > 90 && !g.inPlayerView(b.x, b.z))) {
         // left behind (fast travel, sprinting leader): catch up out of sight
         const fx = Math.sin(l.yaw), fz = Math.cos(l.yaw);
         const tx = l.x + fx * 9 + rand(-3, 3), tz = l.z + fz * 9 + rand(-3, 3);

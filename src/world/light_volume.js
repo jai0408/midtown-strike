@@ -8,6 +8,7 @@
 // gravel throws warm light up the walls, and rooms are lit through their doors. Made by tools/blender/bake_light_volume.py.
 import * as THREE from 'three';
 import { makeCanvas } from './textures.js';
+import { HILL_PARS, hillLights } from './hill_shade.js';
 
 const FACES = 6;
 const NORMAL_PUSH = 0.6;    // metres off the surface: keeps a wall from reading the cells on its other side
@@ -83,7 +84,8 @@ async function volumeTexture({ size: [nx, ny, nz], sheet }) {
   return t;
 }
 
-export async function createLightVolume(data) {
+/** hill: optional createHillShade() result, applied to the same materials. */
+export async function createLightVolume(data, hill = null) {
   const map = await volumeTexture(data);
   const uniforms = {
     uGiMap: { value: map },
@@ -101,15 +103,16 @@ export async function createLightVolume(data) {
     const ownKey = key.call(m);   // three's default key is the text of onBeforeCompile: read it before wrapping
     m.onBeforeCompile = function (shader, renderer) {
       compile.call(this, shader, renderer);
-      Object.assign(shader.uniforms, uniforms);
+      Object.assign(shader.uniforms, uniforms, hill ? hill.uniforms : {});
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vGiPos;')
         .replace('#include <project_vertex>', '#include <project_vertex>' + VERTEX);
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>' + FRAGMENT_PARS)
+        .replace('#include <common>', '#include <common>' + FRAGMENT_PARS + (hill ? HILL_PARS : ''))
+        .replace('#include <lights_fragment_begin>', hill ? hillLights() : '#include <lights_fragment_begin>')
         .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>' + FRAGMENT.replace('* uGiLook.y;', `* uGiLook.y * ${(1 - through).toFixed(2)};`));
     };
-    m.customProgramCacheKey = () => `${ownKey}|gi2|${through}`;
+    m.customProgramCacheKey = () => `${ownKey}|gi2|${through}|${hill ? 'h' : ''}`;
     m.needsUpdate = true;
   };
 
@@ -121,6 +124,6 @@ export async function createLightVolume(data) {
       });
     },
     setEnabled(on) { uniforms.uGiLook.value.y = on ? 1 : 0; },
-    dispose() { uniforms.uGiLook.value.y = 0; uniforms.uGiMap.value = null; map.dispose(); },
+    dispose() { uniforms.uGiLook.value.y = 0; uniforms.uGiMap.value = null; map.dispose(); if (hill) hill.dispose(); },
   };
 }

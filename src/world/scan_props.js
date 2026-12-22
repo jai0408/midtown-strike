@@ -11,7 +11,7 @@ const TINT = { rock_moss_set_01: [0.74, 0.84, 1.0] };   // desert ochre -> the g
 const UP = new THREE.Vector3(0, 1, 0);
 
 /** position int16 x3 | uv uint16 x2 | index uint16 x3 per triangle | normal int8 x3 */
-function geometryOf(m) {
+export function geometryOf(m) {
   const buf = Uint8Array.from(atob(m.d), (c) => c.charCodeAt(0)).buffer;
   const uvAt = m.v * 6, idxAt = uvAt + m.v * 4, norAt = idxAt + m.t * 6;
   const pos = Float32Array.from(new Int16Array(buf, 0, m.v * 3), (n) => n * m.s);
@@ -35,7 +35,7 @@ async function textureOf(uri, srgb) {
   return t;
 }
 
-async function materialOf(name) {
+export async function materialOf(name) {
   const T = SCAN_TEXTURES[name];
   const [map, normalMap, orm] = await Promise.all([textureOf(T.albedo, true), textureOf(T.normal, false), textureOf(T.orm, false)]);
   const m = new THREE.MeshStandardMaterial({ map, normalMap, aoMap: orm, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1 });

@@ -88,7 +88,7 @@ function makeGeometry(m) {
   return g;
 }
 
-function loadImage(uri) {
+export function loadImage(uri) {
   return new Promise((resolve, reject) => {
     const im = new Image();
     im.onload = () => resolve(im);
@@ -354,7 +354,7 @@ function addCardAttribute(g) {
  * Builds a wind material.
  * @param {object} p {map, normalMap, normalScale, side, amp, flutter, fade, alphaTest, roughness, selfLit, twoSidedLight}
  */
-function windMaterial(p) {
+export function windMaterial(p) {
   const m = new THREE.MeshStandardMaterial({
     map: p.map, normalMap: p.normalMap, normalScale: new THREE.Vector2(p.normalScale, p.normalScale),
     side: p.side, alphaTest: p.alphaTest, roughness: p.roughness, metalness: 0, vertexColors: true,
@@ -416,6 +416,9 @@ function windMaterial(p) {
             float f1 = 1.0 - clamp(dot(normal, vDir), 0.0, 1.0);
             float f2 = f1 * f1;
             float sheen = f2 * f2 * 0.04 * vCrown;
+            #ifdef HILL_SHADE
+            leafGlow *= mix(0.2, 1.0, gHill);      // no sun behind a hill, no glow
+            #endif
             outgoingLight += leafGlow * (sss + wrapTrans * 0.22 * tipWeight) + vec3(0.75, 0.88, 1.0) * sheen * diffuseColor.rgb;
           }
           #include <opaque_fragment>`);
@@ -441,7 +444,7 @@ function windMaterial(p) {
 // helpers
 // ---------------------------------------------------------------------------------------------
 
-function hash(i, j, s) {
+export function hash(i, j, s) {
   let h = Math.imul(i | 0, 374761393) ^ Math.imul(j | 0, 668265263) ^ Math.imul((s | 0) + 1, 1013904223);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   h ^= h >>> 16;
@@ -456,7 +459,7 @@ function decodeU8(b64) {
 }
 
 /** Writes a yaw + (sx, sy, sz) scale + translation matrix (column-major) into a[o..o+15]. */
-function writeMatrix(a, o, x, y, z, yaw, sx, sy, sz) {
+export function writeMatrix(a, o, x, y, z, yaw, sx, sy, sz) {
   const c = Math.cos(yaw), s = Math.sin(yaw);
   a[o] = c * sx; a[o + 1] = 0; a[o + 2] = -s * sx; a[o + 3] = 0;
   a[o + 4] = 0; a[o + 5] = sy; a[o + 6] = 0; a[o + 7] = 0;

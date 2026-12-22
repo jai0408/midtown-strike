@@ -28,6 +28,24 @@ PROPS = {
     **{f"rock{i}": ("rock_moss_set_01", (f"rock_moss_set_01_rock0{i + 1}",), 1100, "unit") for i in range(6)},
     **{f"pebble{i}": ("rock_moss_set_01", (f"rock_moss_set_01_rock0{n}",), 60, "unit") for i, n in enumerate((1, 3, 4))},
 }
+# the square mile: dead wood, boulders and cliff faces; "_far" = the version for a distance
+for _i, _n in enumerate("abc"):
+    PROPS[f"branch{_i}"] = ("dry_branches_medium_01", ("dry_branches_medium_01_" + _n,), 220, None)
+PROPS["stump2"] = ("tree_stump_02", None, 500, None)
+for _name, _asset, _near, _far in (("boulder", "namaqualand_boulder_03", 900, 110), ("cliff0", "rock_face_01", 1500, 200), ("cliff1", "rock_face_02", 1500, 200),
+                                   ("cliff2", "mountainside", 2600, 340), ("cliff3", "namaqualand_cliff_01", 2200, 300), ("cliff4", "namaqualand_cliff_02", 3000, 420)):
+    PROPS[_name] = (_asset, None, _near, "front" if _name != "boulder" else None)
+    PROPS[_name + "_far"] = (_asset, None, _far, PROPS[_name][3])
+
+
+def facing(pos, nor, tri):
+    """Turns a cliff scan (an open shell) so that it looks along +z."""
+    p = pos[tri]
+    a = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]).sum(0)
+    t = np.arctan2(a[0], a[2])
+    c, s = np.cos(t), np.sin(t)
+    m = np.array([[c, 0, -s], [0, 1, 0], [s, 0, c]])
+    return pos @ m.T, nor @ m.T
 
 
 def reduced(asset, nodes, triangles):
@@ -79,6 +97,8 @@ def main():
         pos, nor, uv, tri = reduced(asset, nodes, triangles)
         if name == "tyre":                              # stands upright in the scan: lay it down (turn about x)
             pos, nor = pos[:, [0, 2, 1]] * (1, 1, -1), nor[:, [0, 2, 1]] * (1, 1, -1)
+        if fit == "front":
+            pos, nor = facing(pos, nor, tri)
         lo, hi = pos.min(0), pos.max(0)
         pos = pos - np.array([(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2])
         if fit == "unit":                               # rocks: mean horizontal radius 1

@@ -22,9 +22,14 @@ WORKERS = 8
 
 MODELS = ('fir_tree_01 fir_sapling_medium tree_small_02 island_tree_02 rock_moss_set_01 rock_moss_set_02 boulder_01 '
           'namaqualand_boulder_02 dead_tree_trunk_02 tree_stump_01 fern_02 grass_medium_01 Barrel_01 Barrel_02 '
-          'wooden_crate_01 wooden_crate_02 old_military_crate old_tyre covered_car').split()
+          'wooden_crate_01 wooden_crate_02 old_military_crate old_tyre covered_car '
+          # the square mile: undergrowth, dead wood, cliffs
+          'pine_sapling_small celandine_01 nettle_plant shrub_01 shrub_04 weed_plant_02 dandelion_01 periwinkle_plant moss_01 '
+          'dry_branches_medium_01 root_cluster_01 tree_stump_02 rock_face_01 rock_face_02 mountainside namaqualand_cliff_01 '
+          'namaqualand_cliff_02 namaqualand_boulder_03').split()
 TEXTURES = ('forrest_ground_01 forest_leaves_02 rocky_trail leafy_grass aerial_rocks_02 rock_face_03 pine_bark '
-            'bark_brown_02 wood_trunk_wall weathered_brown_planks grey_roof_01').split()
+            'bark_brown_02 wood_trunk_wall weathered_brown_planks grey_roof_01 '
+            'leaves_forest_ground forest_ground_04 mossy_rock lichen_rock').split()
 HDRIS = ['alps_field']
 # The glTF files point at JPEG colour maps, which lose the cutout: fetch the alpha maps next to them.
 ALPHA_MAPS = ('twigs_alpha', 'twig_alpha', 'leaves_alpha', 'Alpha')

@@ -17,6 +17,24 @@ function decodeTrees(b64) {
   return new Int16Array(u8.buffer);     // x, z (5 cm from the centre), scale (1/100), leafy
 }
 
+/** 0..1: how near the river or the lake a point is. Looked up in an 8 m grid. */
+function moistureGrid() {
+  const cell = 8, n = Math.ceil((2 * V.play) / cell) + 1, grid = new Float32Array(n * n);
+  for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) {
+    const x = PLAY.x0 + i * cell, z = PLAY.z0 + j * cell;
+    let d2 = 1e9;
+    for (let s = 1; s < V.river.length; s++) {
+      const [ax, az] = V.river[s - 1], bx = V.river[s][0] - ax, bz = V.river[s][1] - az;
+      const t = Math.min(1, Math.max(0, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz || 1)));
+      d2 = Math.min(d2, (x - ax - bx * t) ** 2 + (z - az - bz * t) ** 2);
+    }
+    const lake = Math.hypot((x - V.lake[0]) / V.lake[2], (z - V.lake[1]) / V.lake[3]);
+    grid[k] = Math.min(1, Math.exp(-Math.sqrt(d2) / 45) + Math.exp(-Math.max(lake - 1, 0) * 4));
+  }
+  const at = (v) => Math.min(n - 1, Math.max(0, Math.round(v / cell)));
+  return (x, z) => grid[at(z - PLAY.z0) * n + at(x - PLAY.x0)];
+}
+
 /** The whole valley from above, with the yard's own picture pasted in: 512 px reads well in both map views. */
 function drawMap(ground, water, yardMap) {
   const S = 1024, scale = (2 * V.play) / S, c = makeCanvas(S, S), g = c.getContext('2d'), img = g.createImageData(S, S);
@@ -46,8 +64,8 @@ function drawMap(ground, water, yardMap) {
 /**
  * @param {{arrays:object, rock:object, yardGroundAt:Function, waterY:number}} o arrays = the yard terrain's scan layers
  */
-export async function buildValley({ arrays, rock, yardGroundAt, waterY }) {
-  const ground = await createValleyGround(V, { arrays, rock, hole: [-YARD, -YARD, YARD, YARD] });
+export async function buildValley({ arrays, rock, litter, lichen, yardGroundAt, waterY }) {
+  const ground = await createValleyGround(V, { arrays, rock, litter, lichen, hole: [-YARD, -YARD, YARD, YARD] });
   const groundAt = (x, z) => (inYard(x, z) ? yardGroundAt(x, z) : ground.heightAt(x, z));
 
   const trees = [], farTrees = [];
@@ -57,7 +75,7 @@ export async function buildValley({ arrays, rock, yardGroundAt, waterY }) {
       const x = V.cx + t[i] / 20, z = V.cz + t[i + 1] / 20, s = t[i + 2] / 100, n = i >> 2;
       const y = Math.min(ground.heightAt(x - 0.5, z), ground.heightAt(x + 0.5, z), ground.heightAt(x, z - 0.5), ground.heightAt(x, z + 0.5)) - 0.12;
       if (rim) farTrees.push([x, y, z, s]);
-      else trees.push([x, y, z, s, (n * 2.399) % 6.283, t[i + 3] ? (n % 3 ? 'birch' : 'maple') : (n % 5 < 3 ? 'spruce' : 'pine')]);
+      else trees.push([x, y, z, s, (n * 2.399) % 6.283, t[i + 3] ? (n % 3 ? 'birch' : 'maple') : (n % 10 < (y > 120 ? 3 : 7) ? 'spruce' : 'pine')]);   // pines take over higher up
     }
   });
 
@@ -72,6 +90,32 @@ export async function buildValley({ arrays, rock, yardGroundAt, waterY }) {
     return Math.max(meadow, 0.13) * (1 - path) * (y > 170 ? 0.35 : 1);
   };
 
+  const moistAt = moistureGrid();
+  /** For world/undergrowth.js: how much grows at a point, and of what sort. */
+  const siteAt = (x, z, out) => {
+    out.density = 0;
+    if (inYard(x, z)) return;
+    const y = out.y = ground.heightAt(x, z);
+    if (y < waterY + 0.3) return;
+    const [path, meadow] = ground.zoneAt(x, z);
+    if (path > 0.35) return;
+    const slope = Math.hypot(ground.heightAt(x + 1, z) - y, ground.heightAt(x, z + 1) - y);
+    if (slope > 0.95) return;
+    out.meadow = meadow;
+    out.moist = moistAt(x, z);
+    out.density = Math.min(1, (0.72 - 0.38 * meadow + 0.3 * out.moist) * (1 - path * 2) * (slope > 0.6 ? 0.5 : 1) * (y > 185 ? 0.45 : 1));
+  };
+
+  // boulders and dead wood keep off the yard, the places, the water and the trunks
+  const trunks = new Set(trees.map((t) => `${Math.floor(t[0] / 2)},${Math.floor(t[2] / 2)}`));
+  const clear = (x, z) => {
+    if (Math.max(Math.abs(x), Math.abs(z)) < YARD + 8 || ground.heightAt(x, z) < waterY + 0.4) return false;
+    if (PLACES.some((p) => Math.hypot(p.x - x, p.z - z) < (p.y > 200 ? 9 : 32))) return false;
+    const i = Math.floor(x / 2), j = Math.floor(z / 2);
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (trunks.has(`${i + a},${j + b}`)) return false;
+    return true;
+  };
+
   /** The place a point belongs to, or null. */
   const placeAt = (x, z) => {
     for (const p of PLACES) if (Math.hypot(p.x - x, p.z - z) < 60) return p.name;
@@ -82,5 +126,6 @@ export async function buildValley({ arrays, rock, yardGroundAt, waterY }) {
     return y > 170 ? 'HIGH RIDGE' : y > 80 ? 'UPPER FOREST' : 'CEDAR VALLEY';
   };
 
-  return { ground, groundAt, trees, farTrees, grassAt, inYard, placeAt, regionAt, drawMap: (yardMap) => drawMap(ground, waterY, yardMap) };
+  const { x0, z0, cell, n } = V.height;
+  return { span: { x0, z0, size: cell * (n - 1) }, ground, groundAt, trees, farTrees, grassAt, siteAt, clear, inYard, placeAt, regionAt, drawMap: (yardMap) => drawMap(ground, waterY, yardMap) };
 }
