@@ -165,7 +165,7 @@ export function applyFacadeParallax(mat, def, idx) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         if (uPxMaxD > 1.0) {
           // Identify window glass panes from the ORM texture (glass has low roughness & high metalness)
-          float isGlass = smoothstep(0.28, 0.14, roughnessFactor) * smoothstep(0.55, 0.78, metalnessFactor);
+          float isGlass = (1.0 - smoothstep(0.14, 0.28, roughnessFactor)) * smoothstep(0.55, 0.78, metalnessFactor);
           // Subtle per-floor architectural tonal variation on masonry/spandrels near street level
           float floorIdx = floor(max(vWp.y, 0.0) / 3.6);
           float flHash = fmHash(vec2(floorIdx, floor(vWp.x * 0.06) + floor(vWp.z * 0.06) * 31.0));
@@ -249,7 +249,7 @@ export function applyShopParallax(mat, lightMap, cols, rows, interiors) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         {
           // Open shop glass panes have very low roughness (< 0.22) and high metalness (> 0.65)
-          float isGlass = smoothstep(0.24, 0.12, roughnessFactor) * smoothstep(0.55, 0.78, metalnessFactor);
+          float isGlass = (1.0 - smoothstep(0.12, 0.24, roughnessFactor)) * smoothstep(0.55, 0.78, metalnessFactor);
           vec2 gUv = vMapUv * uShopGrid;
           vec2 gDx = dFdx(gUv), gDy = dFdy(gUv);   // derivatives are undefined inside the branches below
           if (isGlass > 0.02) {

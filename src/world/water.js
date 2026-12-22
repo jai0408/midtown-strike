@@ -163,7 +163,9 @@ export function createWater(water, heightAt, sunDir = [-0.5003, 0.7204, 0.4803])
   /** Photographs the surroundings once, from just above the lake; the mountains are far enough for that to hold everywhere. */
   function capture(renderer, scene, from, size) {
     if (mirror) mirror.dispose();
-    mirror = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    const ext = renderer.extensions;     // phones without HDR render targets get a clipped 8-bit mirror, not a black one
+    const hdr = ext.has('EXT_color_buffer_float') || ext.has('EXT_color_buffer_half_float');
+    mirror = new THREE.WebGLCubeRenderTarget(size, { type: hdr ? THREE.HalfFloatType : THREE.UnsignedByteType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     const cam = new THREE.CubeCamera(0.5, 2000, mirror);
     cam.position.copy(from);
     const tone = renderer.toneMapping;

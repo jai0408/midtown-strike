@@ -85,7 +85,7 @@ export function vehicleMaterial() {
           float f1 = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
           float f2 = f1 * f1;
           float fres = f2 * f2;
-          float isGlass = smoothstep(0.24, 0.12, roughnessFactor) * (1.0 - vpMask);
+          float isGlass = (1.0 - smoothstep(0.12, 0.24, roughnessFactor)) * (1.0 - vpMask);
           float coat = (vpMask * 0.42 + isGlass * 0.78) * (1.0 - vRm.y);
           outgoingLight += reflectedLight.indirectSpecular * (fres * coat * 1.35)
                          + vec3(0.22, 0.28, 0.40) * (fres * isGlass * 0.25);

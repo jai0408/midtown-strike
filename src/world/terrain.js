@@ -203,13 +203,11 @@ export async function applyTerrainSplat(mat, T) {
           normal = normalize(transformDirection(wn, viewMatrix));
         }`)
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
-        // the lower tiers have no far tree shadows: without this, gravel facing the sun glares white
-        reflectedLight.directSpecular *= uTwo > 0.5 ? 1.0 : 0.25;
         reflectedLight.indirectDiffuse *= dCrevice;
         reflectedLight.indirectSpecular *= dCrevice;
         reflectedLight.directDiffuse *= mix(1.0, dCrevice, 0.4);   // crevices are too fine for the shadow map`);
   };
-  mat.customProgramCacheKey = () => 'lodge-terrain-splat-v4';
+  mat.customProgramCacheKey = () => 'lodge-terrain-splat-v3';
   mat.needsUpdate = true;
   return mat;
 }

@@ -136,6 +136,10 @@ export function createScene(canvas, qualityName = 'medium') {
     const sh = sun.shadow;
     if (!sun.castShadow) {
       if (sh.map) { sh.map.dispose(); sh.map = null; }
+      // render() moves the sun with the player only while it casts shadows: aim it afresh, or it keeps shining past the last spot
+      sun.target.position.set(0, 0, 0);
+      sun.position.copy(sunDir).multiplyScalar(100);
+      sun.target.updateMatrixWorld();
       return;
     }
     if (sh.mapSize.x !== q.shadow) {

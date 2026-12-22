@@ -96,7 +96,7 @@ export async function applyMountainShader(mat, relief) {
 
           float forest = (1.0 - smoothstep(line - 14.0, line + 14.0, vWPos.y)) * smoothstep(0.52, 0.72, mN.y + (mid - 0.5) * 0.2);
           float meadow = (1.0 - smoothstep(line + 10.0, line + 62.0, vWPos.y)) * gentle;
-          float scree = gentle * smoothstep(0.62, 0.40, rib);
+          float scree = gentle * (1.0 - smoothstep(0.40, 0.62, rib));
           float settle = mN.y + (0.52 - rib) * 0.75 + (mid - 0.5) * 0.18;     // snow lies on ledges and fills gullies
           float cold = smoothstep(135.0, 265.0, vWPos.y + (big - 0.5) * 60.0);
           mSnow = smoothstep(0.92 - 0.36 * cold, 1.02 - 0.36 * cold, settle) * smoothstep(0.02, 0.2, cold);
@@ -109,7 +109,7 @@ export async function applyMountainShader(mat, relief) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.95, 0.7, mSnow);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize((viewMatrix * vec4(mN, 0.0)).xyz);');
   };
-  mat.customProgramCacheKey = () => 'lodge-mountain-v5';
+  mat.customProgramCacheKey = () => 'lodge-mountain-v6';
   mat.needsUpdate = true;
   return [map, rock];
 }

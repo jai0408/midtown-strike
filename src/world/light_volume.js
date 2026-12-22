@@ -121,6 +121,6 @@ export async function createLightVolume(data) {
       });
     },
     setEnabled(on) { uniforms.uGiLook.value.y = on ? 1 : 0; },
-    dispose() { uniforms.uGiLook.value.y = 0; map.dispose(); },
+    dispose() { uniforms.uGiLook.value.y = 0; uniforms.uGiMap.value = null; map.dispose(); },
   };
 }
