@@ -1,4 +1,4 @@
-// Realistic animated soldier (v1.6.0): GLB with LOD0 (~15.3k tris) + LOD1 (~4.9k tris),
+// Realistic animated soldier (v1.6.0): GLB with LOD0 (~23k tris) + LOD1 (~6.3k tris),
 // 2048 WebP PBR maps (color, normal, ORM), 25-bone humanoid A-pose rig, and 23 30fps clips
 // driven by THREE.AnimationMixer with post-mixer aim pitch and two-bone weapon grip IK.
 //

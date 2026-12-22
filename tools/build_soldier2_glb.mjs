@@ -18,6 +18,11 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..');
 const OUT_JS = resolve(ROOT, 'src/chars/soldier2_asset.js');
 const TMP_DIR = '/tmp/soldier2_build';
+// --body <dir>: body mesh and maps from tools/blender/build_soldier_scan.py; only the gloves are built here.
+// Without it the fully procedural soldier is written.
+const BODY_DIR = process.argv.includes('--body') ? resolve(process.argv[process.argv.indexOf('--body') + 1]) : null;
+const BODY_V = 0.9; // share of the atlas height the scanned body uses (BODY_V in build_soldier_scan.py)
+const GLOVE_STRIP = { glove: [0.005, 0.905, 0.70, 0.995], pads: [0.71, 0.905, 0.99, 0.995] };
 mkdirSync(TMP_DIR, { recursive: true });
 
 // ============================================================================
@@ -57,6 +62,7 @@ const BONES = [
 ];
 
 const BI = Object.fromEntries(BONES.map((b, i) => [b[0], i]));
+const HAND_BONES = new Set(['L', 'R'].flatMap((s) => ['hand', 'thumb', 'fingers'].map((b) => BI[b + s])));
 const REST_W = BONES.map((b) => [b[2], b[3], b[4]]);
 const REST_L = BONES.map((b) => {
   if (b[1] < 0) return [b[2], b[3], b[4]];
@@ -187,6 +193,7 @@ class MeshBuilder {
     this.joints = [];
     this.weights = [];
     this.idx = [];
+    this.region = []; // UV region of each vertex
   }
 
   addPart(verts, faces, uvs, regName, weightFn) {
@@ -210,6 +217,7 @@ class MeshBuilder {
       const n = norm([accN[i * 3], accN[i * 3 + 1], accN[i * 3 + 2]]);
       this.nor.push(n[0], n[1], n[2]);
       const u = uvs[i][0], v = uvs[i][1];
+      this.region.push(regName);
       this.uv.push(lerp(reg[0], reg[2], clamp(u, 0, 1)), lerp(reg[1], reg[3], clamp(v, 0, 1)));
       const ws = weightFn(p[0], p[1], p[2]).filter((w) => w[1] > 1e-4);
       ws.sort((a, b) => b[1] - a[1]);
@@ -274,7 +282,7 @@ function addTube(mb, path, raList, rbList, seg, p, ref, regName, weightFn, caps 
   for (let i = 0; i < rings; i++) {
     const j = (i + 1) % n;
     for (let k = 0; k < seg; k++) {
-      faces.push([i * cols + k, j * cols + k, j * cols + k + 1, i * cols + k + 1]);
+      faces.push([i * cols + k, i * cols + k + 1, j * cols + k + 1, j * cols + k]);
     }
   }
   if (!loop && caps[0]) {
@@ -858,6 +866,57 @@ function encodePNG(width, height, rgb) {
   ]);
 }
 
+/** Scanned body + procedural gloves (the hand grips are tuned to them). */
+function buildScannedMesh(lod) {
+  const mb = JSON.parse(readFileSync(`${BODY_DIR}/body_lod${lod}.json`, 'utf8'));
+  const full = buildSoldierMesh(lod);
+  const isGlove = full.region.map((r, i) => (r === 'glove' || r === 'pads') && HAND_BONES.has(full.joints[i * 4]));
+  const remap = new Map();
+  const base = mb.pos.length / 3;
+  for (let i = 0; i < isGlove.length; i++) {
+    if (!isGlove[i]) continue;
+    const from = UV_REG[full.region[i]], to = GLOVE_STRIP[full.region[i]];
+    remap.set(i, base + remap.size);
+    mb.pos.push(...full.pos.slice(i * 3, i * 3 + 3));
+    mb.nor.push(...full.nor.slice(i * 3, i * 3 + 3));
+    mb.joints.push(...full.joints.slice(i * 4, i * 4 + 4));
+    mb.weights.push(...full.weights.slice(i * 4, i * 4 + 4));
+    for (let k = 0; k < 2; k++) {
+      const t = (full.uv[i * 2 + k] - from[k]) / (from[k + 2] - from[k]);
+      mb.uv.push(lerp(to[k], to[k + 2], t));
+    }
+  }
+  for (let t = 0; t < full.idx.length; t += 3) {
+    const tri = full.idx.slice(t, t + 3);
+    if (tri.every((v) => isGlove[v])) mb.idx.push(...tri.map((v) => remap.get(v)));
+  }
+  return mb;
+}
+
+/** Lays the procedural glove texels into the strip under the scanned body's maps. */
+function mergeScannedMaps(maps, SIZE) {
+  const rows = Math.floor(SIZE * BODY_V);
+  for (const [name, buf] of Object.entries(maps)) {
+    const src = Buffer.from(buf);
+    const body = readFileSync(`${BODY_DIR}/${name}.rgb`);
+    if (body.length !== SIZE * rows * 3) throw new Error(`${name}.rgb is not ${SIZE}x${rows}`);
+    body.copy(buf, 0);
+    for (const [reg, to] of Object.entries(GLOVE_STRIP)) {
+      const from = UV_REG[reg];
+      for (let y = rows; y < SIZE; y++) {
+        const v = clamp((y / SIZE - to[1]) / (to[3] - to[1]), 0, 1);
+        const sy = Math.floor(lerp(from[1], from[3], v) * (SIZE - 1));
+        const x0 = reg === 'glove' ? 0 : Math.floor(SIZE * 0.705), x1 = reg === 'glove' ? Math.floor(SIZE * 0.705) : SIZE;
+        for (let x = x0; x < x1; x++) {
+          const u = clamp((x / SIZE - to[0]) / (to[2] - to[0]), 0, 1);
+          const sx = Math.floor(lerp(from[0], from[2], u) * (SIZE - 1));
+          src.copy(buf, (y * SIZE + x) * 3, (sy * SIZE + sx) * 3, (sy * SIZE + sx) * 3 + 3);
+        }
+      }
+    }
+  }
+}
+
 function buildPBRTextures(SIZE = 2048) {
   console.log(`Generating ${SIZE}x${SIZE} PBR textures (color, normal, ORM)...`);
   const col = Buffer.alloc(SIZE * SIZE * 3);
@@ -1067,6 +1126,8 @@ function buildPBRTextures(SIZE = 2048) {
       nrm[o + 2] = clamp(Math.round((nz / l * 0.5 + 0.5) * 255), 0, 255);
     }
   }
+
+  if (BODY_DIR) mergeScannedMaps({ col, nrm, orm }, SIZE);
 
   const toWebp = (buf, name, q, lossless = false) => {
     const pngPath = `${TMP_DIR}/${name}.png`;
@@ -1962,8 +2023,9 @@ function packGLB(lod0, lod1, tex, clips) {
 // ============================================================================
 // MAIN
 // ============================================================================
-const lod0 = buildSoldierMesh(0);
-const lod1 = buildSoldierMesh(1);
+const buildMesh = BODY_DIR ? buildScannedMesh : buildSoldierMesh;
+const lod0 = buildMesh(0);
+const lod1 = buildMesh(1);
 const lod0Tris = lod0.idx.length / 3;
 const lod1Tris = lod1.idx.length / 3;
 console.log(`Built meshes: LOD0 ${lod0.pos.length / 3} verts / ${lod0Tris} tris | LOD1 ${lod1.pos.length / 3} verts / ${lod1Tris} tris`);
@@ -1992,7 +2054,7 @@ const meta = {
 
 const jsOut = [
   '// Generated by tools/build_soldier2_glb.mjs. Do not edit by hand.',
-  '// Original procedural modern infantry soldier: LOD0 + LOD1, 2048 WebP PBR (EXT_texture_webp), 25-bone rig, 23 clips @ 30 fps.',
+  '// Infantry soldier fitted from an owner-supplied scan (tools/blender/build_soldier_scan.py): LOD0 + LOD1, 2048 WebP PBR (EXT_texture_webp), 25-bone rig, 23 clips @ 30 fps.',
   `export const SOLDIER2_META = ${JSON.stringify(meta)};`,
   `export const SOLDIER2_GLB = '${b64}';`,
   '',

@@ -42,12 +42,12 @@ TEXDIR = os.path.join(SRC_DIR, 'textures')
 OUT_JS = os.path.join(ROOT, 'src', 'chars', 'soldier_asset.js')
 PREVIEW = os.path.join(HERE, 'preview')
 SHEET = os.path.join(ROOT, 'docs', 'sheet_soldier.png')
-CACHE = os.path.join(tempfile.gettempdir(), 'soldier_glb_cache')
+CACHE = os.environ.get('SOLDIER_CACHE', os.path.join(tempfile.gettempdir(), 'soldier_glb_cache'))
 os.makedirs(CACHE, exist_ok=True)
 LO_BLEND = os.path.join(CACHE, 'lo.blend')
 MAPS_NPZ = os.path.join(CACHE, 'maps.npz')
 
-TARGET_TRIS = 15500       # decimation target; UV / sharp-edge splits raise the vertex count, not the tris
+TARGET_TRIS = int(os.environ.get('SOLDIER_TRIS', 15500))       # decimation target; UV / sharp-edge splits raise the vertex count, not the tris
 TEX, TEX_B = 2048, 1024   # colour + normal, AO + ORM
 
 
