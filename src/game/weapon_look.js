@@ -3,14 +3,15 @@
 // edge-wear catchlights (Mali/Adreno safe), grazing metallic sheen, and coated holo lens.
 import * as THREE from 'three';
 
+// highp throughout: the relief frequencies (about 1000 per metre) and the hash product do not fit a 16-bit float.
 const NOISE_GLSL = /* glsl */`
-  float wHash(vec3 p) {
+  highp float wHash(highp vec3 p) {
     p = fract(p * 0.3183099 + 0.1);
     p *= 17.0;
     return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
   }
-  float wNoise(vec3 x) {
-    vec3 i = floor(x), f = fract(x);
+  highp float wNoise(highp vec3 x) {
+    highp vec3 i = floor(x), f = fract(x);
     f = f * f * (3.0 - 2.0 * f);
     return mix(
       mix(mix(wHash(i), wHash(i + vec3(1.0, 0.0, 0.0)), f.x),
@@ -23,12 +24,12 @@ const NOISE_GLSL = /* glsl */`
   // material of a vertex, told apart by its class (MAT_CLASSES in core/pbr.js)
   float wIs(vec2 rm, float rough) { return step(abs(rm.x - rough), 0.012) * step(rm.y, 0.05); }
   /** Surface relief, 0..1: brushed steel, blasted gunmetal, wood pores, checkering, leather, moulded polymer. */
-  float wRelief(vec3 p, vec2 rm) {
+  highp float wRelief(highp vec3 p, vec2 rm) {
     if (rm.y > 0.95) return wNoise(vec3(p.xy * 1500.0, p.z * 90.0));
     if (rm.y > 0.25) return wNoise(p * 1150.0);
     if (wIs(rm, 0.62) > 0.5) return wNoise(vec3(p.xy * 900.0, p.z * 38.0));
     if (wIs(rm, 0.68) > 0.5) {
-      vec2 d = abs(fract(vec2(p.y + p.z * 0.6, p.y - p.z * 0.6) * 330.0) - 0.5) * 2.0;
+      highp vec2 d = abs(fract(vec2(p.y + p.z * 0.6, p.y - p.z * 0.6) * 330.0) - 0.5) * 2.0;
       return 1.0 - max(d.x, d.y);
     }
     if (wIs(rm, 0.76) > 0.5) return wNoise(p * 420.0);
@@ -66,7 +67,7 @@ export function createWeaponMaterial() {
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec2 vRm;
-        varying vec3 vObj;
+        varying highp vec3 vObj;
         varying vec3 vObjN;
         varying vec3 vMvX;
         varying vec3 vMvY;
@@ -77,7 +78,8 @@ export function createWeaponMaterial() {
         float wGun = wIsMetal * step(vRm.y, 0.95);
         // fine relief fades out with distance instead of shimmering
         float wNear = 1.0 - smoothstep(0.7, 2.2, length(vViewPosition));
-        float wFine = mix(0.5, wRelief(vObj, vRm), wNear);
+        highp float wH0 = wNear > 0.001 ? wRelief(vObj, vRm) : 0.5;
+        float wFine = mix(0.5, wH0, wNear);
         float wCloud = wNoise(vObj * 26.0) * 0.6 + wNoise(vObj * 71.0) * 0.4;       // oil, dust and handling
         float wEdge = clamp(length(fwidth(vObjN)) * 2.2, 0.0, 1.0);
         if (wIs(vRm, 0.62) > 0.5) {
@@ -102,13 +104,12 @@ export function createWeaponMaterial() {
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
         metalnessFactor = clamp(metalnessFactor * vRm.y + wRub * 0.12, 0.0, 1.0);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        if (dot(vViewPosition, vViewPosition) < 2.6) {   // close-up only; skipped on distant soldiers
-          float eps = 0.0004;
-          float h0 = wRelief(vObj, vRm);
-          vec3 g = vec3(
-            wRelief(vObj + vec3(eps, 0.0, 0.0), vRm) - h0,
-            wRelief(vObj + vec3(0.0, eps, 0.0), vRm) - h0,
-            wRelief(vObj + vec3(0.0, 0.0, eps), vRm) - h0
+        if (wNear > 0.001) {   // close-up only; skipped on distant soldiers
+          highp float eps = 0.0004;
+          highp vec3 g = vec3(
+            wRelief(vObj + vec3(eps, 0.0, 0.0), vRm) - wH0,
+            wRelief(vObj + vec3(0.0, eps, 0.0), vRm) - wH0,
+            wRelief(vObj + vec3(0.0, 0.0, eps), vRm) - wH0
           );
           float amount = wIs(vRm, 0.68) > 0.5 ? -1.1 : (wIs(vRm, 0.62) > 0.5 ? -0.22 : mix(-0.20, -0.12, wIsMetal));
           normal = normalize(normal + (vMvX * g.x + vMvY * g.y + vMvZ * g.z) * amount * wNear);
@@ -123,7 +124,7 @@ export function createWeaponMaterial() {
         }
         #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'weapon-tactical-v3';
+  m.customProgramCacheKey = () => 'weapon-tactical-v4';
   return m;
 }
 

@@ -2,7 +2,7 @@
 // (tools/blender/build_lodge_props.py), rounded body panels, dual rear wheels, interior seats behind tinted glass,
 // baked PBR atlas (albedo / normal / ORM) with road grime, sun fade, rust and dirt streaks.
 // bus_clean = lightly weathered; bus_old = dusty, rusty, two flat tyres and a sag (its own atlas, same UV layout).
-// Cost: 4 draw calls per bus (body atlas, glass, two wheel housings), ~20k triangles each.
+// Cost: 7 draw calls per bus (body atlas, glass, five small wheel housing parts), ~20k triangles each.
 import { smoothPaint } from './paint.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -44,11 +44,10 @@ function addBusColliders(world, x, z, yaw, yBase) {
   }
 }
 
-/** Dark fillers for the rear wheel housings, bus-local metres (front = -Z): between the wheels, and over them. */
-const HOUSINGS = [
-  { size: [0.86, 0.6, 1.6], centre: [0, 0.62, 2.75] },
-  { size: [2.2, 0.42, 1.6], centre: [0, 1.06, 2.75] },
-];
+/** Rear wheel housings, bus-local metres (front = -Z): a dark box between the wheels, a half disc closing the inner end
+ * of each baked arch liner, and a plate over the top of the arch: the baked floor sticks out past the tyre there. */
+const HOUSING_BOX = { size: [0.84, 0.56, 1.6], centre: [0, 0.6, 2.75] };
+const LINER = { radius: 0.71, floor: 0.24, inner: 0.45, outer: 1.1, y: 0.52, z: 2.75 };
 
 /**
  * Builds the two school buses between the lodges.
@@ -71,7 +70,13 @@ export function buildSchoolBuses(groundAt, world) {
 
   const owned = [];
   // Closes the rear wheel housings: the baked arch liners have no inner side, so daylight showed through.
-  const housing = { geometry: new THREE.BoxGeometry(), material: new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.95 }) };
+  const floorAngle = Math.asin(LINER.floor / LINER.radius);     // the plate starts just under the floor
+  const housing = {
+    box: new THREE.BoxGeometry(...HOUSING_BOX.size),
+    cap: new THREE.CircleGeometry(LINER.radius, 16, 0, Math.PI),
+    plate: new THREE.ShapeGeometry(new THREE.Shape().absarc(0, 0, LINER.radius, floorAngle, Math.PI - floorAngle), 20),
+    material: new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.95, side: THREE.DoubleSide }),
+  };
   let disposed = false;
   loadLodgeProps().then((gltf) => {
     if (disposed) return;
@@ -118,11 +123,16 @@ export function buildSchoolBuses(groundAt, world) {
       src.rotation.order = 'YXZ';
       src.rotation.set(THREE.MathUtils.clamp(Math.atan2(fy - ry, 2 * L), -0.12, 0.12), yaw, 0);
       src.position.set(x, Math.max(fy, ry) * 0.5 + Math.min(fy, ry) * 0.5, z);
-      for (const { size, centre } of HOUSINGS) {
-        const filler = new THREE.Mesh(housing.geometry, housing.material);
-        filler.scale.set(...size);
-        filler.position.set(...centre);
-        src.add(filler);
+      const box = new THREE.Mesh(housing.box, housing.material);
+      box.position.set(...HOUSING_BOX.centre);
+      src.add(box);
+      for (const side of [-1, 1]) {
+        for (const [geometry, x] of [[housing.cap, LINER.inner], [housing.plate, LINER.outer]]) {
+          const plate = new THREE.Mesh(geometry, housing.material);
+          plate.rotation.y = Math.PI / 2;
+          plate.position.set(side * x, LINER.y, LINER.z);
+          src.add(plate);
+        }
       }
       group.add(src);
     });
@@ -132,7 +142,9 @@ export function buildSchoolBuses(groundAt, world) {
     group,
     dispose() {
       disposed = true;
-      housing.geometry.dispose();
+      housing.box.dispose();
+      housing.cap.dispose();
+      housing.plate.dispose();
       housing.material.dispose();
       const seen = new Set();
       for (const o of owned) {

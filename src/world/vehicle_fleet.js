@@ -47,7 +47,7 @@ function makeCar({ kind, x, y, z, yaw, tint, tint2, burnt }) {
   };
 }
 
-/** list: [{ kind, x, y, z, yaw, tint, tint2, burnt }]. Returns { group, update(camPos, drawScale, camera?), fillForStaticShadow(on, x, z, radius) }. */
+/** list: [{ kind, x, y, z, yaw, tint, tint2, burnt }]. Returns { group, update(camPos, drawScale, camera?), fillForStaticShadow(on, x, z, reach) }. */
 export function createFleet(list, material) {
   const group = new THREE.Group();
   group.name = 'vehicles';
@@ -106,11 +106,10 @@ export function createFleet(list, material) {
     });
   }
 
-  /** The far sun shadow is drawn once and kept: it needs every vehicle within its radius, not just the ones in view. */
-  function fillForStaticShadow(on, x = 0, z = 0, radius = Infinity) {
+  /** The far sun shadow is drawn once and kept: it needs every vehicle within its reach, not just the ones in view. */
+  function fillForStaticShadow(on, x = 0, z = 0, reach = Infinity) {
     if (on) {
-      const reach = radius * Math.SQRT2 + SHADOW_MARGIN;    // the shadow box is a square
-      fill((car) => (Math.hypot(car.x - x, car.z - z) < reach ? 2 : -1));
+      fill((car) => (Math.hypot(car.x - x, car.z - z) < reach + SHADOW_MARGIN ? 2 : -1));
       return;
     }
     const { camera, scale } = last;

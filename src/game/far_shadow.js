@@ -14,6 +14,8 @@ const RE_DIRECT_LINE = 'RE_Direct( directLight, geometryPosition, geometryNormal
 /** Width of the blend at the rim of a shadow box, in shadow-map UV. Shared with the fade in scene.js. */
 export const SHADOW_EDGE = '0.14';
 
+const MIN_SUN_HEIGHT = 0.2;     // sunDir.y below which the shadow box is not stretched any further
+
 export function patchShadowCascade() {
   const src = THREE.ShaderChunk.lights_fragment_begin;
   if (src.includes('_nearW')) return true;
@@ -62,7 +64,7 @@ export function createFarShadow(renderer, scene) {
   const centre = new THREE.Vector2(1e9, 1e9);
   let opts = null, size = 0, distance = 420;
 
-  /** o: { group, radius, follow (metres moved before a refresh, 0 = fixed at the origin), prepare?(on, x, z, radius) } or null */
+  /** o: { group, radius, follow (metres moved before a refresh, 0 = fixed at the origin), prepare?(on, x, z, reach) } or null */
   function setMap(o) { opts = o; centre.set(1e9, 1e9); apply(); }
   /** How far back the sun camera stands: far enough that the tallest roofs stay in front of its near plane. */
   function setDistance(d) { if (d === distance) return; distance = d; centre.set(1e9, 1e9); apply(); }
@@ -94,7 +96,9 @@ export function createFarShadow(renderer, scene) {
     const hidden = scene.children.filter((c) => c !== opts.group && !c.isLight && c.visible);
     const sunAuto = sun.shadow.autoUpdate, sunNeeds = sun.shadow.needsUpdate, prev = renderer.getRenderTarget();
     for (const c of hidden) c.visible = false;
-    if (opts.prepare) opts.prepare(true, x, z, opts.radius);
+    // a low sun stretches the square shadow box along the ground: this is the distance to its far corner
+    const reach = Math.hypot(opts.radius, opts.radius / Math.max(sunDir.y, MIN_SUN_HEIGHT));
+    if (opts.prepare) opts.prepare(true, x, z, reach);
     sun.shadow.autoUpdate = false; sun.shadow.needsUpdate = false;
     light.shadow.needsUpdate = true;
     probe.position.set(x, 900, z); probe.lookAt(x, 2000, z); probe.updateMatrixWorld();
