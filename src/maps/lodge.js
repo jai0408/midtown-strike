@@ -292,10 +292,10 @@ export async function buildLodge(onProgress = () => {}) {
     group, world, nav,
     ctx: { emitters: [], stations: [], buildings: [], parks: [] },
     setInterior,
-    update(dt, camPos, drawScale = 1, camera) {
+    update(dt, camPos, drawScale = 1) {
       const d = Math.hypot(camPos.x, camPos.z);
       if (!lit && d < 30) setInterior(true); else if (lit && d > 36) setInterior(false);
-      foliage.update(dt, camPos, drawScale, camera);
+      foliage.update(dt, camPos, drawScale);   // no camera: trees behind the player still cast shadows
       water.update(dt);
       pond.update(dt);
       phoenix.update(dt);

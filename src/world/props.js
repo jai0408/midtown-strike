@@ -2,7 +2,6 @@
 // geometry into the chunked builders and registers colliders.
 import { C, mulC } from './geo.js';
 import { CURB, groundAt } from './layout.js';
-import { decodeVehicle } from './vehicle_material.js';
 import { treeMesh, shrubMesh, emit, TREE_KINDS, hash2 as hashK } from './plants.js';
 import { VEHICLE_ASSETS } from './vehicles_asset.js';
 import { AD_LAND } from './textures.js';
@@ -48,23 +47,11 @@ function glowQuad(E, q, col) {
   E.quad(q[0], q[1], q[2], q[3], col);
   E.quad(q[3], q[2], q[1], q[0], col);
 }
-function drawVehicle(G, E, kind, tint, tint2, lightsOn, big) {
-  const wreck = kind === 'wreck';
-  const a = VEHICLE_ASSETS[wreck ? 'sedan' : kind];
-  const m = decodeVehicle(a.mesh, a.meta);
-  // UV-mapped 'veh' family: colour = paint tint (white for fixed parts), rm = (baked ao, burnt)
-  // A burnt-out wreck is flagged in rm.y: the material turns everything dark, rough and dull.
-  G._reserve(m.nv, m.ni);
-  const base = G.nv, r0 = G.rough, m0 = G.metal;
-  const t1 = tint || VWHITE, t2 = tint2 || tint || VWHITE;
-  for (let i = 0; i < m.nv; i++) {
-    const k = i * 3, mk = m.mask[i];
-    G.rough = m.ao[i]; G.metal = wreck ? 1 : 0;
-    G.vert(m.pos[k], m.pos[k + 1], m.pos[k + 2], m.nor[k], m.nor[k + 1], m.nor[k + 2], m.uv[i * 2], m.uv[i * 2 + 1],
-      wreck ? WRECK_K : mk === 1 ? t1 : mk === 2 ? t2 : VWHITE);
-  }
-  G.rough = r0; G.metal = m0;
-  for (let i = 0; i < m.ni; i++) G.idx[G.ni++] = base + m.idx[i];
+function drawVehicle(ctx, E, kind, at, tint, tint2, lightsOn, big) {
+  const wreck = kind === 'wreck', model = wreck ? 'sedan' : kind;
+  const a = VEHICLE_ASSETS[model];
+  // A burnt-out wreck keeps the sedan's shape: the material turns everything dark, rough and dull.
+  ctx.fleet.push({ kind: model, ...at, tint: tint || VWHITE, tint2: tint2 || tint || VWHITE, burnt: wreck });
   if (wreck) return;
   const tk = lightsOn ? 1 : big ? 0.35 : 0.3;
   if (lightsOn) for (const q of a.lights.head) glowQuad(E, q, HEAD);
@@ -79,7 +66,7 @@ function drawVehicle(G, E, kind, tint, tint2, lightsOn, big) {
 
 export function vehicle(ctx, kind, x, z, yaw, rng, lightsOn = false) {
   const y = groundAt(x, z);
-  const G = ctx.B('veh', x, z).setXform(x, y, z, yaw);
+  const at = { x, y, z, yaw };
   const E = ctx.B('glow', x, z).setXform(x, y, z, yaw);
   let L = 4.6, W = 1.84, H = 1.45, col = rng.pick(CAR_COLORS);
   let hood = 0.86, roofF = 0.9, roofB = -1.25;
@@ -99,16 +86,16 @@ export function vehicle(ctx, kind, x, z, yaw, rng, lightsOn = false) {
     // (the order of the rng calls is part of the city seed: keep it)
     const body = isBus ? BUS_W : kind === 'truck' ? TRUCK_W : rng.pick(CAR_COLORS);
     const cab = kind === 'truck' ? rng.pick(CAR_COLORS) : body;
-    drawVehicle(G, E, kind, body, cab, lightsOn, true);
-    G.resetXform(); E.resetXform();
+    drawVehicle(ctx, E, kind, at, body, cab, lightsOn, true);
+    E.resetXform();
     addYawBox(ctx, x, z, yaw, l2, w2, y, y + H);
     ctx.vehicles.push({ x, z, yaw, hl: l2, hw: w2 });
     return;
   }
 
-  drawVehicle(G, E, kind, col, col, lightsOn, false);
+  drawVehicle(ctx, E, kind, at, col, col, lightsOn, false);
   if (kind === 'police') ctx.glow(x, y + H + 0.3, z, rng.chance(0.5) ? '#ff3344' : '#3b7bff', 3);
-  G.resetXform(); E.resetXform();
+  E.resetXform();
   if (lightsOn) {
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
     ctx.pool(x + fx * (hl + 4), z + fz * (hl + 4), 5, '#ffe9b0', 0.5);

@@ -10,20 +10,23 @@ import {
 import { Geo, C, mulC } from './geo.js';
 import { pbrMaterial } from '../core/pbr.js';
 import { vehicleMaterial } from './vehicle_material.js';
+import { createFleet } from './vehicle_fleet.js';
 import * as T from './textures.js';
 import { waterTower } from './props.js';
 import { specialBlock, buildLandmarks, populateStreets } from './landmarks.js';
 import { buildCityLightMap, applyCityLighting } from './city_lighting.js';
+import { dressShopWall, dressWindows } from './storefront.js';
 import { applyFacadeParallax, applyShopParallax } from './facade_shader.js';
 import { applyRoadSurface, applyMarkingsWear, applyMidtownHaze } from './road_shader.js';
 import { buildNav } from './nav.js';
 
 const CHUNKS = 5;
 export const SHOP_H = 4.6;
+const WINDOW_TRIM_H = 22;   // modelled sills and lintels up to this height above the shops
 
 // which vertex attributes each material family needs
 const LAYOUT = {
-  walk: { uv: true }, flat: { rm: true }, veh: { uv: true, rm: true }, glow: { normal: false }, marks: { uv: true, color: false },
+  walk: { uv: true }, flat: { rm: true }, glow: { normal: false }, marks: { uv: true, color: false },
   crate: { uv: true }, container: { uv: true },
   shop: { uv: true, color: false }, ads: { uv: true, normal: false, color: false },
   adsA: { uv: true, normal: false, color: false }, adsB: { uv: true, normal: false, color: false },
@@ -34,10 +37,10 @@ const LAYOUT = {
 for (let i = 0; i < T.FACADES.length; i++) LAYOUT['facade' + i] = { uv: true };
 
 // draw distance per family (metres); Infinity = fog decides
-const RANGE = { flat: 520, veh: 300, glow: 700, marks: 380, shop: 560, signs: 160, pool: 420, foliage: 280, bark: 280 };
-// Cars and trees are small and numerous: finer chunks so the draw distance
+const RANGE = { flat: 520, glow: 700, marks: 380, shop: 560, signs: 160, pool: 420, foliage: 280, bark: 280 };
+// Trees are small and numerous: finer chunks so the draw distance
 // above can actually drop the far ones (the default grid's chunks are ~360 m wide).
-const FINE_GRID = { veh: 12, foliage: 12, bark: 12 };
+const FINE_GRID = { foliage: 12, bark: 12 };
 
 // World-space low-frequency variation that breaks up texture tiling on the
 // big ground surfaces: tonal drift, plus damp patches that turn glossy.
@@ -212,7 +215,6 @@ const TINTS = [
 const ROOF = C('#26282c'), ROOF2 = C('#33363b'); // tar / gravel roofs
 // cornice / trim colour per facade style: glass, slab, stone, brick, loft, deco
 const STYLE_CORNICE = ['#2f3238', '#8e8c88', '#a59d8c', '#9b8f7d', '#7b6858', '#b3a98f'].map((h) => C(h));
-const AWNING = ['#1f4a3a', '#6a1f26', '#1d2f55', '#3a3a3d', '#7a5a22', '#20262c'].map((h) => C(h));
 const hash2 = (x, z, k = 0) => { const v = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
 
 export function buildCity({ onProgress } = {}) {
@@ -243,7 +245,8 @@ export function buildCity({ onProgress } = {}) {
     world, rng, B, M,
     signCells: M.signCells,
     buildings: [],   // footprints for minimap / billboards
-    vehicles: [],
+    vehicles: [],    // footprints
+    fleet: [],       // what vehicle_fleet.js draws
     stations: [],
     parks: [],       // rects drawn green on the minimap
     plazas: [],
@@ -449,7 +452,7 @@ export function buildCity({ onProgress } = {}) {
     applyFacadeParallax(M['facade' + i], T.FACADES[i], i);
     applyMidtownHaze(M['facade' + i], { strength: 1.0, neonPreserve: 0.72, key: 'fac' + i });
   }
-  applyShopParallax(M.shop, lightMap, T.SHOP_COLS, T.SHOP_ROWS);
+  applyShopParallax(M.shop, lightMap, T.SHOP_COLS, T.SHOP_ROWS, T.shopInteriorTexture());
   // Height-stratified blue-hour depth haze on Midtown towers & storefronts (scene.fog handles flat/veh)
   applyMidtownHaze(M.shop, { strength: 1.0, neonPreserve: 0.68, key: 'shop' });
   for (const [mk, m] of [['ads', M.ads], ['adsA', M.adsA], ['adsB', M.adsB], ['ticker', M.ticker]]) {
@@ -466,7 +469,6 @@ export function buildCity({ onProgress } = {}) {
     const mesh = new THREE.Mesh(b.build(), M[b.mat]);
     mesh.receiveShadow = b.mat === 'flat' || b.mat === 'crate' || b.mat === 'container' || b.mat === 'walk' || b.mat === 'marks' || b.mat === 'foliage' || b.mat === 'bark' || b.mat === 'grass' || b.mat === 'soil' || b.mat.startsWith('facade');
     mesh.castShadow = b.mat === 'flat' || b.mat === 'crate' || b.mat === 'container' || b.mat.startsWith('facade');
-    if (b.mat === 'veh') { mesh.receiveShadow = true; mesh.castShadow = false; mesh.userData.shadowHigh = true; }
     if (b.mat === 'foliage' || b.mat === 'bark') mesh.userData.shadowHigh = true; // main.js shadowCasters(): High/Ultra only
     mesh.matrixAutoUpdate = false;
     mesh.name = key;
@@ -490,13 +492,17 @@ export function buildCity({ onProgress } = {}) {
     chunks.push(pts);
   }
   builders.clear();
+  const fleet = createFleet(ctx.fleet, M.veh);
+  group.add(fleet.group);
+  tris += fleet.tris;
 
   const nav = buildNav(world);
   if (onProgress) onProgress(0.95);
 
   // animated billboards
   let tA = 0, tB = 0, fA = 0, fB = 5;
-  const update = (dt, camPos, drawScale = 1) => {
+  const update = (dt, camPos, drawScale = 1, camera = null) => {
+    fleet.update(camPos, drawScale, camera);
     tA += dt; tB += dt;
     if (tA > 2.6) { tA = 0; fA = (fA + 1) % 16; M.adsA.map.offset.set((fA % 4) / 4, Math.floor(fA / 4) / 4); }
     if (tB > 1.7) { tB = 0; fB = (fB + 3) % 16; M.adsB.map.offset.set((fB % 4) / 4, Math.floor(fB / 4) / 4); }
@@ -510,7 +516,7 @@ export function buildCity({ onProgress } = {}) {
     }
   };
 
-  return { group, world, nav, ctx, materials: M, update, stats: { tris: Math.round(tris), colliders: world.count, meshes: chunks.length } };
+  return { group, world, nav, ctx, materials: M, update, fleet, stats: { tris: Math.round(tris), colliders: world.count, meshes: chunks.length } };
 }
 
 // ---------------------------------------------------------------------------
@@ -547,6 +553,7 @@ export function addBuilding(ctx, b) {
   const hh = (k) => hash2(cx, cz, k);
   const coreZone = Math.abs(cx) < 140 && Math.abs(cz) < 225;
   const R = B('flat', cx, cz, 3);
+  const shopWalls = new Map();   // wall bit -> shop per bay
   tiers.forEach((t, ti) => {
     const [x0, z0, x1, z1, y0, y1] = t;
     const altTier = coreZone && b.h > 75 && ti >= 1 && !b.simple && !b.tiers && hh(105) < 0.55;
@@ -561,16 +568,22 @@ export function addBuilding(ctx, b) {
       if (ti === 0 && b.shops & bit) {
         yLow = y0 + SHOP_H;
         const S = B('shop', cx, cz);
-        const n = Math.max(1, Math.round(len / 8));
+        const n = Math.max(1, Math.round(len / 8)), cells = [];
+        shopWalls.set(bit, cells);
         for (let k = 0; k < n; k++) {
           const t0 = k / n, t1 = (k + 1) / n;
           const cell = rng.int(0, T.SHOP_COLS * T.SHOP_ROWS - 1);
+          cells.push(cell);
           const cu = (cell % T.SHOP_COLS) / T.SHOP_COLS, cv = 1 - (Math.floor(cell / T.SHOP_COLS) + 1) / T.SHOP_ROWS;
           S.wall(ax + (bx - ax) * t0, az + (bz - az) * t0, ax + (bx - ax) * t1, az + (bz - az) * t1, y0, yLow,
             null, [cu + 0.002, cv + 0.004, cu + 1 / T.SHOP_COLS - 0.002, cv + 1 / T.SHOP_ROWS - 0.004]);
         }
       }
       const u1 = run + len / tDef.tileW;
+      if (coreZone && ti === 0 && !b.simple && b.style >= 2) {
+        dressWindows(R, [ax, az, bx, bz], tDef, { u0: run }, yLow + 0.8, Math.min(y1 - 1, yLow + WINDOW_TRIM_H), STYLE_CORNICE[b.style]);
+        R.setRM(0.85, 0);
+      }
       tG.wall(ax, az, bx, bz, yLow, y1, tint, [run, yLow / tDef.tileH + vOff, u1, y1 / tDef.tileH + vOff]);
       run = u1;
     }
@@ -648,18 +661,11 @@ export function addBuilding(ctx, b) {
         const [ca, cz0, cb, cz1] = rect(0.32, 0, 1);
         R.box(ca, t0[4] + SHOP_H + 7.1, cz0, cb, t0[4] + SHOP_H + 7.45, cz1, STYLE_CORNICE[2], out | 16 | 32, light);
       }
-      const n = Math.max(1, Math.round(len / 8));
-      // Projecting vertical pilasters dividing street-level shop bays in the central arena (3 visible faces only)
       if (b.nearTS || (Math.abs(cx) < 260 && Math.abs(cz) < 320)) {
-        const pilCol = mulC(STYLE_CORNICE[b.style], 0.65);
-        const pilFaces = out | (out <= 2 ? 12 : 3);
-        R.setRM(0.75, 0.25);
-        for (let k = 1; k < n; k++) {
-          const u = k / n;
-          const hw = Math.min(0.15 / Math.max(len, 1), 0.03);
-          const [pa, pz0, pb, pz1] = rect(0.22, Math.max(0, u - hw), Math.min(1, u + hw));
-          R.box(pa, t0[4], pz0, pb, t0[4] + SHOP_H - 0.04, pz1, pilCol, pilFaces, mulC(pilCol, 1.25));
-        }
+        dressShopWall(ctx, [ax, az, bx, bz], shopWalls.get(bit), {
+          x: cx, z: cz, y0: t0[4], height: SHOP_H, pierColor: mulC(STYLE_CORNICE[b.style], 0.65),
+          awning: (k) => (hash2(cx + k * 3.1, cz + bit, 11) > 0.26 ? -1 : Math.floor(hash2(cx + k, cz, 12) * 6)),
+        });
       }
       // Selective wrought-iron fire escapes on side-street pre-war brick & loft buildings
       if (!fireEscapeDone && coreZone && (b.style === 3 || b.style === 4) && b.h >= 16 && b.h < 58 && !b.nearTS
@@ -679,13 +685,6 @@ export function addBuilding(ctx, b) {
             R.box(sa, fy + 0.06, sz0, sb, fy + 3.5, sz1, feCol, out | 1 | 2);
           }
         }
-      }
-      for (let k = 0; k < n; k++) {
-        if (hash2(cx + k * 3.1, cz + bit, 11) > 0.26) continue;
-        const [aa, az0, ab, az1] = rect(1.7, (k + 0.06) / n, (k + 0.94) / n);
-        const ac = AWNING[Math.floor(hash2(cx + k, cz, 12) * AWNING.length)];
-        R.setRM(0.95, 0);
-        R.box(aa, t0[4] + 3.15, az0, ab, t0[4] + 3.3, az1, ac, 31 & ~out, mulC(ac, 1.2));
       }
     }
     // rooftop plant

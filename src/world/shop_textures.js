@@ -2,24 +2,33 @@
 import { RNG } from '../core/util.js';
 import { STREETS, AVENUES } from './layout.js';
 import { makeCanvas, toTexture, normalCanvas } from './textures.js';
+import { drawShopInterior, shopInteriorCanvas } from './shop_interiors.js';
 
 const rgbRM = (r, m) => `rgb(0,${Math.round(r * 255)},${Math.round(m * 255)})`;
 const gray = (v) => `rgb(${v | 0},${v | 0},${v | 0})`;
 
 export const SHOP_COLS = 4, SHOP_ROWS = 3;
+export const SHOP_SHUTTERED = new Set([3, 9]);
+/** Centre of each shop's door, as a fraction of the bay width. */
+export const SHOP_DOORS = [0.22, 0.5, 0.76, 0.5, 0.22, 0.76, 0.5, 0.22, 0.5, 0.5, 0.5, 0.5];
+/** Where the painted parts sit in a bay, as fractions of its height from the top (storefront.js models them). */
+export const SHOP_LAYOUT = { sign: [6 / 170.67, 40 / 170.67], glass: [46 / 170.67, 156.67 / 170.67], transom: 74.3 / 170.67 };
 const SHOP_NAMES = ['MERCER DELI', "JOE'S SLICE", 'MIDTOWN BOOKS', 'APOTHECARY', 'ROAST & CO.', 'SOUND LAB', 'BAGEL HOUSE', 'NEWSSTAND', 'BROADWAY DINER', 'METRO BANK', 'HOTEL ASTOR', 'BOX OFFICE'];
 const SHOP_HUES = [14, 24, 338, 158, 28, 205, 36, 252, 352, 214, 42, 4];
+
+/** Atlas of painted interiors sampled by applyShopParallax (High/Ultra). */
+export const shopInteriorTexture = () => toTexture(shopInteriorCanvas(SHOP_COLS, SHOP_ROWS), { repeat: false });
 
 export function shopTexture() {
   return shopTextures().map;
 }
 
-/** Street-level storefronts: full PBR set { map, normalMap, orm, emissive } with deep recessed glass, steel mullions & selective warm/cool interior pools. */
+/** Street-level storefronts: full PBR set { map, normalMap, orm, emissive } with steel mullions and a painted interior behind the glass. */
 export function shopTextures() {
   const rng = new RNG(31);
   const W = 1024, H = 512, SW = 512, SH = 256, cw = W / SHOP_COLS, ch = H / SHOP_ROWS;
   const mk = (w, h, k) => { const c = makeCanvas(w, h), g = c.getContext('2d'); g.scale(k, k); return [c, g]; };
-  const [c, g] = mk(W, H, 1), [hc, gh] = mk(SW, SH, 0.5), [oc, go] = mk(SW, SH, 0.5), [ec, ge] = mk(SW, SH, 0.5);
+  const [c, g] = mk(W * 2, H * 2, 2), [hc, gh] = mk(SW, SH, 0.5), [oc, go] = mk(SW, SH, 0.5), [ec, ge] = mk(SW, SH, 0.5);
   const fill = (cv, col, x, y, w, h, al = 1) => { cv.globalAlpha = al; cv.fillStyle = col; cv.fillRect(x, y, w, h); cv.globalAlpha = 1; };
 
   fill(g, '#0d0f13', 0, 0, W, H);
@@ -30,7 +39,7 @@ export function shopTextures() {
   for (let i = 0; i < SHOP_COLS * SHOP_ROWS; i++) {
     const x = (i % SHOP_COLS) * cw, y = Math.floor(i / SHOP_COLS) * ch;
     const hue = SHOP_HUES[i];
-    const shuttered = i === 3 || i === 9;
+    const shuttered = SHOP_SHUTTERED.has(i);
     fill(g, '#14161b', x, y, cw, ch);
     fill(gh, gray(192), x, y, cw, ch);
     fill(go, rgbRM(0.44, 0.62), x, y, cw, ch);
@@ -65,44 +74,11 @@ export function shopTextures() {
       fill(g, '#1b1d22', x + 8, gy + ghPx - 8, cw - 16, 8);
       fill(gh, gray(192), x + 8, gy + ghPx - 8, cw - 16, 8);
     } else {
-      const warm = rng.chance(0.7);
-      const baseGrad = g.createLinearGradient(0, gy, 0, gy + ghPx);
-      baseGrad.addColorStop(0, warm ? '#2c1f16' : '#182430');
-      baseGrad.addColorStop(0.55, '#121419');
-      baseGrad.addColorStop(1, '#08090c');
-      fill(g, baseGrad, x + 8, gy, cw - 16, ghPx);
-
       fill(gh, gray(56), x + 8, gy, cw - 16, ghPx);
       fill(go, rgbRM(0.08, 0.85), x + 8, gy, cw - 16, ghPx);
-
-      for (let p = 0; p < 2; p++) {
-        const px = x + cw * (0.3 + p * 0.4 + (rng.next() - 0.5) * 0.08);
-        const py = gy + ghPx * 0.22;
-        const rad = cw * 0.34;
-        const rg = g.createRadialGradient(px, py, 2, px, py, rad);
-        rg.addColorStop(0, warm ? 'rgba(255,212,148,0.75)' : 'rgba(196,228,255,0.68)');
-        rg.addColorStop(0.45, warm ? 'rgba(180,108,42,0.28)' : 'rgba(90,145,195,0.24)');
-        rg.addColorStop(1, 'rgba(0,0,0,0)');
-        fill(g, rg, x + 8, gy, cw - 16, ghPx);
-
-        const reg = ge.createRadialGradient(px, py, 2, px, py, rad * 0.9);
-        reg.addColorStop(0, warm ? 'rgba(255,204,132,0.72)' : 'rgba(176,216,255,0.62)');
-        reg.addColorStop(0.5, warm ? 'rgba(140,78,28,0.22)' : 'rgba(65,112,160,0.18)');
-        reg.addColorStop(1, 'rgba(0,0,0,0)');
-        fill(ge, reg, x + 8, gy, cw - 16, ghPx);
-      }
-
-      g.fillStyle = 'rgba(7,8,11,0.72)';
-      ge.fillStyle = 'rgba(0,0,0,0.72)';
-      for (let k = 0; k < 8; k++) {
-        const w = 10 + rng.next() * 24, h = 14 + rng.next() * 44;
-        const rx = x + 12 + rng.next() * (cw - 36 - w);
-        g.fillRect(rx, gy + ghPx - h, w, h);
-        ge.fillRect(rx, gy + ghPx - h, w, h);
-      }
-      fill(g, 'rgba(12,14,18,0.55)', x + 8, gy + ghPx * 0.36, cw - 16, 3);
-
-      const doorX = x + cw * rng.pick([0.22, 0.5, 0.76]);
+      drawShopInterior(g, i, SHOP_COLS, SHOP_ROWS, x + 8, gy, cw - 16, ghPx);
+      drawShopInterior(ge, i, SHOP_COLS, SHOP_ROWS, x + 8, gy, cw - 16, ghPx);
+      const doorX = x + cw * SHOP_DOORS[i];
       const mullion = (mx, my, mw, mh) => {
         fill(g, '#16191f', mx, my, mw, mh);
         fill(gh, gray(208), mx, my, mw, mh);
@@ -113,8 +89,6 @@ export function shopTextures() {
       mullion(doorX - 18, gy, 4, ghPx);
       mullion(doorX + 14, gy, 4, ghPx);
       mullion(x + cw / 2 - 1.5, gy, 3, ghPx * 0.24);
-      fill(g, 'rgba(0,0,0,0.42)', doorX - 14, gy + 4, 28, ghPx - 4);
-      fill(ge, '#000', doorX - 14, gy + 4, 28, ghPx - 4, 0.55);
       fill(g, '#b8bec6', doorX + 8, gy + ghPx * 0.54, 3, 12);
       fill(gh, gray(225), doorX + 8, gy + ghPx * 0.54, 3, 12);
     }
@@ -136,10 +110,9 @@ export function shopTextures() {
   for (let i = 0; i < SHOP_COLS * SHOP_ROWS; i++) {
     const x = (i % SHOP_COLS) * cw, y = Math.floor(i / SHOP_COLS) * ch;
     const gy = y + 46, ghPx = ch - 60;
-    if (i !== 3 && i !== 9) {
-      fill(g, 'rgba(14,18,26,0.38)', x + 8, gy, cw - 16, ghPx);
+    if (!SHOP_SHUTTERED.has(i)) {
       const dk = g.createLinearGradient(0, gy, 0, gy + ghPx);
-      dk.addColorStop(0, 'rgba(6,8,14,0.34)'); dk.addColorStop(0.48, 'rgba(6,8,14,0)'); dk.addColorStop(1, 'rgba(4,5,9,0.52)');
+      dk.addColorStop(0, 'rgba(6,8,14,0.2)'); dk.addColorStop(0.48, 'rgba(6,8,14,0)'); dk.addColorStop(1, 'rgba(4,5,9,0.3)');
       fill(g, dk, x + 8, gy, cw - 16, ghPx);
       fill(g, 'rgba(0,0,0,0.55)', x + 8, gy + ghPx - 8, cw - 16, 8);
     }

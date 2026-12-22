@@ -6,6 +6,8 @@ import { MED_WET_SPEC } from '../world/road_shader.js';
 import { HALF, AVENUES, STREETS, broadwayX, districtName, crossStreet, groundAt } from '../world/layout.js';
 import { makeCanvas } from '../world/textures.js';
 
+const POOL_HDR = [5.5, 5.2, 4.9], POOL_LOW = [0.34, 0.31, 0.28];   // lamp pool strength
+
 /** Whole-map image (2.5 m per pixel), north up. */
 function drawMinimap(city) {
   const S = 2.5, N = Math.round((HALF * 2) / S);
@@ -61,6 +63,8 @@ export async function buildMidtown(onProgress) {
     const all = name === 'high' || name === 'ultra';
     FACADE_PARALLAX_DIST.value = all ? 190.0 : 0.0;
     SHOP_PARALLAX_DIST.value = all ? 160.0 : 0.0;
+    // Low blends in 8-bit display space, where a pool can at most double what is under it
+    city.materials.pool.color.setRGB(...(name === 'low' ? POOL_LOW : POOL_HDR));
     MED_WET_SPEC.value = all ? 0.20 : 1.0;
     city.group.traverse((m) => {
       if (!m.isMesh) return;
@@ -88,7 +92,7 @@ export async function buildMidtown(onProgress) {
     subName: crossStreet,
     minimap,
     atmosphere: { preset: 'midtown' },
-    staticShadow: { radius: 190, follow: 40 },
+    staticShadow: { radius: 190, follow: 40, prepare: city.fleet.fillForStaticShadow },
     photoLim: HALF + 60,
     photoMaxY: 600,
     // menu background: slow flight around the bowtie

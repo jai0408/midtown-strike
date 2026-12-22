@@ -82,6 +82,46 @@ const SAFE_ROOM_GLSL = `
   }
 `;
 
+// A shop seen through its window: a box 7.4 x 2.95 x 4.4 m whose back wall and window display come from the atlas of
+// shop_interiors.js (back walls in the top half, displays with alpha in the bottom half).
+const SHOP_ROOM_GLSL = `
+  uniform sampler2D uShopRooms;
+  vec4 shopCell(vec2 p, vec2 cell, float shift, vec2 dx, vec2 dy) {
+    vec2 grid = vec2(uShopGrid.x, uShopGrid.y * 2.0);
+    vec2 q = clamp(p, vec2(0.006, 0.012), vec2(0.994, 0.988));
+    return textureGrad(uShopRooms, vec2(cell.x + q.x, cell.y + shift + q.y) / grid, dx / grid, dy / grid);
+  }
+  // p: position in the window 0..1, d: ray (right, up, into the shop). Returns linear radiance.
+  vec3 traceShop(vec2 p, vec3 d, vec2 cell, vec2 dx, vec2 dy) {
+    vec3 room = vec3(7.4, 2.95, 4.4);
+    vec3 o = vec3(p * room.xy, 0.0);
+    float tx = abs(d.x) > 0.001 ? ((d.x > 0.0 ? room.x : 0.0) - o.x) / d.x : 99.0;
+    float ty = abs(d.y) > 0.001 ? ((d.y > 0.0 ? room.y : 0.0) - o.y) / d.y : 99.0;
+    float tz = room.z / d.z;
+    float t = min(min(tx, ty), tz);
+    vec3 h = clamp((o + d * t) / room, 0.0, 1.0);
+    vec3 col;
+    if (tz <= tx && tz <= ty) {
+      col = shopCell(h.xy, cell, uShopGrid.y, dx, dy).rgb;
+    } else if (tx <= ty) {
+      col = shopCell(vec2(h.z * 0.5 + (d.x > 0.0 ? 0.5 : 0.0), h.y), cell, uShopGrid.y, dx, dy).rgb * (0.4 + 0.35 * h.z);
+    } else if (d.y > 0.0) {
+      vec2 lamp = abs(fract(vec2(h.x * 5.0, h.z * 3.0)) - 0.5);
+      col = vec3(0.09, 0.08, 0.07) + vec3(1.5, 1.25, 0.9) * (1.0 - smoothstep(0.10, 0.16, max(lamp.x, lamp.y)));
+    } else {
+      vec2 tile = step(0.5, fract(vec2(h.x * 7.4, h.z * 4.4)));
+      vec3 wall = shopCell(vec2(h.x, 0.25), cell, uShopGrid.y, dx * 4.0, dy * 4.0).rgb;   // polished floor mirrors the back wall
+      col = vec3(0.10, 0.085, 0.07) * (0.75 + 0.35 * abs(tile.x - tile.y)) + wall * 0.22 * h.z;
+    }
+    vec2 s = (o.xy + d.xy * (0.8 / d.z)) / room.xy;
+    if (s.x > 0.0 && s.x < 1.0 && s.y > 0.0 && s.y < 1.0) {
+      vec4 item = shopCell(s, cell, 0.0, dx, dy);
+      col = mix(col, item.rgb * 0.8, item.a);
+    }
+    return col * 0.95;
+  }
+`;
+
 // Shared uniforms controlling interior-parallax cutoff distances per quality preset
 // (High/Ultra = 190/160 m, Medium = 0/55 m so phones keep deep storefronts cheaply, Low = 0 m).
 export const FACADE_PARALLAX_DIST = { value: 190.0 };
@@ -176,13 +216,14 @@ export function applyFacadeParallax(mat, def, idx) {
  * Patches the street-level storefront MeshStandardMaterial with deep shop-window
  * parallax interiors, Fresnel plate-glass reflections, and base contact darkening.
  */
-export function applyShopParallax(mat, lightMap, cols, rows) {
+export function applyShopParallax(mat, lightMap, cols, rows, interiors) {
   const prevCompile = mat.onBeforeCompile;
   const prevKey = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
   mat.onBeforeCompile = (s, renderer) => {
     if (prevCompile) prevCompile(s, renderer);
     s.uniforms.uShopGrid = { value: new THREE.Vector2(cols, rows) };
     s.uniforms.uPxMaxD = SHOP_PARALLAX_DIST;
+    s.uniforms.uShopRooms = { value: interiors };
     if (lightMap) {
       s.uniforms.uCityLight = { value: lightMap.texture };
       s.uniforms.uCityRect = { value: lightMap.rect };
@@ -198,7 +239,7 @@ export function applyShopParallax(mat, lightMap, cols, rows) {
         uniform vec2 uShopGrid;
         uniform float uPxMaxD;
         ${lightMap ? 'uniform sampler2D uCityLight;\nuniform vec4 uCityRect;' : ''}
-        ${SAFE_ROOM_GLSL}`)
+        ${SHOP_ROOM_GLSL}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         {
           // Subtle sidewalk contact darkening at bottom plinth of every storefront
@@ -226,17 +267,17 @@ export function applyShopParallax(mat, lightMap, cols, rows) {
                 vec2 gUv = vMapUv * uShopGrid;
                 vec2 cellP = fract(gUv);
                 vec2 winP = clamp(vec2((cellP.x - 0.04) / 0.92, (cellP.y - 0.08) / 0.68), 0.0, 1.0);
-                vec2 shopId = floor(vWp.xz * 0.14) + floor(gUv) * 7.0;
-                vec3 rayLocal = vec3(dot(vDir, tanU), vDir.y, dot(vDir, -wn));
-                vec3 shopRoom = traceInteriorRoom(winP, rayLocal, shopId, 1.05, 0.72, 1.05);
+                vec3 rayLocal = vec3(dot(vDir, tanU), vDir.y, max(dot(vDir, -wn), 0.08));
+                vec3 shopRoom = traceShop(winP, rayLocal, floor(gUv), dFdx(gUv), dFdy(gUv));
                 vec3 neonRefl = vec3(0.16, 0.22, 0.34);
                 ${lightMap ? `{
                   vec2 clUv = (vWp.xz - uCityRect.xy) * uCityRect.zw;
                   vec2 clIn = smoothstep(vec2(0.0), vec2(0.06), clUv) * smoothstep(vec2(0.0), vec2(0.06), 1.0 - clUv);
                   neonRefl += texture2D(uCityLight, clamp(clUv, 0.002, 0.998)).rgb * 1.4 * clIn.x * clIn.y;
                 }` : ''}
-                vec3 interior = shopRoom * (0.45 + 0.85 * dot(diffuseColor.rgb, vec3(0.35, 0.45, 0.20)));
-                totalEmissiveRadiance = mix(totalEmissiveRadiance, interior * (1.0 - fres * 0.55) + neonRefl * fres * 0.65, isGlass * distFade * 0.88);
+                float seeThrough = isGlass * distFade;
+                diffuseColor.rgb *= 1.0 - 0.9 * seeThrough;   // the pane itself is clear: only reflections and the room
+                totalEmissiveRadiance = mix(totalEmissiveRadiance, shopRoom * (1.0 - fres * 0.6) + neonRefl * fres * 0.65, seeThrough);
               }
             } else {
               // Fast phone Medium glass sheen: subtle sky/neon reflection without raycasting

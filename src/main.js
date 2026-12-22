@@ -142,7 +142,7 @@ function frame(now) {
     menuT += dt;
     map.flyover(menuT, view.camera);
     if (Math.abs(view.camera.fov - 58) > 0.01) { view.camera.fov = 58; view.camera.updateProjectionMatrix(); }
-    map.update(dt, view.camera.position, view.quality.draw);
+    map.update(dt, view.camera.position, view.quality.draw, view.camera);
     game.fx.update(dt, view.camera, canvas.height);
   } else if (state === 'results') {
     game.update(dt);
@@ -507,7 +507,7 @@ function updatePhoto(dt) {
   pos.z = clamp(pos.z, -lim, lim);
   pos.y = clamp(pos.y, map.groundAt(pos.x, pos.z) + 0.3, map.photoMaxY);
   if (P.fire || P.shutter) takePhoto();
-  map.update(0, pos, view.quality.draw);
+  map.update(0, pos, view.quality.draw, cam);
   game.fx.update(0, cam, canvas.height);
 }
 

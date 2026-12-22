@@ -9,38 +9,34 @@
 //   uint16 u,v  * nv   atlas uv * 65535 (v = 0 at the top row of the atlas)
 //   uint16 index * ni
 //
-// Per vertex the city builder stores colour = paint tint (white for fixed parts) and the
-// `rm` attribute as (ao, burnt): the shader multiplies the tint in only where the atlas ORM
+// The baked occlusion and the paint mask go into the `surf` attribute; the two paint colours and the burnt flag are
+// per instance (iTint, iTint2, see vehicle_fleet.js). The shader multiplies the tint in only where the atlas ORM
 // red channel says "body paint", so plates, lamps, grilles and glass keep their own colours.
 import * as THREE from 'three';
 import { VEHICLE_ATLAS } from './vehicles_asset.js';
 
-const cache = new Map();
-
-/** Returns { pos, nor, ao, mask, uv, idx, nv, ni } (floats, 0..1 for ao/uv). */
-export function decodeVehicle(b64, meta) {
-  let m = cache.get(b64);
-  if (m) return m;
-  const bin = atob(b64);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  const nv = meta.verts, ni = meta.tris * 3;
-  const dv = new DataView(bytes.buffer);
-  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), ao = new Float32Array(nv);
-  const mask = new Uint8Array(nv), uv = new Float32Array(nv * 2), idx = new Uint16Array(ni);
-  let o = 0;
-  for (let i = 0; i < nv * 3; i++, o += 2) pos[i] = dv.getInt16(o, true) / meta.scale;
-  for (let i = 0; i < nv * 3; i++, o++) nor[i] = dv.getInt8(o) / 127;
-  for (let i = 0; i < nv; i++, o++) ao[i] = bytes[o] / 255;
-  for (let i = 0; i < nv; i++, o++) mask[i] = bytes[o];
-  for (let i = 0; i < nv * 2; i++, o += 2) uv[i] = dv.getUint16(o, true) / 65535;
-  for (let i = 0; i < ni; i++, o += 2) idx[i] = dv.getUint16(o, true);
-  m = { pos, nor, ao, mask, uv, idx, nv, ni };
-  cache.set(b64, m);
-  return m;
+/** Geometry of one level of detail ({ meta, mesh } in vehicles_asset.js); surf = (occlusion 0..1, paint mask 0/1/2). */
+export function vehicleGeometry({ meta, mesh }) {
+  const bytes = Uint8Array.from(atob(mesh), (c) => c.charCodeAt(0));
+  const nv = meta.verts, ni = meta.tris * 3, buf = bytes.buffer;
+  const normalAt = nv * 6, aoAt = normalAt + nv * 3, maskAt = aoAt + nv, uvAt = maskAt + nv, indexAt = uvAt + nv * 4;
+  const position = Float32Array.from(new Int16Array(buf, 0, nv * 3), (v) => v / meta.scale);
+  const surf = new Float32Array(nv * 2);
+  for (let i = 0; i < nv; i++) { surf[i * 2] = bytes[aoAt + i] / 255; surf[i * 2 + 1] = bytes[maskAt + i]; }
+  const dv = new DataView(buf), uv = new Uint16Array(nv * 2), index = new Uint16Array(ni);   // these two can sit at odd offsets
+  for (let i = 0; i < nv * 2; i++) uv[i] = dv.getUint16(uvAt + i * 2, true);
+  for (let i = 0; i < ni; i++) index[i] = dv.getUint16(indexAt + i * 2, true);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(position, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(new Int8Array(buf, normalAt, nv * 3), (v) => v / 127), 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2, true));
+  g.setAttribute('surf', new THREE.BufferAttribute(surf, 2));
+  g.setIndex(new THREE.BufferAttribute(index, 1));
+  g.computeBoundingSphere();
+  return g;
 }
 
-/** The city 'veh' material family: MeshStandardMaterial + atlas, tint + clearcoat Fresnel sheen. */
+/** The vehicle material (instanced, vehicle_fleet.js only): MeshStandardMaterial + atlas, tint + clearcoat Fresnel sheen. */
 export function vehicleMaterial() {
   const loader = new THREE.TextureLoader();
   const tex = (url, srgb) => {
@@ -53,18 +49,27 @@ export function vehicleMaterial() {
   const orm = tex(VEHICLE_ATLAS.orm, false);
   const m = new THREE.MeshStandardMaterial({
     map: tex(VEHICLE_ATLAS.albedo, true), normalMap: tex(VEHICLE_ATLAS.normal, false),
-    roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1, vertexColors: true,
+    roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1,
     envMapIntensity: 1.48,
   });
   m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 rm;\nvarying vec2 vRm;\nvarying float vWpY;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRm = rm;\nvWpY = (modelMatrix * vec4(transformed, 1.0)).y;');
+      .replace('#include <common>', `#include <common>
+        attribute vec2 surf;
+        attribute vec4 iTint;
+        attribute vec4 iTint2;
+        varying vec2 vRm;
+        varying vec3 vTint;
+        varying float vWpY;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vRm = vec2(surf.x, iTint.w);
+        vTint = surf.y < 0.5 ? vec3(1.0) : surf.y < 1.5 ? iTint.rgb : iTint2.rgb;
+        vWpY = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).y;`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vRm;\nvarying float vWpY;')
+      .replace('#include <common>', '#include <common>\nvarying vec2 vRm;\nvarying vec3 vTint;\nvarying float vWpY;')
       .replace('#include <color_fragment>', `
         float vpMask = texture2D(roughnessMap, vRoughnessMapUv).r;
-        diffuseColor.rgb *= mix(vec3(1.0), vColor.rgb, vpMask) * vRm.x;
+        diffuseColor.rgb *= mix(vec3(1.0), mix(vTint, vec3(0.15), vRm.y), vpMask) * vRm.x;
         diffuseColor.rgb *= mix(0.56, 1.0, smoothstep(0.05, 0.55, vWpY));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.03), vRm.y);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
@@ -87,6 +92,6 @@ export function vehicleMaterial() {
         }
         #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'vehicle-atlas-v2';
+  m.customProgramCacheKey = () => 'vehicle-atlas-v3';
   return m;
 }
