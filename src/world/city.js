@@ -92,12 +92,12 @@ function makeMaterials() {
   const road = T.asphaltTexture();
   M.ground = applyRoadSurface(new THREE.MeshStandardMaterial({
     map: road.map, normalMap: road.normalMap, normalScale: new THREE.Vector2(1.55, 1.55),
-    roughnessMap: road.orm, metalnessMap: road.orm, roughness: 1, metalness: 1, envMapIntensity: 0.28,
+    roughnessMap: road.orm, metalnessMap: road.orm, roughness: 1, metalness: 1, envMapIntensity: 0.85,
   }), { isWalk: false, key: 'road' });
   const pave = T.pavingTexture();
   M.walk = applyRoadSurface(new THREE.MeshStandardMaterial({
     map: pave.map, normalMap: pave.normalMap, normalScale: new THREE.Vector2(0.95, 0.95),
-    roughnessMap: pave.orm, metalnessMap: pave.orm, roughness: 1, metalness: 1, vertexColors: true, envMapIntensity: 0.34,
+    roughnessMap: pave.orm, metalnessMap: pave.orm, roughness: 1, metalness: 1, vertexColors: true, envMapIntensity: 0.85,
   }), { isWalk: true, key: 'walk' });
   M.flat = pbrMaterial({ grain: 9, grainAmount: 0.14 });
   M.veh = vehicleMaterial();
@@ -171,9 +171,13 @@ function makeMaterials() {
   M.signs = new THREE.MeshBasicMaterial({ map: signs.texture, color: 0xb8b8b8 });
   M.signCells = signs.cells;
   const glow = T.glowTexture();
+  // Lamp pools are light, not paint: out = road * (1 + pool), so the asphalt's own grain, cracks and
+  // markings show through instead of being washed over by a flat additive disc.
   M.pool = new THREE.MeshBasicMaterial({
-    map: glow, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, opacity: 0.46,
-    depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
+    map: glow, vertexColors: true, transparent: true, premultipliedAlpha: true, toneMapped: false,   // premultiplied: the falloff is in alpha
+    depthWrite: false, fog: false, color: new THREE.Color(5.5, 5.2, 4.9),
+    blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor,
+    polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
   });
   M.points = new THREE.PointsMaterial({
     map: glow, size: 4.2, sizeAttenuation: true, vertexColors: true, transparent: true,

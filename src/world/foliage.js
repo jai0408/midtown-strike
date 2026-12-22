@@ -19,6 +19,10 @@ import { FOLIAGE_TEX, FOLIAGE_MODELS } from './foliage_asset.js';
 import { F_DEFAULT, S_WOOD } from '../core/physics.js';
 
 const CHUNK = 32;
+const ORIGIN = new THREE.Vector3();
+// The atlases were painted darker than real foliage (leaf albedo is about 0.1); bring them up, slightly less green.
+// Impostors carry baked crown shading on top, so they need more.
+const LEAF_GAIN = [1.62, 1.36, 1.6], IMPOSTOR_GAIN = [2.0, 1.85, 2.0], GRASS_GAIN = [1.75, 1.5, 1.5];
 const TIME_WRAP = 20 * Math.PI; // wind frequencies are multiples of 0.1 so the wrap is seamless
 
 /** Per-quality settings. dist/lod0 are metres at drawScale 1; grass is the radius around the camera. */
@@ -345,6 +349,14 @@ function windMaterial(p) {
           }`)
         .replace('#include <normal_fragment_begin>',
           THREE.ShaderChunk.normal_fragment_begin.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;'))
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+          {
+            // The normal is never flipped, so many cards face away from the viewer. The BRDF reads that as a
+            // grazing view and mirrors the whole sky (chalk-white far trees): keep a faint waxy sheen only.
+            float facing = smoothstep(0.0, 0.5, dot(normal, normalize(vViewPosition)));
+            reflectedLight.directSpecular *= 0.35 * facing;
+            reflectedLight.indirectSpecular *= 0.35 * facing;
+          }`)
         .replace('#include <opaque_fragment>', `
           {
             vec3 vDir = normalize(vViewPosition);
@@ -358,7 +370,7 @@ function windMaterial(p) {
             float bl5 = bl2 * bl2 * bl;
             float tipWeight = 0.35 + 0.65 * vCrown;
             float sss = (bl2 * 0.36 + bl5 * 0.46) * tipWeight;
-            vec3 leafGlow = diffuseColor.rgb * vec3(1.02, 1.12, 0.62);
+            vec3 leafGlow = diffuseColor.rgb * vec3(1.08, 1.04, 0.5);
             // Subtle waxy leaf sky sheen at grazing angles on outer tips
             float f1 = 1.0 - clamp(dot(normal, vDir), 0.0, 1.0);
             float f2 = f1 * f1;
@@ -379,7 +391,7 @@ function windMaterial(p) {
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uSelfLit;');
     }
   };
-  m.customProgramCacheKey = () => `foliage-${p.amp}-${p.grass ? 'g' : 'f'}-${p.twoSidedLight ? 1 : 0}-${p.isBark ? 'b' : '0'}-${p.selfLit > 0 ? 1 : 0}`;
+  m.customProgramCacheKey = () => `foliage2-${p.amp}-${p.grass ? 'g' : 'f'}-${p.twoSidedLight ? 1 : 0}-${p.isBark ? 'b' : '0'}-${p.selfLit > 0 ? 1 : 0}`;
   return m;
 }
 
@@ -438,9 +450,9 @@ function modelFor(kind, x, z, tree) {
 function tintFor(model, h1, h2, out) {
   const v = 0.88 + 0.22 * h1;
   if (model.startsWith('birch')) { const bv = v * 0.88; out.r = bv * (1.0 + 0.06 * h2); out.g = bv * 0.97; out.b = bv * 0.93; }
-  else if (model.startsWith('maple')) { out.r = v * (1.0 + 0.1 * h2); out.g = v; out.b = v * 0.92; }
-  else if (model.startsWith('pine')) { out.r = v * (0.94 + 0.06 * h2); out.g = v * 0.99; out.b = v * (1.0 + 0.06 * h2); }
-  else if (model.startsWith('spruce')) { out.r = v * 0.96; out.g = v; out.b = v * (1.0 + 0.06 * h2); }
+  else if (model.startsWith('maple')) { const mv = v * 0.72; out.r = mv * (1.06 + 0.16 * h2); out.g = mv * 0.86; out.b = mv * 0.8; }
+  else if (model.startsWith('pine')) { out.r = v * (1.06 + 0.12 * h2); out.g = v * 0.95; out.b = v * (0.68 + 0.08 * h2); }
+  else if (model.startsWith('spruce')) { out.r = v * (0.98 + 0.08 * h2); out.g = v * 0.95; out.b = v * (0.76 + 0.08 * h2); }
   else if (model.startsWith('rock')) { out.r = out.g = out.b = 0.85 + 0.25 * h1; }
   else { out.r = v * (0.95 + 0.12 * h2); out.g = v; out.b = v * 0.93; }
 }
@@ -481,11 +493,13 @@ export async function buildFoliage({ foliage, heightAt, quality = 'medium', excl
         map, normalMap, normalScale: imp ? 0 : cls === 'tree' ? 1.15 : 0.85, side: rock ? THREE.FrontSide : THREE.DoubleSide,
         amp: c.amp, flutter: imp ? 0.02 : c.flutter, alphaTest: cls === 'tree' && !imp ? 0.48 : 0.45, roughness: rock ? 0.95 : 0.7, selfLit: rock ? 0 : 0.05, twoSidedLight: !rock, a2c: msaa,
       });
+      if (!rock) m.color.setRGB(...(imp ? IMPOSTOR_GAIN : LEAF_GAIN));
       matCache.set(key, m);
     }
     return m;
   };
   const grassMat = windMaterial({ map: tex.pl, normalMap: tex.plN, normalScale: 0.7, side: THREE.DoubleSide, amp: 0.16, flutter: 0.0, alphaTest: 0.5, roughness: 0.74, selfLit: 0.04, twoSidedLight: true, grass: true, a2c: msaa });
+  grassMat.color.setRGB(...GRASS_GAIN);
   const geoms = [];
 
   // ---- gather instances per model -------------------------------------------------------
@@ -732,6 +746,19 @@ export async function buildFoliage({ foliage, heightAt, quality = 'medium', excl
     }
   };
 
+  /**
+   * For the static map-wide shadow: draws every tree of the map while `on`,
+   * and restores the camera's own selection afterwards. Undergrowth never casts.
+   */
+  function fillForStaticShadow(on) {
+    if (!on) { dirty = true; if (lastView) refreshInstances(lastView.pos, lastView.camera); return; }
+    const keep = scale;
+    scale = 1e4;   // no distance cull, and LOD0 throughout: impostor cards cast the wrong outline
+    refreshInstances(ORIGIN, null);
+    scale = keep;
+  }
+  let lastView = null;
+
   let time = 0;
   let focusSet = false;
 
@@ -758,6 +785,7 @@ export async function buildFoliage({ foliage, heightAt, quality = 'medium', excl
     const mx = camPos.x - lastCam.x, mz = camPos.z - lastCam.z;
     if (dirty || camera || mx * mx + mz * mz > 1) {
       lastCam.copy(camPos);
+      lastView = { pos: camPos, camera };
       refreshInstances(camPos, camera);
       dirty = false;
     }
@@ -789,5 +817,5 @@ export async function buildFoliage({ foliage, heightAt, quality = 'medium', excl
     group.clear();
   }
 
-  return { group, update, colliders, setQuality, setFocus, dispose };
+  return { group, update, colliders, setQuality, fillForStaticShadow, setFocus, dispose };
 }

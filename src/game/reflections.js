@@ -266,8 +266,9 @@ const compositeFragment = `
 `;
 
 export class StreetReflectionPass extends Pass {
-  constructor(camera) {
+  constructor(camera, depthTexture) {
     super();
+    this.depthTexture = depthTexture;
     this.camera = camera;
     this.halfW = 2;
     this.halfH = 2;
@@ -355,7 +356,7 @@ export class StreetReflectionPass extends Pass {
       this.setSize(readBuffer.width, readBuffer.height);
     }
     const sh = this._shared;
-    sh.tDepth.value = readBuffer.depthTexture;
+    sh.tDepth.value = this.depthTexture;
     sh.invProj.value.copy(cam.projectionMatrixInverse);
     sh.camWorld.value.copy(cam.matrixWorld);
     sh.cameraNear.value = cam.near;

@@ -137,7 +137,7 @@ export function asphaltTexture() {
   const S = 512;
   const mk = () => { const c = makeCanvas(S, S); return [c, c.getContext('2d')]; };
   const [A, ga] = mk(), [Hc, gh] = mk(), [O, go] = mk();
-  ga.fillStyle = '#2c2e33'; ga.fillRect(0, 0, S, S);
+  ga.fillStyle = '#3a3937'; ga.fillRect(0, 0, S, S);
   gh.fillStyle = gray(128); gh.fillRect(0, 0, S, S);
   go.fillStyle = rgbRM(0.92, 0); go.fillRect(0, 0, S, S);
   // Subtle micro-cracks (fine low-contrast hairline fissures; macro cracks & patches are world-space)
@@ -169,7 +169,7 @@ export function asphaltTexture() {
   // Dense multi-scale basalt/quartz aggregate stones
   for (let i = 0; i < 3600; i++) {
     const x = rng.next() * S, y = rng.next() * S, r = 0.65 + rng.next() * 1.45;
-    const v = rng.chance(0.44) ? 'rgba(130,134,142,0.42)' : 'rgba(10,11,13,0.48)';
+    const v = rng.chance(0.44) ? 'rgba(126,122,116,0.34)' : 'rgba(14,13,12,0.46)';
     ga.fillStyle = v; ga.beginPath(); ga.arc(x, y, r, 0, 7); ga.fill();
     gh.fillStyle = rng.chance(0.5) ? gray(168) : gray(90); gh.globalAlpha = 0.66; gh.beginPath(); gh.arc(x, y, r, 0, 7); gh.fill(); gh.globalAlpha = 1;
   }

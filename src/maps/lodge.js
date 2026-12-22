@@ -309,6 +309,7 @@ export async function buildLodge(onProgress = () => {}) {
     subName: (x, z) => (zoneName(x, z) === D.name ? '' : D.name),
     minimap,
     atmosphere: { preset: 'lodge', sunDir: D.sun && D.sun.dir },
+    staticShadow: { radius: 125, follow: 0, prepare: foliage.fillForStaticShadow },
     photoLim: Math.min(D.half, 150),   // drone limits (+-m) and ceiling
     photoMaxY: 140,
     // menu background: a slow orbit round the lodge

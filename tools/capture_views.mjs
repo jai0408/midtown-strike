@@ -28,6 +28,8 @@ export const VIEWS = [
   { name: 'midtown_high_plaza', mode: 'tdm', quality: 'high', view: 'tpp', yaw: 4.0, pitch: -0.1 },
   { name: 'midtown_high_fpp', mode: 'tdm', quality: 'high', view: 'fpp', yaw: 0, pitch: -0.05 },
   { name: 'midtown_medium_street', mode: 'tdm', quality: 'medium', view: 'tpp', yaw: 0, pitch: -0.1 },
+  { name: 'midtown_low_street', mode: 'tdm', quality: 'low', view: 'tpp', yaw: 0, pitch: -0.1 },
+  { name: 'lodge_low_yard', mode: 'lodge', quality: 'low', view: 'tpp', yaw: 0, pitch: -0.05 },
   { name: 'midtown_medium_shops', mode: 'tdm', quality: 'medium', view: 'tpp', yaw: 2.2, pitch: -0.1 },
   { name: 'lodge_high_yard', mode: 'lodge', quality: 'high', view: 'tpp', yaw: 0, pitch: -0.05 },
   { name: 'lodge_high_forest', mode: 'lodge', quality: 'high', view: 'tpp', yaw: 2.2, pitch: -0.05 },
@@ -77,6 +79,8 @@ function connect(wsUrl) {
   const pending = new Map();
   ws.onmessage = (ev) => {
     const msg = JSON.parse(ev.data);
+    if (msg.method === 'Runtime.consoleAPICalled' && /error|warning/.test(msg.params.type)) console.error('page ' + msg.params.type + ':', msg.params.args.map((a) => a.value || a.description || '').join(' ').slice(0, 1500));
+    if (msg.method === 'Runtime.exceptionThrown') console.error('page exception:', msg.params.exceptionDetails.exception?.description);
     if (msg.id && pending.has(msg.id)) {
       const { resolve: ok, reject } = pending.get(msg.id);
       pending.delete(msg.id);

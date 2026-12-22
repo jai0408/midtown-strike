@@ -220,6 +220,7 @@ function installMap(next) {
   if (map && map !== next) view.scene.remove(map.group);
   map = next;
   view.scene.add(map.group);
+  view.setStaticShadow(map.staticShadow ? { group: map.group, ...map.staticShadow } : null);
   if (atmoFor !== map.id) { view.setAtmosphere(map.atmosphere); atmoFor = map.id; }
   map.setQuality(settings.quality);
   if (game) { game.stop(); game.setMap(map); }   // a running match holds bodies of the old world

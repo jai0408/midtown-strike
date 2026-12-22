@@ -78,7 +78,7 @@ const ROAD_DETAIL_GLSL = `
     vec2 dBox = abs(pLocal) - vec2(0.16 + 0.18 * hS, 0.30 - 0.14 * hS);
     float boxDist = max(dBox.x, dBox.y);
     float patchIn = hasPatch * (1.0 - smoothstep(-0.015, 0.008, boxDist));
-    float seam = hasPatch * (1.0 - smoothstep(0.0, 0.022, abs(boxDist)));
+    float seam = hasPatch * (1.0 - smoothstep(0.0, 0.007, abs(boxDist)));
     float fresh = step(0.79, hP);
 
     // Bolder matte-dark tar-snake sealant lines (never catches white sun glare)
@@ -97,7 +97,7 @@ const ROAD_DETAIL_GLSL = `
 
     float aMul = laneShade
                * mix(1.0, mix(1.18, 0.68, fresh), patchIn)
-               * mix(1.0, 0.30, seam)
+               * mix(1.0, 0.48, seam)
                * mix(1.0, 0.28, tarLine)
                * mix(1.0, 0.46, crack)
                * mix(1.0, 0.74, oil * 0.7);
@@ -160,7 +160,7 @@ export function applyRoadSurface(mat, { isWalk = false, key = 'road' } = {}) {
                diffuseColor.rgb *= (0.76 + 0.42 * _drift) * rwWear.x;
                diffuseColor.rgb *= 1.0 + rwRut * 0.14 * (1.0 - rwPuddle);
                float _wetDark = clamp(rwDamp * 0.56 + rwPuddle * 0.48, 0.0, 1.0);
-               diffuseColor.rgb *= mix(0.84, 0.48, _wetDark);`}
+               diffuseColor.rgb *= mix(1.12, 0.66, _wetDark);`}
         }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         {
@@ -181,10 +181,13 @@ export function applyRoadSurface(mat, { isWalk = false, key = 'road' } = {}) {
         {
           float _pSq = rwPuddle * rwPuddle;
           reflectedLight.directSpecular *= mix(0.02, 0.20, _pSq);
-          reflectedLight.indirectSpecular = min(reflectedLight.indirectSpecular, vec3(mix(0.025, 0.24, _pSq)));
+          // The sky cube knows nothing of the towers, so a puddle would mirror the bright horizon straight through
+          // them. Scale down (hue kept) to what a street canyon lets in; the reflection pass adds the real surroundings.
+          float _spPeak = max(reflectedLight.indirectSpecular.r, max(reflectedLight.indirectSpecular.g, reflectedLight.indirectSpecular.b));
+          reflectedLight.indirectSpecular *= min(1.0, mix(0.014, 0.075, _pSq) / max(_spPeak, 1e-4));
         }`);
   };
-  mat.customProgramCacheKey = () => `${prevKey}|rw_${key}`;
+  mat.customProgramCacheKey = () => `${prevKey}|rw3_${key}`;
   mat.needsUpdate = true;
   return mat;
 }

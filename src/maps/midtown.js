@@ -88,6 +88,7 @@ export async function buildMidtown(onProgress) {
     subName: crossStreet,
     minimap,
     atmosphere: { preset: 'midtown' },
+    staticShadow: { radius: 190, follow: 40 },
     photoLim: HALF + 60,
     photoMaxY: 600,
     // menu background: slow flight around the bowtie

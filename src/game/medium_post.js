@@ -1,7 +1,8 @@
 // Phone-safe lightweight post-processing for Medium quality:
 // 1/6-res RGBA8 bright/neon extract (4-tap bilinear) -> composite + 4-tap Kawase bloom gather
-// + ACES film grade + vignette (only 2 fullscreen passes total, low memory bandwidth).
+// + AgX film grade + vignette (only 2 fullscreen passes total, low memory bandwidth).
 import * as THREE from 'three';
+import { GRADE_GLSL } from './grade.js';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 
 const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
@@ -38,18 +39,10 @@ const extractFragment = `
 const compositeFragment = `
   uniform sampler2D tDiffuse, tBloom;
   uniform vec2 bloomStep;
-  uniform float exposure, sat, curve, bloomStrength;
+  uniform float exposure, sat, contrast, bloomStrength;
   varying vec2 vUv;
 
-  vec3 aces(vec3 x) {
-    x *= exposure / 0.6;
-    const mat3 a = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777);
-    const mat3 b = mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602);
-    x = a * x;
-    vec3 n = x * (x + 0.0245786) - 0.000090537;
-    vec3 d = x * (0.983729 * x + 0.4329510) + 0.238081;
-    return clamp(b * (n / max(d, vec3(1e-4))), 0.0, 1.0);
-  }
+  ${GRADE_GLSL}
 
   void main() {
     vec3 c = texture2D(tDiffuse, vUv).rgb;
@@ -64,14 +57,7 @@ const compositeFragment = `
                 + texture2D(tBloom, clamp(vUv + vec2(-bloomStep.x, bloomStep.y), 0.002, 0.998)).rgb);
     c += bloom * bloomStrength;
 
-    c = aces(c);
-    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-    c = mix(vec3(l), c, sat);
-    c = mix(c, c * c * (3.0 - 2.0 * c), curve);
-    c *= mix(vec3(0.96, 0.99, 1.04), vec3(1.03, 1.0, 0.96), smoothstep(0.0, 0.7, l));
-    vec2 v = vUv - 0.5;
-    c *= 1.0 - dot(v, v) * 0.42;
-    gl_FragColor = vec4(pow(max(c, vec3(0.0)), vec3(1.0 / 2.2)), 1.0);
+    gl_FragColor = vec4(gradeFinal(c, exposure, sat, contrast, vUv, gl_FragCoord.xy), 1.0);
   }
 `;
 
@@ -102,7 +88,7 @@ export class MediumPostPipeline {
         tDiffuse: { value: this.sceneRT.texture },
         tBloom: { value: this.bRT.texture },
         bloomStep: { value: new THREE.Vector2(0.01, 0.01) },
-        exposure: { value: 1.0 }, sat: { value: 0.95 }, curve: { value: 0.08 }, bloomStrength: { value: 0.48 },
+        exposure: { value: 1.0 }, sat: { value: 0.95 }, contrast: { value: 1 }, bloomStrength: { value: 0.48 },
       },
       vertexShader: VERT, fragmentShader: compositeFragment, depthTest: false, depthWrite: false,
     });
@@ -110,11 +96,11 @@ export class MediumPostPipeline {
     this.w = 0; this.h = 0;
   }
 
-  setLook({ exposure, sat, curve, bloomStrength = 0.48, bloomThreshold = 0.62 }) {
+  setLook({ exposure, sat, contrast, bloomStrength = 0.48, bloomThreshold = 0.62 }) {
     const cu = this.compMat.uniforms;
     if (exposure !== undefined) cu.exposure.value = exposure;
     if (sat !== undefined) cu.sat.value = sat;
-    if (curve !== undefined) cu.curve.value = curve;
+    if (contrast !== undefined) cu.contrast.value = contrast;
     cu.bloomStrength.value = bloomStrength;
     this.extractMat.uniforms.threshold.value = bloomThreshold;
   }
@@ -149,7 +135,7 @@ export class MediumPostPipeline {
     renderer.setRenderTarget(this.bRT);
     this.quad.render(renderer);
 
-    // 3. Composite with 4-tap Kawase gather + ACES + film grade directly to screen
+    // 3. Composite with 4-tap Kawase gather + AgX film grade directly to screen
     this.quad.material = this.compMat;
     renderer.setRenderTarget(null);
     this.quad.render(renderer);
