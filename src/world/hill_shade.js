@@ -41,7 +41,9 @@ export function shadowCeiling(heightAt, x0, z0, size, sunDir, n = N) {
   for (let s = 1; s < n; s++) {
     const p = dir > 0 ? n - 1 - s : s, from = p + dir;
     for (let q = 0; q < n; q++) {
-      const f = Math.min(n - 1.001, Math.max(0, q + side)), q0 = Math.floor(f), t = f - q0, k0 = at(from, q0), k1 = at(from, q0 + 1);
+      const f = q + side;
+      if (f < 0 || f > n - 1) continue;          // the sun comes in past the edge of the map
+      const q0 = Math.min(n - 2, Math.floor(f)), t = f - q0, k0 = at(from, q0), k1 = at(from, q0 + 1);
       c[at(p, q)] = (Math.max(h[k0], c[k0]) * (1 - t) + Math.max(h[k1], c[k1]) * t) - drop;
     }
   }

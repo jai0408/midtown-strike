@@ -93,7 +93,7 @@ export async function createUndergrowth({ site }) {
 
   function setQuality(name) {
     const q = QUALITY[name] || QUALITY.medium;
-    if (field) { group.remove(field.mesh); field.mesh.dispose(); }
+    if (field) { group.remove(field.mesh); field.mesh.dispose(); geo.dispose(); }   // geo: frees the old aCell buffer
     const cap = Math.ceil((Math.PI * (q.reach + 2) ** 2) / q.spacing ** 2);
     const mesh = new THREE.InstancedMesh(geo, mat, cap);
     mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
