@@ -147,7 +147,7 @@ def car(m, lod, kind):
     if kind == 'taxi':
         rbox(m, (0, H + .015, .32), (.20, .02, .07), .006, 'plastic')
         rbox(m, (0, H + .09, .32), (.29, .062, .085), .03, 'sign', uv='taxi_sign')
-        lights['roof'] = [[-.27, H + .045, .25, .27, H + .135, .39]]
+        lights['roof'] = [[-.297, H + .045, .25, .297, H + .158, .39]]     # shows at the top and ends, the lettering stays
     elif kind == 'police':
         for sx in (-.38, .38):
             rbox(m, (sx, H + .005, .30), (.03, .03, .06), .008, 'plastic')
@@ -155,7 +155,7 @@ def car(m, lod, kind):
         for sg, c in ((-1, 'lamp_r'), (1, 'lamp_b')):
             rbox(m, (sg * .29, H + .092, .30), (.25, .036, .10), .022, c)
         rbox(m, (0, H + .085, .30), (.036, .03, .10), .008, 'chrome')
-        lights['roof'] = [[-.52, H + .062, .215, -.06, H + .122, .385], [.06, H + .062, .215, .52, H + .122, .385]]
+        lights['roof'] = [[-.545, H + .054, .195, -.038, H + .131, .405], [.038, H + .054, .195, .545, H + .131, .405]]
         if lod < 2:
             for sg in (-1, 1):
                 bar(m, (sg * .34, .30, -2.38), (sg * .34, .70, -2.36), .022, 'plastic')

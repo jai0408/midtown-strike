@@ -222,7 +222,7 @@ function installMap(next) {
   view.scene.add(map.group);
   view.setStaticShadow(map.staticShadow ? { group: map.group, ...map.staticShadow } : null);
   if (atmoFor !== map.id) { view.setAtmosphere(map.atmosphere); atmoFor = map.id; }
-  map.setQuality(settings.quality);
+  map.setQuality(settings.quality, view.quality.post);
   if (game) { game.stop(); game.setMap(map); }   // a running match holds bodies of the old world
   if (hud) hud.setMap(map);
   if (settings.lastMap !== map.id) { settings.lastMap = map.id; saveSettings(); }
@@ -267,7 +267,7 @@ async function switchMap(id) {
 }
 
 function applySettings(key) {
-  if (key === 'quality') { view.setQuality(settings.quality); map.setQuality(settings.quality); }
+  if (key === 'quality') { view.setQuality(settings.quality); map.setQuality(settings.quality, view.quality.post); }
   if (key === 'soldierModel' && game) { for (const a of game.actors) a.setSoldierModel(settings.soldierModel); }
   if (key === 'view' && game && game.player) game.player.fp = settings.view === 'fpp';
   if (key === 'volume') audio.setVolume(settings.volume);
@@ -506,8 +506,8 @@ function updatePhoto(dt) {
   pos.x = clamp(pos.x, -lim, lim);
   pos.z = clamp(pos.z, -lim, lim);
   pos.y = clamp(pos.y, map.groundAt(pos.x, pos.z) + 0.3, map.photoMaxY);
+  map.update(0, pos, view.quality.draw, cam);     // before the photo, so it shows what this camera sees
   if (P.fire || P.shutter) takePhoto();
-  map.update(0, pos, view.quality.draw, cam);
   game.fx.update(0, cam, canvas.height);
 }
 

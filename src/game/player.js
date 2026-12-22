@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { Actor, STAND, CROUCH, PRONE, EYES, MARINES } from './actor.js';
 import { WEAPONS, CATEGORIES, damageAt } from './weapons.js';
+import { holdMelee, releaseMelee } from './fp_melee.js';
 import { F_CAMERA, F_BULLET } from '../core/physics.js';
 import { clamp, lerp, damp, smooth, angleDiff, rand } from '../core/util.js';
 
@@ -405,7 +406,17 @@ export class Player extends Actor {
     if (sd.b.head.scale.x !== hs) sd.b.head.scale.setScalar(hs);
     const def = this.def;
     const w = sd.weapon;
-    if (!fp || !w || !sd.points || !def || def.pose === 'melee' || !FP_HOLD[def.pose]) return;
+    if (!fp) releaseMelee(sd);
+    if (!fp || !w || !sd.points || !def) return;
+    const raise = this.switchT > 0 ? smooth(clamp(this.switchT / (this._switchDur || 0.4), 0, 1)) : 0;
+    if (def.pose === 'melee') {
+      holdMelee(sd, cam, {
+        def, t: this.meleeT, raise, sprint: sd.sprintK * sd.moveK, bob: sd.moveK * clamp(this.speed / 4.8, 0, 1.3),
+        breath: this._breathT, sway: [this._swayX, this._swayY], dip: this._landDip,
+      });
+      return;
+    }
+    if (!FP_HOLD[def.pose]) return;
     const H = FP_HOLD[def.pose], pts = sd.points, sc = w.scale.x;
     const sight = pts.sight || [0, pts.muzzle[1], pts.right[2]];
     const ads = smooth(clamp(this.adsK, 0, 1));
@@ -448,9 +459,8 @@ export class Player extends Actor {
     rx += 0.32 * reload; ry += 0.22 * reload; rz += -0.5 * reload;
     // weapon equip / switch raise animation
     if (this.switchT > 0) {
-      const swK = smooth(clamp(this.switchT / (this._switchDur || 0.4), 0, 1));
-      y -= 0.22 * swK; z += 0.07 * swK;
-      rx -= 0.68 * swK; rz += 0.24 * swK;
+      y -= 0.22 * raise; z += 0.07 * raise;
+      rx -= 0.68 * raise; rz += 0.24 * raise;
     }
     // recoil kick
     z += sd.kick * 0.05; rx += sd.kick * 0.07;

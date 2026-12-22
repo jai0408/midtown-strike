@@ -1352,7 +1352,8 @@ def make_obj(name, B, mat, loc, scale=1.0):
     return ob
 
 
-def preview_material(name, color_path, nor_path, alpha_path=None):
+def preview_material(name, color_path, nor_path, alpha_path=None, unlit=None, lit=0.0):
+    """unlit: the material emits this share of its albedo * AO, and `lit` of it is lit by the scene."""
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
@@ -1393,21 +1394,31 @@ def preview_material(name, color_path, nor_path, alpha_path=None):
         th.inputs[1].default_value = 0.5
         nt.links.new(ai.outputs["Color"], th.inputs[0])
         nt.links.new(th.outputs[0], bs.inputs["Alpha"])
+    if unlit is not None:
+        dim = nt.nodes.new("ShaderNodeMix")
+        dim.data_type, dim.blend_type = "RGBA", "MULTIPLY"
+        dim.inputs[0].default_value = 1.0
+        dim.inputs[7].default_value = (lit, lit, lit, 1)
+        nt.links.new(mix.outputs[2], dim.inputs[6])
+        nt.links.new(dim.outputs[2], bs.inputs["Base Color"])
+        bs.inputs["Specular IOR Level"].default_value = 0.0
+        nt.links.new(mix.outputs[2], bs.inputs["Emission Color"])
+        bs.inputs["Emission Strength"].default_value = unlit
     return m
 
 
 def render_impostors(models, paths):
-    """Renders each tree's LOD0 from 4 azimuths (flat ambient light, transparent film) into the
+    """Renders each tree's LOD0 from 4 azimuths (mostly unlit albedo * AO, transparent film) into the
     impostor atlas (1536x1152): conifers get 192x384 tiles, broadleaf trees 192x192 squares."""
     from mathutils import Vector
     for ob in list(bpy.data.objects):  # drop the default cube / light / camera
         bpy.data.objects.remove(ob)
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
-    sc.cycles.samples = 24
+    sc.cycles.samples = 48
     sc.cycles.use_denoising = False
     sc.cycles.device = "CPU"
-    sc.cycles.transparent_max_bounces = 16
+    sc.cycles.transparent_max_bounces = 256   # a crown stacks dozens of cutout cards; running out renders black
     sc.render.film_transparent = True
     sc.render.resolution_percentage = 100
     sc.render.image_settings.file_format = "PNG"
@@ -1418,8 +1429,11 @@ def render_impostors(models, paths):
     w.node_tree.nodes["Background"].inputs[0].default_value = (1, 1, 1, 1)
     w.node_tree.nodes["Background"].inputs[1].default_value = 1.0
     sc.world = w
-    matb = preview_material("impbark", paths["bark"], paths["barkN"])
-    matl = preview_material("impleaf", paths["leaf"], paths["leafN"], paths["leafA"])
+    # Mostly plain albedo * AO, as LOD0 uses it, because the game lights the cards; the lit share adds the
+    # shade between branches, without which a crown reads as a flat cut-out. The bark has no
+    # leaf gain in the game (LEAF_GAIN in foliage.js) and is darkened there, so it is toned down here.
+    matb = preview_material("impbark", paths["bark"], None, unlit=0.2, lit=0.2)
+    matl = preview_material("impleaf", paths["leaf"], paths["leafN"], paths["leafA"], unlit=0.3, lit=1.0)
     cam = bpy.data.cameras.new("icam")
     cam.type = "ORTHO"
     co = bpy.data.objects.new("icam", cam)
@@ -1470,7 +1484,7 @@ def render_impostors(models, paths):
             a = px[..., 3]
             col = np.clip(px[..., :3] / np.maximum(a[..., None], 1e-3), 0, 1)
             mean = (col * a[..., None]).sum(axis=(0, 1)) / max(float(a.sum()), 1.0)
-            out = np.clip((a[..., None] * col + (1 - a[..., None]) * mean) * 1.3, 0, 1)
+            out = np.clip((a[..., None] * col + (1 - a[..., None]) * mean), 0, 1)
             rgb[y0:y0 + th, x0:x0 + tw] = out
             alp[y0:y0 + th, x0:x0 + tw] = np.clip((a - 0.5) * 1.5 + 0.5, 0, 1)
             rect = ((x0 + 1) / IMPW, (y0 + 1) / IMPH, (x0 + tw - 1) / IMPW, (y0 + th - 1) / IMPH)
@@ -1493,7 +1507,7 @@ def render_sheet(models, paths):
     sc.cycles.use_denoising = True
     sc.cycles.device = "CPU"
     sc.cycles.max_bounces = 4
-    sc.cycles.transparent_max_bounces = 16
+    sc.cycles.transparent_max_bounces = 256   # a crown stacks dozens of cutout cards; running out renders black
     sc.render.film_transparent = False
     sc.render.resolution_x, sc.render.resolution_y = 1900, 2000
     sc.render.image_settings.file_format = "PNG"

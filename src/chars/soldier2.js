@@ -13,7 +13,7 @@ import { makeWeaponModel } from '../game/weapons.js';
 import { SOLDIER2_GLB } from './soldier2_asset.js';
 import {
   POSES, UPPER_DIR_L, FORE_DIR_L, UPPER_DIR_R, FORE_DIR_R, UPPER_LEN, FORE_LEN,
-  GRIP_R_LOCAL, GRIP_L_LOCAL, HOLD, FP_SHOULDER, NO_SHIFT, FP_WRIST_MAX, FP_WRIST_PASSES,
+  GRIP_R_LOCAL, GRIP_L_LOCAL, HOLD, MELEE_HAND, FP_SHOULDER, NO_SHIFT, FP_WRIST_MAX, FP_WRIST_PASSES,
   REF_SPEEDS, LOCO_SYNC_CLIPS, LOOP_CLIPS,
 } from './soldier2_pose.js';
 
@@ -202,6 +202,7 @@ export class Soldier {
     this.handMount = new THREE.Group();
     this.handMount.position.copy(GRIP_R_LOCAL);
     this.b.handR.add(this.handMount);
+    this.meleeHand = MELEE_HAND;      // first person (game/fp_melee.js): how the fist sits on a handle
     this.weapon = null;
     this.weaponDef = null;
     this.points = null;

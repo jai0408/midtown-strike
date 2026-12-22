@@ -53,15 +53,16 @@ ADS_VIEW = bool(os.environ.get("ADS"))
 MAT_CLASSES = [
     (0.85, 0.0), (0.30, 0.35), (0.42, 0.90), (0.28, 1.00), (0.58, 0.00), (0.92, 0.00),
     (0.62, 0.00), (0.08, 0.85), (0.95, 0.00), (0.14, 1.00), (0.10, 0.40), (0.70, 0.60),
+    (0.68, 0.00), (0.76, 0.00),
 ]
-C_MATTE, C_PAINT, C_GUN, C_STEEL, C_POLY, C_RUBBER, C_WOOD, C_GLASS, C_FABRIC, C_CHROME, C_LENS, C_CAST = range(12)
+C_MATTE, C_PAINT, C_GUN, C_STEEL, C_POLY, C_RUBBER, C_WOOD, C_GLASS, C_FABRIC, C_CHROME, C_LENS, C_CAST, C_GRIP, C_LEATHER = range(14)
 
 # surface name -> (sRGB albedo, material class)
 SURF = {
-    "gun": ("#383c44", C_GUN),        # anodized / parkerized slate receiver
-    "gun_l": ("#4e535d", C_GUN),      # lighter titanium phosphate (barrels, bezels, small parts)
-    "gun_d": ("#292c32", C_GUN),      # matte black-oxide hardware
-    "blued": ("#282c33", C_GUN),      # blued steel (AK)
+    "gun": ("#3d3f42", C_GUN),        # anodized / parkerized slate receiver
+    "gun_l": ("#54575b", C_GUN),      # lighter titanium phosphate (barrels, bezels, small parts)
+    "gun_d": ("#303235", C_GUN),      # matte black-oxide hardware
+    "blued": ("#33363c", C_GUN),      # blued steel (AK)
     "cast": ("#3a3d43", C_CAST),      # rough cast / heavy parkerizing
     "steel": ("#9aa0a8", C_STEEL),    # bare brushed steel
     "steel_d": ("#686e78", C_STEEL),  # bolt carrier, machined steel turrets & levers
@@ -75,11 +76,12 @@ SURF = {
     "fde_d": ("#746348", C_POLY),
     "od": ("#454b38", C_POLY),
     "od_d": ("#363b2d", C_POLY),
-    "bronze": ("#76634d", C_GUN),     # rich burnt-bronze anodized M-LOK rail
+    "bronze": ("#5c5449", C_GUN),     # rich burnt-bronze anodized M-LOK rail
     "rubber": ("#1b1c1e", C_RUBBER),
-    "wood": ("#4b2e1b", C_WOOD),
-    "wood_d": ("#33200f", C_WOOD),
-    "leather": ("#36231a", C_WOOD),
+    "grip": ("#202124", C_GRIP),       # checkered in the shader (src/game/weapon_look.js)
+    "wood": ("#5f3a22", C_WOOD),
+    "wood_d": ("#4d2a15", C_WOOD),
+    "leather": ("#36231a", C_LEATHER),
     "lens": ("#0b1830", C_LENS),
     "glass": ("#0e1216", C_GLASS),
     "fabric": ("#54523f", C_FABRIC),
@@ -162,6 +164,11 @@ def sup_xy(z, cy, rx, ry, e=2.6, n=14, cx=0.0, top=None):
         ee = top if (top and s > 0) else e
         ring.append((cx + rx * math.copysign(abs(c) ** (2 / ee), c), cy + ry * math.copysign(abs(s) ** (2 / ee), s), z))
     return ring
+
+
+def z_rings(st, e=3.0, n=24):
+    """Rounded furniture along z from stations (z, top y, bottom y, half width)."""
+    return [sup_xy(z, (yt + yb) / 2, rx, (yt - yb) / 2, e=e, n=n) for (z, yt, yb, rx) in st]
 
 
 def frame_of(axis):
@@ -675,6 +682,13 @@ def build_m9():
     g.box("gun_d", -9.7, 9.7, -10.3, -5.5, 36, 119, bev=0)
     rear = [(13.9, -10.5), (13.9, 5.5), (12.6, 10.0), (9.2, 12.9), (4.5, 13.6)]
     g.prof("gun", mirror_x(rear), 118, 197, plane="xy", bev=0.9, wear=0.5)
+    # front serrations, slide-to-frame shadow line and the lightening flat along the dust cover
+    for i in range(6):
+        for sx in (1, -1):
+            g.patch_x("void", sx * 14.05, [(13 + i * 3.4, -13), (14.5 + i * 3.4, -13), (14.5 + i * 3.4, 4.0), (13 + i * 3.4, 4.0)])
+    for sx in (1, -1):
+        g.patch_x("void", sx * 14.05, [(119, -10.4), (196, -10.4), (196, -9.6), (119, -9.6)])
+        g.patch_x("gun_l", sx * 13.1, [(48, -22.5), (84, -22.8), (84, -14), (44, -14)], r=1.5)
     # breech face detail, extractor, firing pin block
     g.box("steel_d", 13.6, 14.5, 1.5, 4.8, 122, 146, bev=0.4, soft=True)
     g.patch_x("red", 14.25, [(140, 2.2), (144, 2.2), (144, 4.0), (140, 4.0)])
@@ -713,17 +727,11 @@ def build_m9():
           (-108, 156.5, 207.5, 12.4), (-120, 159, 210, 12.4)]
     g.loft("gun_d", [sup_xz(y, (zf + zb) / 2, rx, (zb - zf) / 2, e=4.5, n=16) for (y, zf, zb, rx) in gs], caps=(False, True), sharp=70)
     # grip panels with medallion, screws and grooves
-    panel = [(146.5, -35, 3), (192.5, -33, 3), (195.5, -44), (197, -62), (201.5, -88), (204, -113, 3), (161, -114.5, 3), (155, -89), (149, -59)]
+    ps = [(-34, 148, 193, 10), (-37, 146.5, 194.5, 15.2), (-60, 148.5, 196, 16.6), (-88, 155, 201, 17), (-109, 160, 205, 16.4), (-114, 162, 205, 12)]
+    g.loft("grip", [sup_xz(y, (zf + zb) / 2, rx, (zb - zf) / 2, e=2.5, n=24) for (y, zf, zb, rx) in ps], caps=(True, True), sharp=75, tint=0.4)
     for sx in (1, -1):
-        g.prof("poly", panel, sx * 12.0, sx * 16.4, bev=1.9, r=2.5, capbev=(sx < 0, sx > 0), tint=0.6)
-        for i in range(8):
-            y = -60 - i * 5.6
-            zf = 151.5 + (-58 - y) * 0.215
-            zb = 195.0 + (-58 - y) * 0.155
-            g.patch_x("void", sx * 16.62, [(zf, y), (zb, y), (zb, y + 1.5), (zf, y + 1.5)])
-        g.disc("poly_l", (sx * 16.62, -45.5, 171), (sx, 0, 0), 5.2, seg=12)
-        g.pin("steel_d", sx * 16.4, -107.5, 182, 2.4, h=0.5, side=sx, seg=8)
-        g.pin("steel_d", sx * 16.4, -38.5, 156, 2.0, h=0.4, side=sx, seg=8)
+        g.pin("steel_d", sx * 15.6, -104, 182, 2.4, h=1.2, side=sx, seg=10)
+        g.pin("steel_d", sx * 14.6, -44, 170, 2.4, h=1.4, side=sx, seg=10)
     g.prof("poly", [(156.5, -119), (211.5, -119), (213, -124.5), (155, -124.5)], -13.6, 13.6, bev=1.2, r=1.2)
     # hammer, slide stop, take-down lever, magazine release
     g.prof("steel_d", [(197.5, -13), (203, -11), (209, -4), (214.5, 6), (212.5, 10.5), (207, 9), (203.5, 2), (197.5, -2)], -3.3, 3.3, bev=0.9, r=1.5)
@@ -815,7 +823,7 @@ def build_ak47():
     g.prof("blued", [(-119, -44), (-119, -58), (-111, -66), (-74, -68), (-62, -59), (-62, -46), (-69, -46), (-71, -57), (-79, -62), (-106, -61), (-112, -56), (-112, -44)], -3.6, 3.6, bev=0.8, r=1.0)
     g.prof("steel_d", [(-99, -40), (-92, -40), (-96, -62), (-100, -56)], -2.2, 2.2, bev=0.5)
     g.box("steel_d", -5, 5, -66, -46, -114, -104, bev=0.8)
-    secs = [(-40, -42, 19, 17, 3.0), (-64, -36, 18.5, 17.5, 2.8), (-92, -26, 18, 17.5, 2.8), (-120, -14, 18.5, 17.2, 2.8), (-134, -8, 19.5, 16.5, 3.0)]
+    secs = [(-40, -42, 20, 15.5, 2.8), (-64, -36, 20, 16.5, 2.5), (-92, -25, 21, 17.2, 2.4), (-120, -12, 22, 17.2, 2.4), (-133, -6, 22, 16, 2.6), (-137, -5, 19.5, 13.5, 2.6)]
     g.loft("wood_d", [sup_xz(y, cz, rx, rz, e=e, n=14) for (y, cz, rz, rx, e) in secs], caps=(True, True), sharp=70)
     # magazine: curved stamped steel, vertical ribs following the curve
     front = [(-191, -30), (-192, -100), (-202, -157), (-226, -208), (-254, -237)]
@@ -832,21 +840,18 @@ def build_ak47():
     g.prof("gun_d", [(-257, -236), (-182, -246), (-182, -251), (-258, -241)], -17.4, 17.4, bev=0.8)
 
     # wood furniture: stock, lower and upper handguard
-    stock = [(2, 14), (60, 14), (150, 9), (240, 1), (251, -3), (252, -96), (245, -104), (170, -73), (110, -52), (60, -42), (2, -42)]
-    g.prof("wood", stock, -19, 19, bev=3.0, wear=0.2, r=2.5, seg=2,
-           warp=lambda x, y, z: (x * (0.8 + 0.2 * min(1.0, max(0.0, (z - 3.0) / 220.0))), y, z))
+    stock = [(2, 14, -42, 14.5), (40, 14, -42, 15), (70, 13.5, -45, 15.5), (110, 11.5, -53, 16.8), (170, 7, -74, 18.4), (215, 3.4, -92, 19), (240, 0.5, -102, 19), (250, -2.5, -104, 18.4)]
+    g.loft("wood", z_rings(stock, e=2.9), sharp=60)
     g.prof("steel_d", [(250, -3), (256, -5), (256, -98), (249, -106), (245, -101)], -19, 19, bev=0.8, r=0.8)
     for i in range(5):
         y = -14 - i * 17
         g.decal("void", [(-15, y - 1.3, 256.15), (15, y - 1.3, 256.15), (15, y + 1.3, 256.15), (-15, y + 1.3, 256.15)], (0, 0, 1))
     for sx in (1, -1):
         g.pin("steel_d", sx * 15.6, -92, 250, 2.4, h=0.5, side=sx, seg=8)
-    g.prof("wood", mirror_x([(0, -37), (13, -37), (20.5, -31), (23.5, -16), (23.5, 4)]), -447, -232, plane="xy", bev=1.4, wear=0.2, seg=2)
-    g.prof("wood", mirror_x([(23.5, 2), (23.9, 10), (22.8, 22), (17.2, 30.5), (9, 32.8)]), -447, -302, plane="xy", bev=1.4, wear=0.2, seg=2)
-    for sx in (1, -1):
-        for i in range(4):
-            z = -330 - i * 17
-            g.patch_x("wood_d", sx * 23.62, [(z, -24), (z - 4.5, -24), (z - 4.5, -6), (z, -6)], r=0.8)
+    lower = [(-232, 6, -33, 19), (-240, 6, -36, 21.5), (-280, 6, -40, 24.2), (-330, 6, -42, 25.2), (-390, 6, -40, 24.4), (-438, 6, -36.5, 22.4), (-447, 5, -34, 21)]
+    g.loft("wood", z_rings(lower, e=2.7), sharp=60)
+    upper = [(-302, 31.5, -2, 19.8), (-308, 33, -3, 21.4), (-370, 34, -3, 22), (-440, 33, -3, 21), (-447, 31.5, -2, 19.8)]
+    g.loft("wood", z_rings(upper, e=2.5), sharp=60)
     g.prof("steel_d", mirror_x([(0, -39), (14, -39), (22, -33), (25, -18), (25, 8), (24, 14), (23, 24), (17, 32), (9, 34)]), -454, -447, plane="xy", bev=0.5)
     # barrel, gas tube, gas block, front sight, cleaning rod, slant brake
     g.lathe("gun_l", [(-232, 9.4), (-592, 8.7)], seg=14, caps=(False, False))
@@ -967,9 +972,8 @@ def build_m40():
         g.slot_r("void", i * 90 + 22.5 * 0 + 11.25, 10.8 * 0.98 + 0.1, -884, -872, 2.0, ends=False)
     # stock: fore-end / action bedding, buttstock, pistol grip, cheek riser, recoil pad
     g.prof("od", mirror_x([(0, -55), (24, -55), (30, -49), (30, -14), (26, -3), (19, -1), (12, -5), (0, -9)]), -522, -5, plane="xy", bev=2.5, wear=0.15, seg=2)
-    butt = [(-8, 3), (40, 6), (130, 17), (260, 21), (318, 18), (322, 16), (322, -100), (318, -112), (290, -110), (230, -90), (160, -62), (110, -52), (28, -52), (-8, -50)]
-    g.prof("od", butt, -21, 21, bev=3.5, wear=0.15, r=3.0, rn=2, seg=2,
-           warp=lambda x, y, z: (x * (0.8 + 0.2 * min(1.0, max(0.0, (z - 20.0) / 160.0))), y, z))
+    butt = [(-8, 3, -50, 16.5), (40, 6, -52, 16.8), (100, 13, -52, 17.4), (150, 17, -60, 18.6), (200, 19, -78, 20), (250, 20, -97, 21), (300, 19, -110, 21.4), (322, 16, -111, 21)]
+    g.loft("od", z_rings(butt, e=3.0), sharp=60)
     gs = [(-48, 2, 24, 19.5, 3.0), (-75, 10, 22, 19.5, 2.8), (-105, 21, 21, 19, 2.8), (-124, 28, 21, 18, 3.0)]
     g.loft("od", [sup_xz(y, cz, rx, rz, e=e, n=14) for (y, cz, rz, rx, e) in gs], caps=(True, True), sharp=70)
     g.prof("rubber", [(321.5, 17), (333, 13), (334, -98), (323, -110)], -21.5, 21.5, bev=2.2, r=2.0)
@@ -1075,6 +1079,9 @@ def build_d50():
     g.disc("void", (0, 0, -0.2), (0, 0, -1), 6.4, seg=6)
     g.prof("satin", mirror_x([(0, -15), (11, -15), (14.8, -10), (14.8, 22), (11, 27.5), (6, 27.5)]), 14, 46, plane="xy", bev=1.4, wear=0.5)
     # slide with ejection port, serrations, rail and sights
+    for sx in (1, -1):
+        g.prof("satin", [(50, 9), (120, 9), (120, 11), (50, 11)], sx * 15.6, sx * 16.5, bev=0.5)
+        g.patch_x("void", sx * 15.95, [(46, -9.9), (262, -9.9), (262, -8.9), (46, -8.9)])
     slide = [(44, -10), (44, 22), (52, 27.2), (250, 27.2), (262, 24), (264, 18), (264, -10)]
     g.prof("satin", slide, -15.8, 15.8, bev=1.0, wear=0.5, r=1.2)
     g.patch_x("void", 15.95, [(126, 1), (190, 1), (190, 22), (126, 22)], r=3.0)
@@ -1099,16 +1106,10 @@ def build_d50():
     g.prof("steel_d", [(138, -34), (146, -34), (143, -58), (137, -60)], -2.4, 2.4, bev=0.5)
     gs = [(-34, 219, 33, 14.5, 3.2), (-60, 221, 33, 14.5, 3.0), (-95, 225, 33, 14.5, 3.0), (-130, 229, 33, 14.5, 3.0), (-148, 232, 33.5, 14.0, 3.2)]
     g.loft("gun_d", [sup_xz(y, cz, rx, rz, e=e, n=16) for (y, cz, rz, rx, e) in gs], caps=(True, True), sharp=70)
-    panel = [(190, -38, 3), (248, -38, 3), (257, -62), (261, -118), (266, -142, 3), (226, -147, 3), (214, -112), (204, -70)]
+    ps = [(-37, 192, 246, 11), (-41, 190, 249, 17.4), (-70, 194, 253, 19), (-105, 201, 257, 19.4), (-138, 208, 261, 18.6), (-145, 211, 261, 13.5)]
+    g.loft("grip", [sup_xz(y, (zf + zb) / 2, rx, (zb - zf) / 2, e=2.5, n=24) for (y, zf, zb, rx) in ps], caps=(True, True), sharp=75, tint=0.4)
     for sx in (1, -1):
-        g.prof("poly", panel, sx * 13.4, sx * 18.4, bev=1.6, r=2.5, capbev=(sx < 0, sx > 0), tint=0.6)
-        for i in range(14):
-            y = -48 - i * 6.6
-            zf = 200 + (-48 - y) * 0.30
-            zb = 246 + (-48 - y) * 0.17
-            g.patch_x("void", sx * 18.55, [(zf, y), (zb, y), (zb, y + 1.4), (zf, y + 1.4)])
-        g.disc("poly_l", (sx * 18.55, -52, 214), (sx, 0, 0), 5.0, seg=12)
-        g.pin("steel_d", sx * 18.4, -134, 232, 2.4, h=0.5, side=sx, seg=8)
+        g.pin("steel_d", sx * 18.2, -124, 234, 2.8, h=1.2, side=sx, seg=10)
     g.box("steel_d", -17.5, 17.5, -154, -147, 196, 270, bev=1.0, wear=0.4)
     # hammer, safety, magazine release, slide stop
     g.prof("steel_d", [(260, -2), (270, 0), (277, 12), (273, 20), (264, 14)], -3.5, 3.5, bev=0.9, r=1.2)
@@ -1116,7 +1117,7 @@ def build_d50():
         g.pin("gun_d", sx * 15.1, -16, 244, 5.0, h=1.6, side=sx, seg=10)
         g.prof("gun_d", [(226, -17), (246, -20), (248, -14), (230, -11)], sx * 15.1, sx * 19.2, bev=0.8, r=0.8)
         g.patch_x("red", sx * 15.2, [(236, -24), (240, -24), (240, -20), (236, -20)])
-    g.pin("steel_d", -15.0, -44, 176, 4.0, h=1.6, side=-1, seg=10)
+    g.pin("steel_d", -15.0, -27, 180, 4.0, h=1.6, side=-1, seg=10)
     g.pin("steel_d", 15.0, -22, 108, 2.6, h=0.7, side=1, seg=8)
     g.pin("steel_d", -15.0, -22, 108, 2.6, h=0.7, side=-1, seg=8)
 
@@ -1166,12 +1167,12 @@ def build_knife():
 # ---------------------------------------------------------------------------
 def build_axe():
     g = Gun("axe", 1.0, (0, -100.0, -340.0), [0, -0.1, -0.34])
-    st = [(-338, -93, -101), (-330, -76, -115), (-320, -60, -123), (-305, -42, -128), (-290, -24, -130), (-270, -22, -130), (-250, -22, -129),
-          (-238, -22, -125), (-228, -48, -118), (-218, -76, -110), (-210, -94, -104)]
+    st = [(-332, -76, -82), (-326, -62, -92), (-316, -47, -98), (-302, -33, -103), (-288, -22, -105), (-268, -20, -105), (-250, -20, -104),
+          (-238, -20, -101), (-228, -40, -96), (-220, -60, -90), (-214, -76, -84)]
     main, edge = [], []
     for (z, yt, ye) in st:
         t = 6.0 * min(1.0, (yt - ye) / 30.0)
-        ym = ye + min(46.0, 0.6 * (yt - ye))
+        ym = ye + min(15.0, 0.6 * (yt - ye))
         main.append([(-t, yt, z), (t, yt, z), (t, ym, z), (-t, ym, z)])
         edge.append([(-t, ym, z), (t, ym, z), (0.35, ye, z), (-0.35, ye, z)])
     g.loft("blade_d", main, caps=(True, True), sharp=30, tint=0.2)
@@ -1179,12 +1180,13 @@ def build_axe():
     # eye block and spike poll
     g.box("blade_d", -9.0, 9.0, -24, 21, -284, -242, bev=2.4, wear=0.5)
     rings = []
-    for k in range(6):
-        f = k / 5.0
-        y = 22 + f * 72
-        hz = 20 * (1 - f) ** 0.9 + 1.5
-        w = 8.6 - 7.0 * f
-        rings.append([(-w, y, -264 - hz), (w, y, -264 - hz), (w, y, -264 + hz), (-w, y, -264 + hz)])
+    for k in range(8):
+        f = k / 7.0
+        y = 19 + f * 58
+        hz = 15 * (1 - f) ** 0.8 + 1.0
+        w = 7.0 - 5.8 * f
+        zc = -264 + 16 * f * f      # swept back
+        rings.append([(-w, y, zc - hz), (w, y, zc - hz), (w, y, zc + hz), (-w, y, zc + hz)])
     g.loft("blade_d", rings, caps=(True, True), sharp=40, tint=0.0)
     for sx in (1, -1):
         g.pin("steel", sx * 9.0, -2, -264, 3.2, h=0.8, side=sx, seg=8)

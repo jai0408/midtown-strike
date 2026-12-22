@@ -2,7 +2,7 @@
 // (tools/blender/build_lodge_props.py), rounded body panels, dual rear wheels, interior seats behind tinted glass,
 // baked PBR atlas (albedo / normal / ORM) with road grime, sun fade, rust and dirt streaks.
 // bus_clean = lightly weathered; bus_old = dusty, rusty, two flat tyres and a sag (its own atlas, same UV layout).
-// Cost: 2 draw calls per bus (body atlas + glass), ~20k triangles each.
+// Cost: 4 draw calls per bus (body atlas, glass, two wheel housings), ~20k triangles each.
 import { smoothPaint } from './paint.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -44,6 +44,12 @@ function addBusColliders(world, x, z, yaw, yBase) {
   }
 }
 
+/** Dark fillers for the rear wheel housings, bus-local metres (front = -Z): between the wheels, and over them. */
+const HOUSINGS = [
+  { size: [0.86, 0.6, 1.6], centre: [0, 0.62, 2.75] },
+  { size: [2.2, 0.42, 1.6], centre: [0, 1.06, 2.75] },
+];
+
 /**
  * Builds the two school buses between the lodges.
  * @param {(x:number, z:number)=>number} groundAt Terrain height function
@@ -64,6 +70,8 @@ export function buildSchoolBuses(groundAt, world) {
   }
 
   const owned = [];
+  // Closes the rear wheel housings: the baked arch liners have no inner side, so daylight showed through.
+  const housing = { geometry: new THREE.BoxGeometry(), material: new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.95 }) };
   let disposed = false;
   loadLodgeProps().then((gltf) => {
     if (disposed) return;
@@ -110,6 +118,12 @@ export function buildSchoolBuses(groundAt, world) {
       src.rotation.order = 'YXZ';
       src.rotation.set(THREE.MathUtils.clamp(Math.atan2(fy - ry, 2 * L), -0.12, 0.12), yaw, 0);
       src.position.set(x, Math.max(fy, ry) * 0.5 + Math.min(fy, ry) * 0.5, z);
+      for (const { size, centre } of HOUSINGS) {
+        const filler = new THREE.Mesh(housing.geometry, housing.material);
+        filler.scale.set(...size);
+        filler.position.set(...centre);
+        src.add(filler);
+      }
       group.add(src);
     });
   }).catch((e) => console.warn('school bus props failed to load', e));
@@ -118,6 +132,8 @@ export function buildSchoolBuses(groundAt, world) {
     group,
     dispose() {
       disposed = true;
+      housing.geometry.dispose();
+      housing.material.dispose();
       const seen = new Set();
       for (const o of owned) {
         o.geometry.dispose();

@@ -20,13 +20,19 @@ const NOISE_GLSL = /* glsl */`
       f.z
     );
   }
-  float wMicroFast(vec3 p, float isMetal) {
-    return wNoise(mix(p * 460.0, vec3(p.x * 340.0, p.y * 340.0, p.z * 78.0), isMetal));
-  }
-  float wMicroHeight(vec3 p, float isMetal) {
-    // Anisotropic brushed metal along barrel Z vs fine tactile polymer stipple
-    vec3 q = mix(p * 460.0, vec3(p.x * 340.0, p.y * 340.0, p.z * 78.0), isMetal);
-    return wNoise(q) * 0.65 + wNoise(q * 2.2) * 0.35;
+  // material of a vertex, told apart by its class (MAT_CLASSES in core/pbr.js)
+  float wIs(vec2 rm, float rough) { return step(abs(rm.x - rough), 0.012) * step(rm.y, 0.05); }
+  /** Surface relief, 0..1: brushed steel, blasted gunmetal, wood pores, checkering, leather, moulded polymer. */
+  float wRelief(vec3 p, vec2 rm) {
+    if (rm.y > 0.95) return wNoise(vec3(p.xy * 1500.0, p.z * 90.0));
+    if (rm.y > 0.25) return wNoise(p * 1150.0);
+    if (wIs(rm, 0.62) > 0.5) return wNoise(vec3(p.xy * 900.0, p.z * 38.0));
+    if (wIs(rm, 0.68) > 0.5) {
+      vec2 d = abs(fract(vec2(p.y + p.z * 0.6, p.y - p.z * 0.6) * 330.0) - 0.5) * 2.0;
+      return 1.0 - max(d.x, d.y);
+    }
+    if (wIs(rm, 0.76) > 0.5) return wNoise(p * 420.0);
+    return wNoise(p * 980.0);
   }
 `;
 
@@ -68,35 +74,44 @@ export function createWeaponMaterial() {
         ${NOISE_GLSL}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float wIsMetal = smoothstep(0.25, 0.70, vRm.y);
-        float wGrain = wMicroHeight(vObj, wIsMetal);
-        // Uniform-flow bevel curvature detector for subtle anodized edge wear (Mali-safe)
+        float wGun = wIsMetal * step(vRm.y, 0.95);
+        // fine relief fades out with distance instead of shimmering
+        float wNear = 1.0 - smoothstep(0.7, 2.2, length(vViewPosition));
+        float wFine = mix(0.5, wRelief(vObj, vRm), wNear);
+        float wCloud = wNoise(vObj * 26.0) * 0.6 + wNoise(vObj * 71.0) * 0.4;       // oil, dust and handling
         float wEdge = clamp(length(fwidth(vObjN)) * 2.2, 0.0, 1.0);
-        // Brushed/stippled surface albedo micro-variation
-        diffuseColor.rgb *= 1.0 + (wGrain - 0.5) * mix(0.24, 0.18, wIsMetal);
-        // Crisp worn-anodizing metallic edge catch on machined rails, bevels & optic shroud
-        diffuseColor.rgb += mix(vec3(0.018, 0.018, 0.017), vec3(0.105, 0.112, 0.124), wIsMetal) * (wEdge * 0.85);`)
+        if (wIs(vRm, 0.62) > 0.5) {
+          // wood: growth rings cut lengthways, darker pores, oil soaked in unevenly
+          float bend = wNoise(vObj * vec3(24.0, 24.0, 6.0)) * 2.6;
+          float ring = 0.5 + 0.5 * sin((vObj.y * 210.0 + vObj.x * 120.0) + bend * 3.2 + vObj.z * 5.0);
+          float streak = wNoise(vec3(vObj.xy * 260.0, vObj.z * 9.0));
+          diffuseColor.rgb *= mix(vec3(0.56, 0.48, 0.42), vec3(1.34, 1.30, 1.18), ring * 0.45 + streak * 0.55);
+          diffuseColor.rgb *= (0.80 + 0.34 * wFine) * (0.82 + 0.36 * wCloud);
+        } else if (wIs(vRm, 0.68) > 0.5) {
+          diffuseColor.rgb *= 0.62 + 0.75 * wFine;
+        } else {
+          diffuseColor.rgb *= 1.0 + (wFine - 0.5) * mix(0.16, 0.22, wIsMetal) + (wCloud - 0.5) * mix(0.16, 0.34, wGun);
+        }
+        // finish rubbed through to bare metal on edges, in patches rather than as an outline
+        float wRub = wEdge * smoothstep(0.30, 0.62, wCloud) * wIsMetal;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.40, 0.40, 0.41), wRub * 0.7);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor *= vRm.x;
-        // Micro-roughness breakup + glossier worn bevel edges; keep >= 0.14 for phone half-float safety
-        roughnessFactor = clamp(
-          roughnessFactor + (wGrain - 0.5) * mix(0.20, 0.16, wIsMetal) - wEdge * 0.24 * wIsMetal,
-          0.14, 0.96
-        );`)
+        // handled areas are polished, the rest stays dull; keep >= 0.14 for phone half-float safety
+        roughnessFactor = clamp(roughnessFactor + (wFine - 0.5) * 0.14 + (0.5 - wCloud) * mix(0.18, 0.55, wGun) - wRub * 0.12, 0.14, 0.96);`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
-        metalnessFactor *= vRm.y;
-        metalnessFactor = clamp(metalnessFactor + wEdge * 0.15 * wIsMetal, 0.0, 1.0);`)
+        metalnessFactor = clamp(metalnessFactor * vRm.y + wRub * 0.12, 0.0, 1.0);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        if (dot(vViewPosition, vViewPosition) < 2.6) {
-          // Subtle object-space micro-bump for close-up FPP view (skipped on distant 3P bots)
-          float eps = 0.0009;
-          float h0 = wMicroFast(vObj, wIsMetal);
+        if (dot(vViewPosition, vViewPosition) < 2.6) {   // close-up only; skipped on distant soldiers
+          float eps = 0.0004;
+          float h0 = wRelief(vObj, vRm);
           vec3 g = vec3(
-            wMicroFast(vObj + vec3(eps, 0.0, 0.0), wIsMetal) - h0,
-            wMicroFast(vObj + vec3(0.0, eps, 0.0), wIsMetal) - h0,
-            wMicroFast(vObj + vec3(0.0, 0.0, eps), wIsMetal) - h0
+            wRelief(vObj + vec3(eps, 0.0, 0.0), vRm) - h0,
+            wRelief(vObj + vec3(0.0, eps, 0.0), vRm) - h0,
+            wRelief(vObj + vec3(0.0, 0.0, eps), vRm) - h0
           );
-          vec3 gView = vMvX * g.x + vMvY * g.y + vMvZ * g.z;
-          normal = normalize(normal + gView * mix(0.36, 0.20, wIsMetal));
+          float amount = wIs(vRm, 0.68) > 0.5 ? -1.1 : (wIs(vRm, 0.62) > 0.5 ? -0.22 : mix(-0.20, -0.12, wIsMetal));
+          normal = normalize(normal + (vMvX * g.x + vMvY * g.y + vMvZ * g.z) * amount * wNear);
         }`)
       .replace('#include <opaque_fragment>', `
         {
@@ -108,7 +123,7 @@ export function createWeaponMaterial() {
         }
         #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'weapon-tactical-v2';
+  m.customProgramCacheKey = () => 'weapon-tactical-v3';
   return m;
 }
 

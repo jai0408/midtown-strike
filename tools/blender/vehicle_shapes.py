@@ -213,8 +213,9 @@ class Shape:
     def patch(self, u0, u1, lo, hi, surf, off=.006, uv=None, n=None, both=True, skirt=True, side=1):
         """Panel between u0..u1 with lower / upper edges lo, hi: numbers or [at u0, at u1]."""
         m = self.m
-        off += .03 if self.lod == 2 else 0      # one flat quad must clear the curved corner behind it
-        n = max(1, min(n or 99, (max(1, math.ceil((u1 - u0) * 7)), max(1, math.ceil((u1 - u0) * 4)), 1)[self.lod]))
+        lod = min(self.lod, 1) if surf == 'lamp' else self.lod      # lamps keep their curve, the glow quads sit on it
+        off += .03 if lod == 2 else 0           # one flat quad must clear the curved corner behind it
+        n = max(1, min(n or 99, (max(1, math.ceil((u1 - u0) * 7)), max(1, math.ceil((u1 - u0) * 4)), 1)[lod]))
         L = lo if isinstance(lo, (list, tuple)) else (lo, lo)
         H = hi if isinstance(hi, (list, tuple)) else (hi, hi)
         cols = []
@@ -276,12 +277,14 @@ class Shape:
             u = 1 + math.asin(min(1, (x - flat) / (self.rx2 if rear else self.rx))) / (math.pi / 2)
         return 5 - u if rear else u
 
-    def quad_on(self, u0, u1, lo, hi, off=.016):
-        """Flat glow quads (left and right) just in front of a lamp patch."""
+    def quad_on(self, u0, u1, lo, hi, off=.022, n=3):
+        """Glow quads (left and right, n along the curve) just in front of a lamp patch."""
         out = []
         for sg in (1, -1):
-            out.append([[float(c) for c in (self.point(u, y) + self.normal(u, y) * off) * [sg, 1, 1]]
-                        for u, y in ((u0, lo), (u1, lo), (u1, hi), (u0, hi))])
+            for i in range(n):
+                a, b = lerp(u0, u1, i / n), lerp(u0, u1, (i + 1) / n)
+                out.append([[float(c) for c in (self.point(u, y) + self.normal(u, y) * off) * [sg, 1, 1]]
+                            for u, y in ((a, lo), (b, lo), (b, hi), (a, hi))])
         return out
 
     # ------------------------------------------------------------------ cabin

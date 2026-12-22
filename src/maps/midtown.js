@@ -59,12 +59,12 @@ export async function buildMidtown(onProgress) {
   );
   // Below High only the buildings cast sun shadows: the cars and street props
   // are most of the city's triangles and would be drawn a second time.
-  const setQuality = (name) => {
+  const setQuality = (name, hdr = name !== 'low') => {
     const all = name === 'high' || name === 'ultra';
     FACADE_PARALLAX_DIST.value = all ? 190.0 : 0.0;
     SHOP_PARALLAX_DIST.value = all ? 160.0 : 0.0;
-    // Low blends in 8-bit display space, where a pool can at most double what is under it
-    city.materials.pool.color.setRGB(...(name === 'low' ? POOL_LOW : POOL_HDR));
+    // Without the HDR post chain (Low, or a GPU that lacks it) pools blend in 8-bit display space, where a pool can at most double what is under it
+    city.materials.pool.color.setRGB(...(hdr ? POOL_HDR : POOL_LOW));
     MED_WET_SPEC.value = all ? 0.20 : 1.0;
     city.group.traverse((m) => {
       if (!m.isMesh) return;

@@ -26,7 +26,7 @@ const WINDOW_TRIM_H = 22;   // modelled sills and lintels up to this height abov
 
 // which vertex attributes each material family needs
 const LAYOUT = {
-  walk: { uv: true }, flat: { rm: true }, glow: { normal: false }, marks: { uv: true, color: false },
+  walk: { uv: true }, flat: { rm: true }, trim: { rm: true }, glow: { normal: false }, marks: { uv: true, color: false },
   crate: { uv: true }, container: { uv: true },
   shop: { uv: true, color: false }, ads: { uv: true, normal: false, color: false },
   adsA: { uv: true, normal: false, color: false }, adsB: { uv: true, normal: false, color: false },
@@ -37,10 +37,11 @@ const LAYOUT = {
 for (let i = 0; i < T.FACADES.length; i++) LAYOUT['facade' + i] = { uv: true };
 
 // draw distance per family (metres); Infinity = fog decides
-const RANGE = { flat: 520, glow: 700, marks: 380, shop: 560, signs: 160, pool: 420, foliage: 280, bark: 280 };
+const RANGE = { flat: 520, trim: 240, glow: 700, marks: 380, shop: 560, signs: 160, pool: 420, foliage: 280, bark: 280 };
 // Trees are small and numerous: finer chunks so the draw distance
 // above can actually drop the far ones (the default grid's chunks are ~360 m wide).
-const FINE_GRID = { foliage: 12, bark: 12 };
+// Shop fronts and window surrounds (trim: drawn with the flat material) are dense and only matter up close.
+const FINE_GRID = { foliage: 12, bark: 12, trim: 12 };
 
 // World-space low-frequency variation that breaks up texture tiling on the
 // big ground surfaces: tonal drift, plus damp patches that turn glossy.
@@ -466,9 +467,9 @@ export function buildCity({ onProgress } = {}) {
   let tris = 0;
   for (const [key, b] of builders) {
     if (!b.ni) continue;
-    const mesh = new THREE.Mesh(b.build(), M[b.mat]);
-    mesh.receiveShadow = b.mat === 'flat' || b.mat === 'crate' || b.mat === 'container' || b.mat === 'walk' || b.mat === 'marks' || b.mat === 'foliage' || b.mat === 'bark' || b.mat === 'grass' || b.mat === 'soil' || b.mat.startsWith('facade');
-    mesh.castShadow = b.mat === 'flat' || b.mat === 'crate' || b.mat === 'container' || b.mat.startsWith('facade');
+    const mesh = new THREE.Mesh(b.build(), M[b.mat === 'trim' ? 'flat' : b.mat]);
+    mesh.receiveShadow = b.mat === 'flat' || b.mat === 'trim' || b.mat === 'crate' || b.mat === 'container' || b.mat === 'walk' || b.mat === 'marks' || b.mat === 'foliage' || b.mat === 'bark' || b.mat === 'grass' || b.mat === 'soil' || b.mat.startsWith('facade');
+    mesh.castShadow = b.mat === 'flat' || b.mat === 'trim' || b.mat === 'crate' || b.mat === 'container' || b.mat.startsWith('facade');
     if (b.mat === 'foliage' || b.mat === 'bark') mesh.userData.shadowHigh = true; // main.js shadowCasters(): High/Ultra only
     mesh.matrixAutoUpdate = false;
     mesh.name = key;
@@ -580,8 +581,8 @@ export function addBuilding(ctx, b) {
         }
       }
       const u1 = run + len / tDef.tileW;
-      if (coreZone && ti === 0 && !b.simple && b.style >= 2) {
-        dressWindows(R, [ax, az, bx, bz], tDef, { u0: run }, yLow + 0.8, Math.min(y1 - 1, yLow + WINDOW_TRIM_H), STYLE_CORNICE[b.style]);
+      if (coreZone && ti === 0 && !b.simple && b.style >= 2 && b.shops & bit) {   // street fronts only
+        dressWindows(B('trim', cx, cz), [ax, az, bx, bz], tDef, { u0: run }, yLow + 0.8, Math.min(y1 - 1, yLow + WINDOW_TRIM_H), STYLE_CORNICE[b.style]);
         R.setRM(0.85, 0);
       }
       tG.wall(ax, az, bx, bz, yLow, y1, tint, [run, yLow / tDef.tileH + vOff, u1, y1 / tDef.tileH + vOff]);

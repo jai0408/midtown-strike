@@ -20,9 +20,11 @@ export const MAT_CLASSES = [
   [0.14, 1.00], // 9  chrome / polished metal
   [0.10, 0.40], // 10 lens / coated optics
   [0.70, 0.60], // 11 rough cast metal, rusty or dirty steel
+  [0.68, 0.00], // 12 checkered grip panels (pattern in game/weapon_look.js)
+  [0.76, 0.00], // 13 leather
 ];
 export const MAT = {
-  matte: 0, paint: 1, gunmetal: 2, steel: 3, polymer: 4, rubber: 5, wood: 6, glass: 7, fabric: 8, chrome: 9, lens: 10, cast: 11,
+  matte: 0, paint: 1, gunmetal: 2, steel: 3, polymer: 4, rubber: 5, wood: 6, glass: 7, fabric: 8, chrome: 9, lens: 10, cast: 11, grip: 12, leather: 13,
 };
 
 const NOISE = /* glsl */`

@@ -21,8 +21,8 @@ import { F_DEFAULT, S_WOOD } from '../core/physics.js';
 const CHUNK = 32;
 const ORIGIN = new THREE.Vector3();
 // The atlases were painted darker than real foliage (leaf albedo is about 0.1); bring them up, slightly less green.
-// Impostors carry baked crown shading on top, so they need more.
-const LEAF_GAIN = [1.62, 1.36, 1.6], IMPOSTOR_GAIN = [2.0, 1.85, 2.0], GRASS_GAIN = [1.75, 1.5, 1.5];
+// Impostors are baked unlit from LOD0, so they take the same gain.
+const LEAF_GAIN = [1.62, 1.36, 1.6], IMPOSTOR_GAIN = LEAF_GAIN, GRASS_GAIN = [1.75, 1.5, 1.5];
 const TIME_WRAP = 20 * Math.PI; // wind frequencies are multiples of 0.1 so the wrap is seamless
 
 /** Per-quality settings. dist/lod0 are metres at drawScale 1; grass is the radius around the camera. */
@@ -346,6 +346,8 @@ function windMaterial(p) {
             // Sculptural canopy depth: cooler/deeper inner foliage, warmer sunlit outer tips
             float tip = smoothstep(0.08, 0.88, vCrown);
             diffuseColor.rgb *= mix(vec3(0.66, 0.72, 0.74), vec3(1.06, 1.08, 0.94), tip);
+            // the painted atlas is purer green than living leaves
+            diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))), diffuseColor.rgb, 0.78);
           }`)
         .replace('#include <normal_fragment_begin>',
           THREE.ShaderChunk.normal_fragment_begin.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;'))

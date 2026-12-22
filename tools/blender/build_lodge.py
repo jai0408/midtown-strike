@@ -3602,18 +3602,18 @@ def vehicle(x, z, rot, kind, tint):
         # Sculpted front fenders & hood smoothly continuing beltline forward from cowl (x = 1.12..2.70)
         loft("carpaint", [
             (1.12, 0.93, 1.15, W),
-            (1.70, 0.93, 1.12, W * 0.99),
-            (2.26, 0.91, 1.05, W * 0.96),
-            (2.58, 0.86, 0.97, W * 0.90),
-            (2.70, 0.78, 0.90, W * 0.82),
+            (1.70, 0.93, 1.14, W * 0.995),
+            (2.26, 0.92, 1.12, W * 0.985),
+            (2.58, 0.88, 1.08, W * 0.96),
+            (2.70, 0.84, 1.01, W * 0.92),
         ], 20, 0.28, tint, caps=True, var=0.015)
         # Subtle sculpted hood power-dome
         loft("carpaint", [
-            (1.20, 1.11, 1.185, 0.94), (1.85, 1.08, 1.15, 0.84), (2.46, 1.00, 1.06, 0.68),
+            (1.20, 1.11, 1.195, 1.10), (1.85, 1.09, 1.18, 1.04), (2.50, 1.04, 1.12, 0.94),
         ], 14, 0.50, tint, caps=True, var=0.012)
         # Front nose apron ahead of front wheels (x = 2.24..2.68)
         loft("carpaint", [
-            (2.24, 0.48, 0.95, W * 0.96), (2.56, 0.50, 0.92, W * 0.90), (2.68, 0.54, 0.88, W * 0.82),
+            (2.24, 0.48, 0.98, W * 0.985), (2.56, 0.50, 0.96, W * 0.96), (2.69, 0.54, 0.94, W * 0.92),
         ], 16, 0.28, tint, caps=True, var=0.015)
         # Rear quarter apron behind rear wheels (x = -2.66..-2.26)
         loft("carpaint", [
@@ -3701,12 +3701,12 @@ def vehicle(x, z, rot, kind, tint):
         rbox("carchrome", -2.84, 0.43, -0.95, -2.66, 0.60, 0.95, "#b8c0c8", k=0.03, p=0.35, M=10)
         rbox("cartrim", -2.85, 0.54, -0.42, -2.67, 0.62, 0.42, "#1c1f24", k=0.015, p=0.3, M=8)
         # Wide framed radiator grille with horizontal chrome slats
-        rbox("carchrome", 2.62, 0.68, -0.56, 2.74, 0.94, 0.56, "#bcc4cc", k=0.02, p=0.3, M=8)
-        box("cartrim", 2.66, 0.71, -0.52, 2.755, 0.91, 0.52, "#14161a", 0.3, dirt=False)
-        for gy_ in (0.76, 0.81, 0.86):
-            box("carchrome", 2.74, gy_ - 0.012, -0.50, 2.775, gy_ + 0.012, 0.50, "#ced5dc", 0.3, dirt=False)
+        rbox("carchrome", 2.62, 0.68, -0.60, 2.74, 1.02, 0.60, "#bcc4cc", k=0.02, p=0.3, M=8)
+        box("cartrim", 2.66, 0.71, -0.56, 2.755, 0.99, 0.56, "#14161a", 0.3, dirt=False)
+        for gy_ in (0.76, 0.82, 0.88, 0.94):
+            box("carchrome", 2.74, gy_ - 0.012, -0.54, 2.775, gy_ + 0.012, 0.54, "#ced5dc", 0.3, dirt=False)
         for sg in (-1, 1):
-            vlight(2.68, 0.83, sg * 0.72, "head")
+            vlight(2.70, 0.91, sg * 0.77, "head")
             vlight(-2.72, 0.94, sg * 0.87, "tail")
             rbox("glass", 2.78, 0.51, sg * 0.64 - 0.07, 2.83, 0.59, sg * 0.64 + 0.07, "#eef4fa", k=0.015, p=0.4, M=6)
     else:
@@ -3720,13 +3720,13 @@ def vehicle(x, z, rot, kind, tint):
         loft("carpaint", [(-0.92, 0.40, 1.18, W), (0.0, 0.40, 1.18, W), (0.94, 0.40, 1.16, W)], 20, 0.24, tint, caps=True, var=0.015)
         # Front & rear upper fenders over wheel arches
         loft("carpaint", [
-            (0.92, 0.90, 1.16, W), (1.50, 0.90, 1.12, W * 0.985), (1.96, 0.89, 1.05, W * 0.95),
-            (2.24, 0.86, 0.98, W * 0.88), (2.36, 0.78, 0.90, W * 0.78),
+            (0.92, 0.90, 1.16, W), (1.50, 0.90, 1.145, W * 0.995), (1.96, 0.90, 1.12, W * 0.98),
+            (2.24, 0.87, 1.07, W * 0.95), (2.36, 0.83, 1.00, W * 0.90),
         ], 20, 0.28, tint, caps=True, var=0.015)
         loft("carpaint", [
             (-2.34, 0.90, 1.12, W * 0.88), (-2.16, 0.90, 1.18, W * 0.96), (-1.50, 0.90, 1.18, W), (-0.90, 0.90, 1.18, W),
         ], 20, 0.26, tint, caps=True, var=0.015)
-        loft("carpaint", [(1.98, 0.46, 0.92, W * 0.94), (2.26, 0.48, 0.88, W * 0.88), (2.36, 0.54, 0.85, W * 0.78)], 16, 0.28, tint, caps=True, var=0.015)
+        loft("carpaint", [(1.98, 0.46, 0.96, W * 0.98), (2.26, 0.48, 0.94, W * 0.95), (2.36, 0.54, 0.92, W * 0.90)], 16, 0.28, tint, caps=True, var=0.015)
         loft("carpaint", [(-2.34, 0.48, 0.92, W * 0.88), (-2.16, 0.44, 0.92, W * 0.96), (-1.98, 0.42, 0.92, W)], 16, 0.24, tint, caps=True, var=0.015)
 
         # Solid sculpted SUV roof + solid rear tailgate surround & tapered D-pillars + tinted glass
@@ -3758,10 +3758,10 @@ def vehicle(x, z, rot, kind, tint):
         side_slit(-0.92, 0.52, 1.14, hw + 0.004)
         rbox("cartrim", 2.26, 0.42, -0.90, 2.48, 0.64, 0.90, "#202328", k=0.03, p=0.35, M=10)
         rbox("cartrim", -2.48, 0.42, -0.92, -2.26, 0.64, 0.92, "#202328", k=0.03, p=0.35, M=10)
-        rbox("carchrome", 2.28, 0.68, -0.52, 2.42, 0.91, 0.52, "#bcc4cc", k=0.02, p=0.3, M=8)
-        box("cartrim", 2.34, 0.71, -0.48, 2.435, 0.88, 0.48, "#14161a", 0.3, dirt=False)
+        rbox("carchrome", 2.28, 0.68, -0.56, 2.42, 1.00, 0.56, "#bcc4cc", k=0.02, p=0.3, M=8)
+        box("cartrim", 2.34, 0.71, -0.52, 2.435, 0.97, 0.52, "#14161a", 0.3, dirt=False)
         for sg in (-1, 1):
-            vlight(2.35, 0.84, sg * 0.70, "head")
+            vlight(2.36, 0.90, sg * 0.74, "head")
             vlight(-2.38, 0.96, sg * 0.84, "tail")
 
     # ---- 5. REAL 3D WHEELS, FENDER CUTOUTS & INNER CHASSIS ----

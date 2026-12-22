@@ -62,6 +62,9 @@ export const HOLD = {
 };
 HOLD.sniper = HOLD.rifle;
 
+// The fist on a melee handle, relative to the weapon: the pistol grip hand, tipped so the grip runs along the handle.
+export const MELEE_HAND = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2).multiply(HOLD.pistol.R);
+
 export const FP_SHOULDER = { L: [0.0, -0.08, -0.13], R: [0.0, -0.03, -0.06] };
 export const NO_SHIFT = [0, 0, 0];
 export const FP_WRIST_MAX = 0.35;

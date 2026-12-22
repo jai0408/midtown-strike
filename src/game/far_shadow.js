@@ -62,7 +62,7 @@ export function createFarShadow(renderer, scene) {
   const centre = new THREE.Vector2(1e9, 1e9);
   let opts = null, size = 0, distance = 420;
 
-  /** o: { group, radius, follow (metres moved before a refresh, 0 = fixed at the origin), prepare?(on) } or null */
+  /** o: { group, radius, follow (metres moved before a refresh, 0 = fixed at the origin), prepare?(on, x, z, radius) } or null */
   function setMap(o) { opts = o; centre.set(1e9, 1e9); apply(); }
   /** How far back the sun camera stands: far enough that the tallest roofs stay in front of its near plane. */
   function setDistance(d) { if (d === distance) return; distance = d; centre.set(1e9, 1e9); apply(); }
@@ -94,7 +94,7 @@ export function createFarShadow(renderer, scene) {
     const hidden = scene.children.filter((c) => c !== opts.group && !c.isLight && c.visible);
     const sunAuto = sun.shadow.autoUpdate, sunNeeds = sun.shadow.needsUpdate, prev = renderer.getRenderTarget();
     for (const c of hidden) c.visible = false;
-    if (opts.prepare) opts.prepare(true);
+    if (opts.prepare) opts.prepare(true, x, z, opts.radius);
     sun.shadow.autoUpdate = false; sun.shadow.needsUpdate = false;
     light.shadow.needsUpdate = true;
     probe.position.set(x, 900, z); probe.lookAt(x, 2000, z); probe.updateMatrixWorld();

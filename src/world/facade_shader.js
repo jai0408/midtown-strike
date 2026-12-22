@@ -250,6 +250,8 @@ export function applyShopParallax(mat, lightMap, cols, rows, interiors) {
         {
           // Open shop glass panes have very low roughness (< 0.22) and high metalness (> 0.65)
           float isGlass = smoothstep(0.24, 0.12, roughnessFactor) * smoothstep(0.55, 0.78, metalnessFactor);
+          vec2 gUv = vMapUv * uShopGrid;
+          vec2 gDx = dFdx(gUv), gDy = dFdy(gUv);   // derivatives are undefined inside the branches below
           if (isGlass > 0.02) {
             vec3 vToF = vWp - cameraPosition;
             float vDist = length(vToF);
@@ -264,11 +266,10 @@ export function applyShopParallax(mat, lightMap, cols, rows, interiors) {
                 vec3 tanU = cross(vec3(0.0, 1.0, 0.0), wn);
                 float tl = length(tanU);
                 tanU = tl > 1e-4 ? tanU / tl : vec3(1.0, 0.0, 0.0);
-                vec2 gUv = vMapUv * uShopGrid;
                 vec2 cellP = fract(gUv);
                 vec2 winP = clamp(vec2((cellP.x - 0.04) / 0.92, (cellP.y - 0.08) / 0.68), 0.0, 1.0);
                 vec3 rayLocal = vec3(dot(vDir, tanU), vDir.y, max(dot(vDir, -wn), 0.08));
-                vec3 shopRoom = traceShop(winP, rayLocal, floor(gUv), dFdx(gUv), dFdy(gUv));
+                vec3 shopRoom = traceShop(winP, rayLocal, floor(gUv), gDx, gDy);
                 vec3 neonRefl = vec3(0.16, 0.22, 0.34);
                 ${lightMap ? `{
                   vec2 clUv = (vWp.xz - uCityRect.xy) * uCityRect.zw;

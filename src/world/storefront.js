@@ -36,7 +36,7 @@ function cellUV(cell, u0, v0, u1, v1) {
 function signBox(ctx, f, x, z, bay, cell, y0, h) {
   const L = SHOP_LAYOUT, o = 0.26, top = y0 + h * (1 - L.sign[0]), low = y0 + h * (1 - L.sign[1]);
   const s0 = bay.s0 + 0.2, s1 = bay.s1 - 0.2, inset = 0.2 / (bay.s1 - bay.s0);
-  const S = ctx.B('shop', x, z), G = ctx.B('flat', x, z, 3);
+  const S = ctx.B('shop', x, z), G = ctx.B('trim', x, z);
   S.quad(f.at(s0, low, o), f.at(s1, low, o), f.at(s1, top, o), f.at(s0, top, o), null, cellUV(cell, inset, L.sign[0], 1 - inset, L.sign[1]));
   G.setRM(0.75, 0.2);
   wallBox(G, f, s0, s1, low, top, o, STEEL, { faces: TOP | BOTTOM | ENDS });
@@ -76,7 +76,7 @@ function windowFrame(G, f, bay, cell, y0, h) {
 }
 
 function awning(ctx, f, x, z, bay, y, pick) {
-  const G = ctx.B('flat', x, z, 3), [a, b] = AWNING[pick % AWNING.length];
+  const G = ctx.B('trim', x, z), [a, b] = AWNING[pick % AWNING.length];
   const s0 = bay.s0 + 0.25, s1 = bay.s1 - 0.25, reach = 1.25, low = y - 0.62, P = f.at;
   const n = Math.max(4, Math.round((s1 - s0) / 0.42)), at = (k) => s0 + ((s1 - s0) * k) / n;
   G.setRM(0.95, 0);
@@ -96,7 +96,7 @@ function awning(ctx, f, x, z, bay, y, pick) {
 
 /** Pier between two bays with a base and a capital; every other one carries a lantern. */
 function pier(ctx, f, x, z, s, y0, h, col, lantern) {
-  const G = ctx.B('flat', x, z, 3);
+  const G = ctx.B('trim', x, z);
   G.setRM(0.8, 0.05);
   const light = mulC(col, 1.25);
   wallBox(G, f, s - 0.17, s + 0.17, y0, y0 + h, 0.24, col);
@@ -116,7 +116,7 @@ function pier(ctx, f, x, z, s, y0, h, col, lantern) {
  */
 export function dressShopWall(ctx, wall, cells, o) {
   const f = wallFrame(...wall), n = cells.length, w = f.length / n;
-  const G = ctx.B('flat', o.x, o.z, 3), rough = G.rough, metal = G.metal;
+  const G = ctx.B('trim', o.x, o.z), rough = G.rough, metal = G.metal;
   cells.forEach((cell, k) => {
     const bay = { s0: (n - 1 - k) * w, s1: (n - k) * w };     // bays are listed from A, s runs from B
     signBox(ctx, f, o.x, o.z, bay, cell, o.y0, o.height);

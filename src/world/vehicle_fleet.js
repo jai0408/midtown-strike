@@ -9,6 +9,7 @@ export const VEHICLE_LOD = [20, 62, 300];
 const LOD_SCALE_MAX = 1.3;      // a long draw distance does not need equally long close-up detail
 const KEEP_NEAR = 45;           // kept even behind the camera: their shadows can fall into view
 const CULL_PAD = 3;             // metres added to the bounds, hides the one-frame lag of the camera
+const SHADOW_MARGIN = 20;       // metres: long low-sun shadows reaching into the shadow box
 const PAINT_STRIDE = 8;         // tint rgb + burnt, second tint rgb + unused
 
 const _mat = new THREE.Matrix4(), _frustum = new THREE.Frustum(), _sphere = new THREE.Sphere();
@@ -31,6 +32,12 @@ function makeSlot(kind, lod, capacity, material) {
   return { mesh, paint };
 }
 
+function upload(buffer, count) {
+  buffer.clearUpdateRanges();
+  buffer.addUpdateRange(0, count);
+  buffer.needsUpdate = true;
+}
+
 function makeCar({ kind, x, y, z, yaw, tint, tint2, burnt }) {
   const radius = VEHICLE_ASSETS[kind].radius || (VEHICLE_ASSETS[kind].radius = vehicleGeometry(VEHICLE_ASSETS[kind].lods[2]).boundingSphere.radius);
   return {
@@ -40,11 +47,11 @@ function makeCar({ kind, x, y, z, yaw, tint, tint2, burnt }) {
   };
 }
 
-/** list: [{ kind, x, y, z, yaw, tint, tint2, burnt }]. Returns { group, update(camPos, drawScale, camera?), fillForStaticShadow(on) }. */
+/** list: [{ kind, x, y, z, yaw, tint, tint2, burnt }]. Returns { group, update(camPos, drawScale, camera?), fillForStaticShadow(on, x, z, radius) }. */
 export function createFleet(list, material) {
   const group = new THREE.Group();
   group.name = 'vehicles';
-  const cars = list.map(makeCar);
+  let cars = list.map(makeCar);
   const slots = new Map();
   for (const kind of new Set(cars.map((c) => c.kind))) {
     const n = cars.filter((c) => c.kind === kind).length;
@@ -52,15 +59,16 @@ export function createFleet(list, material) {
     slots.set(kind, s);
     group.add(...s.map((q) => q.mesh));
   }
+  cars = cars.map((c) => ({ ...c, slots: slots.get(c.kind) }));
 
-  const last = { pos: new THREE.Vector3(), scale: 1, camera: null };
+  const last = { pos: new THREE.Vector3(1e9, 0, 0), scale: 0, camera: null, view: new THREE.Matrix4() };
 
   function fill(pickLod) {
     for (const s of slots.values()) for (const q of s) q.mesh.count = 0;
     for (const car of cars) {
       const lod = pickLod(car);
       if (lod < 0) continue;
-      const { mesh, paint } = slots.get(car.kind)[lod];
+      const { mesh, paint } = car.slots[lod];
       mesh.instanceMatrix.array.set(car.matrix, mesh.count * 16);
       paint.array.set(car.paint, mesh.count * PAINT_STRIDE);
       mesh.count++;
@@ -69,20 +77,23 @@ export function createFleet(list, material) {
       for (const { mesh, paint } of s) {
         mesh.visible = mesh.count > 0;
         if (!mesh.visible) continue;
-        for (const [buffer, stride] of [[mesh.instanceMatrix, 16], [paint, PAINT_STRIDE]]) {
-          buffer.clearUpdateRanges();
-          buffer.addUpdateRange(0, mesh.count * stride);
-          buffer.needsUpdate = true;
-        }
+        upload(mesh.instanceMatrix, mesh.count * 16);
+        upload(paint, mesh.count * PAINT_STRIDE);
       }
     }
   }
 
   function update(camPos, drawScale = 1, camera = null) {
+    if (camera) {
+      camera.updateMatrixWorld();     // the menu and photo cameras were moved this frame
+      _mat.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    }
+    if (last.camera === camera && last.scale === drawScale && last.pos.equals(camPos) && (!camera || last.view.equals(_mat))) return;
     last.pos.copy(camPos); last.scale = drawScale; last.camera = camera;
+    if (camera) last.view.copy(_mat);
     const near = Math.min(drawScale, LOD_SCALE_MAX);
     const [d0, d1, d2] = [VEHICLE_LOD[0] * near, VEHICLE_LOD[1] * near, VEHICLE_LOD[2] * drawScale];
-    if (camera) _frustum.setFromProjectionMatrix(_mat.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    if (camera) _frustum.setFromProjectionMatrix(_mat);
     fill((car) => {
       const d = Math.hypot(car.x - camPos.x, car.y - camPos.y, car.z - camPos.z);
       if (d > d2) return -1;
@@ -95,10 +106,16 @@ export function createFleet(list, material) {
     });
   }
 
-  /** The map-wide sun shadow is drawn once and kept: it needs every vehicle, not just the ones in view. */
-  function fillForStaticShadow(on) {
-    if (on) fill(() => 2);
-    else update(last.pos, last.scale, last.camera);
+  /** The far sun shadow is drawn once and kept: it needs every vehicle within its radius, not just the ones in view. */
+  function fillForStaticShadow(on, x = 0, z = 0, radius = Infinity) {
+    if (on) {
+      const reach = radius * Math.SQRT2 + SHADOW_MARGIN;    // the shadow box is a square
+      fill((car) => (Math.hypot(car.x - x, car.z - z) < reach ? 2 : -1));
+      return;
+    }
+    const { camera, scale } = last;
+    last.scale = 0;                   // force the refill
+    if (scale) update(last.pos, scale, camera);
   }
 
   const tris = cars.reduce((n, c) => n + VEHICLE_ASSETS[c.kind].lods[2].meta.tris, 0);

@@ -6,6 +6,7 @@ import { F_DEFAULT, F_ALL, F_BUILDING, S_CONCRETE, S_GLASS, S_METAL } from '../c
 import { AD_LAND, AD_PORT, AD_PALETTES, SHOP_COLS, SHOP_ROWS, FACADES } from './textures.js';
 import { addBuilding } from './city.js';
 import { hash2 } from './plants.js';
+import { dressShopWall } from './storefront.js';
 
 const ANIM_UV = [0.004, 0.004, 0.246, 0.246];
 const TRUSS_DARK = C('#15171c');
@@ -228,14 +229,18 @@ export function buildOneTimesSquare(ctx) {
       if (shopGround) {
         yLow = y0 + SHOP_H;
         const n = Math.max(1, Math.round(len / 8));
+        const count = SHOP_COLS * SHOP_ROWS, first = Math.floor(ax + az) + 1;
+        const cells = Array.from({ length: n }, (_, k) => (((k * 3 + first) % count) + count) % count);
         for (let k = 0; k < n; k++) {
           const t0 = k / n, t1 = (k + 1) / n;
-          const cell = (k * 3 + Math.floor(ax + az)) % (SHOP_COLS * SHOP_ROWS);
-          const ci = ((cell % (SHOP_COLS * SHOP_ROWS)) + SHOP_COLS * SHOP_ROWS) % (SHOP_COLS * SHOP_ROWS);
+          const ci = cells[k];
           const cu = (ci % SHOP_COLS) / SHOP_COLS, cv = 1 - (Math.floor(ci / SHOP_COLS) + 1) / SHOP_ROWS;
           S.wall(ax + (bx - ax) * t0, az + (bz - az) * t0, ax + (bx - ax) * t1, az + (bz - az) * t1, y0, yLow,
             null, [cu + 0.002, cv + 0.004, cu + 1 / SHOP_COLS - 0.002, cv + 1 / SHOP_ROWS - 0.004]);
         }
+        dressShopWall(ctx, [ax, az, bx, bz], cells, {
+          x: cx, z: cz, y0, height: SHOP_H, pierColor: mulC(STONE_BASE, 0.7), awning: (k) => (k % 3 === 1 ? (k + first) % 6 : -1),
+        });
       }
       G.wall(ax, az, bx, bz, yLow, y1, tint, [run, yLow / def.tileH, run + len / def.tileW, y1 / def.tileH]);
       run += len / def.tileW;
