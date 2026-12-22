@@ -217,7 +217,10 @@ function bindSettings(rootEl, rerender) {
 // ---------------------------------------------------------------------------
 /** Put a built map into the scene (and the match / HUD, once they exist). */
 function installMap(next) {
-  if (map && map !== next) view.scene.remove(map.group);
+  if (map && map !== next) {
+    view.scene.remove(map.group);
+    if (map.light) map.light.setEnabled(false);   // soldiers keep their patched materials on the next map
+  }
   map = next;
   view.scene.add(map.group);
   view.setStaticShadow(map.staticShadow ? { group: map.group, ...map.staticShadow } : null);

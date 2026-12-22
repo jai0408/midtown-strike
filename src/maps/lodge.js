@@ -3,12 +3,16 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { LODGE_GLB, LODGE_DATA as D } from './lodge_asset.js';
+import { GROUND_LAYERS } from './lodge_ground_asset.js';
+import { LODGE_LIGHT } from './lodge_light_asset.js';
+import { buildScanProps } from '../world/scan_props.js';
+import { createLightVolume } from '../world/light_volume.js';
 import { buildFoliage } from '../world/foliage.js';
 import { createWater } from '../world/water.js';
 import { smoothPaint } from '../world/paint.js';
-import { scatterPlants } from './lodge_scatter.js';
+import { scatterPlants, scatterStones } from './lodge_scatter.js';
 import { buildGridNav } from '../world/gridnav.js';
-import { applyTerrainSplat, testTerrainLayers } from '../world/terrain.js';
+import { applyTerrainSplat, setTerrainDetail, testTerrainLayers } from '../world/terrain.js';
 import { applyMountainShader, applyOuterGroundShader } from '../world/mountain.js';
 import { World } from '../core/physics.js';
 import { getMaxAnisotropy, makeCanvas } from '../world/textures.js';
@@ -166,7 +170,7 @@ export async function buildLodge(onProgress = () => {}) {
     casters.push([o, !glass && ex.castShadow !== false]);
   });
   // terrain: splat layers over the baked colour (falls back to the GLB material as is)
-  let layers = D.terrainLayers;
+  let layers = D.terrainLayers && { ...D.terrainLayers, layers: GROUND_LAYERS };
   if (!layers && __DEV__ && /splat/.test(location.hash)) layers = testTerrainLayers();
   if (layers) {
     const mats = [];
@@ -190,7 +194,7 @@ export async function buildLodge(onProgress = () => {}) {
     if (o.isMesh && o.material && o.material.name === 'terrain') {
       // (the pond hole is cut in the splat shader itself, src/world/terrain.js: patching
       // the shader a second time here redeclared vWPos and the terrain failed to compile)
-      o.material.color.set(0xc9d0bd);
+      o.material.color.set(0xe2e2da);
       o.material.aoMapIntensity = 1.0;
     }
   });
@@ -212,8 +216,11 @@ export async function buildLodge(onProgress = () => {}) {
   // -- foliage ---------------------------------------------------------------
   // nothing grows in the pond: drop trees and bushes inside its rim (grass via the exclude test)
   const dry = (list) => (list || []).filter((t) => !inPond(t[0], t[2], -0.6));
-  const extra = scatterPlants(D, groundAt, world);   // reeds, lupine, clover, maples ... (fixed seed)
-  const plants = { ...D.foliage, trees: dry(D.foliage.trees).concat(extra.trees), bushes: dry(D.foliage.bushes).concat(extra.bushes) };
+  const extra = scatterPlants(D, groundAt, world);   // reeds, lupine, ferns, maples ... (fixed seed)
+  const plants = { ...D.foliage, trees: dry(D.foliage.trees).concat(extra.trees), bushes: dry(D.foliage.bushes).concat(extra.bushes).filter((b) => b[5] !== 'rock') };
+  // the small mossy rocks are scans too: [x, y, z, scale, yaw, kind] -> a scan placement
+  const smallRocks = dry(D.foliage.bushes).concat(extra.bushes).filter((b) => b[5] === 'rock')
+    .map(([x, y, z, s, yaw], i) => [`rock${i % 6}`, x, y - 0.08 * s, z, yaw, 0.42 * s]);
   const foliage = await buildFoliage({ foliage: plants, heightAt: groundAt, quality: 'medium', exclude: (x, z) => inPond(x, z, -0.4) });
   for (const c of foliage.colliders) world.addBox(c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]);
   // foliage reacts to sun / hemi like everything else (no extra self-lit glow). Its colours come
@@ -223,10 +230,7 @@ export async function buildLodge(onProgress = () => {}) {
     const m = o.material;
     if (m && m.userData && m.userData.uniforms && m.userData.uniforms.uSelfLit) m.userData.uniforms.uSelfLit.value = 0;
     if (!o.isMesh) return;
-    // bush leaves have a material of their own: calm the bright green to olive. Bark is shared by all
-    // trees: calm brightness so sunlit white birch trunks don't clip to glowing white poles.
-    if (/^bush\d.*leaf/.test(o.name)) m.color.set(0xa4ad7c);
-    else if (/_bark$/.test(o.name)) m.color.set(0xb2ada4);
+    if (/_bark$/.test(o.name)) m.color.setRGB(1.75, 1.6, 1.45);   // shared by all trees
   });
 
   // -- school buses & koi pond ----------------------------------------------
@@ -255,9 +259,14 @@ export async function buildLodge(onProgress = () => {}) {
   const water = createWater(D.water, groundAt, D.sun && D.sun.dir);
   const minimap = await loadMinimap(D.minimap);
 
+  const props = await buildScanProps([...(D.props || []), ...smallRocks, ...scatterStones(D, groundAt)]);
+  props.group.traverse((o) => { if (o.isMesh) casters.push([o, !/pebble/.test(o.name)]); });
+
   const group = new THREE.Group();
   group.name = 'lodge';
-  group.add(scene, foliage.group, water.mesh, pond.group, buses.group, phoenix.group);
+  group.add(scene, props.group, foliage.group, water.mesh, pond.group, buses.group, phoenix.group);
+  const light = await createLightVolume(LODGE_LIGHT);   // baked bounced light
+  light.apply(group);
 
   // the lodge interior gets almost no sky light: a few warm point lights, no shadows.
   // They are only switched on near the lodge (every lit pixel pays for each light).
@@ -289,7 +298,7 @@ export async function buildLodge(onProgress = () => {}) {
     id: 'lodge',
     name: D.name,
     deploy: 'DEPLOYING TO CEDAR LODGE',
-    group, world, nav,
+    group, world, nav, light,
     ctx: { emitters: [], stations: [], buildings: [], parks: [] },
     setInterior,
     update(dt, camPos, drawScale = 1) {
@@ -323,7 +332,9 @@ export async function buildLodge(onProgress = () => {}) {
       const on = name !== 'low';
       for (const [m, wants] of casters) m.castShadow = on && wants;
       foliage.setQuality(name);
+      light.setEnabled(on);
+      setTerrainDetail(name === 'high' || name === 'ultra');
     },
-    dispose() { foliage.dispose(); water.dispose(); pond.dispose(); buses.dispose(); phoenix.dispose(); },
+    dispose() { light.dispose(); props.dispose(); foliage.dispose(); water.dispose(); pond.dispose(); buses.dispose(); phoenix.dispose(); },
   };
 }

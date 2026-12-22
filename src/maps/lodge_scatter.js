@@ -1,5 +1,5 @@
 // Extra vegetation for Cedar Lodge (the exported data only uses the old plant kinds):
-// reeds and cattails on the shore and pond rim, lupine / fireweed in the meadows, clover and
+// reeds and cattails on the shore and pond rim, lupine / fireweed in the meadows, ferns and
 // blueberry under trees, a few mossy rocks and maples among the birches. Fixed seed, so it is
 // identical every run. Everything respects the grass mask, buildings, props, spawns, buses and the pond.
 import { RNG } from '../core/util.js';
@@ -72,24 +72,24 @@ export function scatterPlants(D, groundAt, world) {
       c++;
     }
   }
-  // -- under the trees: clover and blueberry
+  // -- under the trees: ferns and blueberry
   const forest = baseTrees.filter((t) => Math.abs(t[0]) < b.x1 + 4 && t[2] > -50 && t[2] < b.z1 + 4);
   for (let c = 0, tries = 0; c < 22 && tries < 300; tries++) {
     const t = forest[Math.floor(rng.next() * forest.length)];
     const a = rng.range(0, 6.283), r = rng.range(1.8, 4);
     const x = t[0] + Math.cos(a) * r, z = t[2] + Math.sin(a) * r;
     if (!ok(x, z, 0.8, 90)) continue;
-    if (c % 2) clump('blueberry', x, z, 3, 1.4, 0.8, 1.15, 90); else clump('clover', x, z, 5, 1.8, 0.9, 1.3, 90);
+    if (c % 2) clump('blueberry', x, z, 3, 1.4, 0.8, 1.15, 90); else clump('fern', x, z, 5, 1.8, 0.7, 1.1, 90);
     c++;
   }
-  // -- gravel-to-grass yard & trail border transition clutter (clover, ferns, small mossy rocks)
+  // -- gravel-to-grass yard & trail border transition clutter (ferns, small mossy rocks)
   for (let c = 0, tries = 0; c < 30 && tries < 700; tries++) {
     const x = rng.range(-32, 46), z = rng.range(18, 68);
     const gm = grass(x, z);
     if (gm < 28 || gm > 135) continue;
     if (!inArea(x, z) || !dry(x, z) || inPond(x, z, -1.2) || nearBuses(x, z, 1.2) || nearSpawn(x, z) || blocked(x, z, 0.55)) continue;
     const roll = c % 3;
-    if (roll === 0) clump('clover', x, z, 3, 1.3, 0.85, 1.2, 20);
+    if (roll === 0) clump('fern2', x, z, 3, 1.3, 0.6, 0.95, 20);
     else if (roll === 1) put(bushes, x, z, rng.range(0.65, 1.05), rng.chance(0.5) ? 'fern' : 'fern2');
     else put(bushes, x, z, rng.range(0.55, 0.95), 'rock');
     c++;
@@ -112,4 +112,27 @@ export function scatterPlants(D, groundAt, world) {
     c++;
   }
   return { bushes, trees, shoreCount };
+}
+
+const STONES = 900;
+
+/**
+ * Loose stones where gravel meets grass (and a few in the open yard), as buildScanProps placements.
+ * Decoration only: at most ankle high, so they have no colliders.
+ */
+export function scatterStones(D, groundAt) {
+  const rng = new RNG(0x57013);
+  const grass = decodeMask(D.foliage.grass);
+  const b = D.bounds, out = [];
+  for (let tries = 0; tries < STONES * 40 && out.length < STONES; tries++) {
+    const x = rng.range(b.x0, b.x1), z = rng.range(b.z0 + 4, b.z1);
+    const m = grass(x, z), y = groundAt(x, z);
+    if (y < D.water.y + 0.1 || inPond(x, z, -0.2)) continue;
+    const verge = m > 8 && m < 120;
+    if (!verge && !(m <= 8 && rng.chance(0.06))) continue;
+    const big = verge && rng.chance(0.08);
+    const s = big ? rng.range(0.1, 0.19) : rng.range(0.025, 0.075);
+    out.push(['pebble' + Math.floor(rng.range(0, 2.999)), x, y - s * 0.35, z, rng.range(0, 6.283), s]);
+  }
+  return out;
 }

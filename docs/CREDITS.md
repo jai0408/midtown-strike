@@ -20,3 +20,18 @@ https://creativecommons.org/licenses/by-nc/4.0/.
 **CC-BY-NC means non-commercial use only.** The M1911 and KSR-29 models (and therefore any build
 containing them) must not be sold, monetised or used commercially; remove or replace them before
 any commercial release. The in-game CONTROLS tab carries a short credit line.
+
+## Cedar Lodge scans (Poly Haven, CC0)
+
+Photo scans from https://polyhaven.com, public domain (CC0, https://creativecommons.org/publicdomain/zero/1.0/); credit is
+not required, but deserved. Reduced and re-packed by the scripts in `tools/` (start with `tools/fetch_polyhaven.py`).
+
+| In game | Scans |
+|---|---|
+| Trees and bushes | Fir Tree 01, Fir Sapling Medium, Island Tree 02 (Rob Tuytel, Rico Cilliers); Tree Small 02 (Rico Cilliers) |
+| Ferns, grass | Fern 02, Grass Medium 01 (Rob Tuytel, Rico Cilliers) |
+| Drums, ammunition crates, tyres | Barrel_01, Barrel 02 (Jorge Camacho); Old Military Crate (Jack Mavar); Old Tyre (MP) |
+| Boulders and stones | Rock Moss Set 01 (Kless Gyzen) |
+| Ground | Leafy Grass (Charlotte Baglioni); Forest Leaves 02 (Rob Tuytel); Rocky Trail (Amal Kumar); Rock Face 03 (Dario Barresi, Rico Cilliers) |
+| Bark, logs, planks, roofs | Pine Bark (Dimitrios Savva); Wood Trunk Wall (Amal Kumar); Weathered Brown Planks (Dimitrios Savva, Rico Cilliers); Grey Roof 01 (Rob Tuytel) |
+| Sky light in the light bake | Alps Field (Andreas Mischok) |

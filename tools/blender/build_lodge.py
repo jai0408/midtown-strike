@@ -498,6 +498,7 @@ PATHS = [
 ]
 FOOT = []     # building footprints (name, x0, z0, x1, z1)
 VEH_AO = []   # parked vehicles & tractor (cx, cz, yaw, hl, hw)
+CRATE_FIT = 1.18   # the scanned crate is 0.8 m long
 PROP_AO = []  # crates, barrels, boulders, firewood, hay (cx, cz, r, pad, min_ao)
 KEEP = []     # circles/rects where foliage must not grow: ('r', x0, z0, x1, z1) or ('c', x, z, r)
 COL = []      # colliders
@@ -682,6 +683,22 @@ def vcolor(Pw, tint, dirt=True, var=0.10):
     return np.clip(c, 0, 1)
 
 
+SCAN_PROPS = []   # [model, x, y, z, yaw, scale]: drawn by src/world/scan_props.js instead of being modelled here
+MUTED = []        # not empty: emit() keeps its random draws but adds no geometry (a scan stands there)
+
+
+def scanned(place):
+    """The decorated prop still sets its colliders, but place(*its arguments) supplies scans for its geometry."""
+    def wrap(fn):
+        def run(*a, **kw):
+            SCAN_PROPS.extend([m, *(round(float(v), 3) for v in rest)] for m, *rest in place(*a, **kw))
+            MUTED.append(1)
+            fn(*a, **kw)
+            MUTED.pop()
+        return run
+    return wrap
+
+
 def emit(mat, P, N, UV, I, tint="#ffffff", dirt=True, var=0.10, colors=None):
     R, t = TX[-1]
     Pw = P @ R.T + t
@@ -689,6 +706,8 @@ def emit(mat, P, N, UV, I, tint="#ffffff", dirt=True, var=0.10, colors=None):
     C = colors if colors is not None else vcolor(Pw, tint, dirt, var)
     if mat not in G:
         G[mat] = Acc()
+    if MUTED:
+        return
     G[mat].add(Pw.astype(np.float32), Nw.astype(np.float32), UV.astype(np.float32), C.astype(np.float32), np.asarray(I, dtype=np.int64))
 
 
@@ -1266,6 +1285,18 @@ def stairs_box(x0, z0, x1, z1, rise_total, n, axis="x", dirn=1, mat="planks", ti
 # ----------------------------------------------------------------------------------------------
 # props
 # ----------------------------------------------------------------------------------------------
+def ammo_crates(x, z, s=0.9, rot=0.0, tint=None, stack=1, cover=True):
+    """Each cube of cover = three layers of two ammunition crates (0.98 x 0.29 x 0.49 m at s = 1), a little askew."""
+    y, k = float(gh(x, z)), s / 0.98
+    for i in range(6 * stack):
+        layer, side = i // 2, i % 2 * 2 - 1
+        wob = math.sin(i * 7.3 + x * 3.1 + z * 1.7)
+        off = side * s * 0.25
+        yaw = rot + wob * 0.035 + (math.pi if (i * 5 + int(abs(x) * 10)) % 3 == 0 else 0)
+        yield "crate", x + math.sin(rot) * off, y + layer * s / 3, z + math.cos(rot) * off, yaw, k * CRATE_FIT
+
+
+@scanned(ammo_crates)
 def crate(x, z, s=0.9, rot=0.0, tint="#b99466", stack=1, cover=True):
     y = float(gh(x, z))
     push(roty(rot), (x, y, z))
@@ -1331,6 +1362,12 @@ def crate(x, z, s=0.9, rot=0.0, tint="#b99466", stack=1, cover=True):
     reserve_c(x, z, s * 0.9)
 
 
+def oil_drum(x, z, h=0.95, r=0.31, tint="", mat="metal", cover=True):
+    pick = int(abs(x * 13 + z * 7))
+    yield "barrel%d" % (pick % 3 > 0), x, float(gh(x, z)), z, pick % 63 * 0.1, h / 0.88
+
+
+@scanned(oil_drum)
 def barrel(x, z, h=0.95, r=0.31, tint="#3b5a7a", mat="metal", cover=True):
     y = float(gh(x, z))
     cyly(mat, x, y, y + h, z, r, seg=12, tint=tint, tile=1.0)
@@ -1440,6 +1477,11 @@ def wire(p0, p1, sag=0.6, r=0.012, n=6):
         pop()
 
 
+def mossy_rock(x, z, r, seed, flat=0.7, collide=None, tint="", sink=0.25, rot=0.0):
+    yield "rock%d" % (seed % 6), x, float(gh(x, z)) - r * (0.12 + sink * 0.25), z, rot, r
+
+
+@scanned(mossy_rock)
 def boulder(x, z, r, seed, flat=0.7, collide=None, tint="#ffffff", sink=0.25, rot=0.0):
     y = float(gh(x, z))
     rock("rock", x, y + r * flat * (0.5 - sink), z, r, r * flat, r * (0.8 + 0.3 * ((seed * 7) % 10) / 10), seed, 5 if r < 0.8 else 6, 8 if r < 0.8 else 10, tint, 0.28, rot, 2.5)
@@ -1506,6 +1548,12 @@ def canoe(x, z, rot, L=4.6, tint="#b5472f"):
     reserve_c(x, z, L * 0.5)
 
 
+def tyres(x, z, n=3):
+    for i in range(n):
+        yield "tyre", x + 0.03 * math.sin(i * 5 + x), float(gh(x, z)) + i * 0.215, z + 0.03 * math.cos(i * 4 + z), i * 1.7, 1.22
+
+
+@scanned(tyres)
 def tire_stack(x, z, n=3):
     y = float(gh(x, z))
     for i in range(n):
@@ -4497,6 +4545,19 @@ def down(a, N):
     return a.reshape(N, f, N, f, *a.shape[2:]).mean((1, 3))
 
 
+SCAN_SURFACES = {"planks": 1.0, "log": 1.0, "shingle": 0.45, "rock": 0.6}   # how far the scan takes the painted colour
+SURFACE_DIR = os.path.join(os.path.dirname(ROOT), "polyhaven_raw", "surfaces")   # tools/scan_surfaces.py
+
+
+def scan_surface(name, painted):
+    """Photo-scanned albedo / normal / ORM; the mean colour follows the painted texture that the vertex tints were picked for."""
+    alb, nrm, orm = (load_png(os.path.join(SURFACE_DIR, "%s_%s.png" % (name, k)))[..., :3] for k in ("alb", "nrm", "orm"))
+    gain = painted.reshape(-1, 3).mean(0) / alb.reshape(-1, 3).mean(0)
+    alb = np.clip(alb * (1 + (gain - 1) * SCAN_SURFACES[name]), 0, 1)
+    orm = np.stack([orm[..., 0], orm[..., 1], np.zeros(orm.shape[:2])], -1)
+    return (jpeg_bytes(alb, 82, name + "_a"), jpeg_bytes(nrm, 80, name + "_n"), jpeg_bytes(down(orm, 512), 78, name + "_o"))
+
+
 def make_pbr(name, gen, Na, Nn):
     NOTEX = os.environ.get("LODGE_NOTEX")
     if NOTEX:
@@ -4506,6 +4567,8 @@ def make_pbr(name, gen, Na, Nn):
     nrm = normal_from_height(t["h"], t.get("nstr", 2.0))
     nrm = down(nrm, Nn)
     nrm = nrm / np.maximum(np.linalg.norm(nrm * 2 - 1, axis=-1, keepdims=True), 1e-6) * 0 + nrm
+    if name in SCAN_SURFACES and not NOTEX:
+        return scan_surface(name, alb)
     ao = down(np.broadcast_to(np.clip(t["ao"], 0, 1), t["h"].shape).astype(np.float64), Nn)
     rough = down(np.broadcast_to(t["rough"], t["h"].shape).astype(np.float64), Nn)
     metal = down(np.broadcast_to(t["metal"], t["h"].shape).astype(np.float64), Nn)
@@ -4984,6 +5047,7 @@ def main():
         water=dict(y=WATER_Y, x0=-160.0, z0=-160.0, x1=160.0, z1=-48.0),
         foliage=dict(trees=trees, bushes=bushes, grass=dict(n=gn, x0=-80.0, z0=-80.0, size=160.0, data=b64(grass.tobytes()))),
         sun=dict(dir=[round(v, 4) for v in sd]),
+        props=SCAN_PROPS,
     )
     data["terrainLayers"] = build_terrain_layers(aux, bool(os.environ.get("LODGE_NOTEX")))
     # --- glb

@@ -65,6 +65,7 @@ export class Actor {
     if (this.soldier.mesh) this.soldier.mesh.castShadow = true;
     if (hadAllyMarker) this.soldier.root.add(hadAllyMarker);
     this.game.scene.add(this.soldier.root);
+    if (this.game.map.light) this.game.map.light.apply(this.soldier.root);
     if (this.def) this.setWeapon(this.def);
   }
 

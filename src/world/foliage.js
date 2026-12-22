@@ -20,20 +20,20 @@ import { F_DEFAULT, S_WOOD } from '../core/physics.js';
 
 const CHUNK = 32;
 const ORIGIN = new THREE.Vector3();
-// The atlases were painted darker than real foliage (leaf albedo is about 0.1); bring them up, slightly less green.
-// Impostors are baked unlit from LOD0, so they take the same gain.
-const LEAF_GAIN = [1.62, 1.36, 1.6], IMPOSTOR_GAIN = LEAF_GAIN, GRASS_GAIN = [1.75, 1.5, 1.5];
+// The leaf pictures are photo scans with their own crevice shading baked in: bring that back to a real leaf's albedo.
+// Impostors are baked unlit from LOD0, so they take the same gain. The plants atlas still holds some painted cells.
+const LEAF_GAIN = [1.22, 1.13, 1.0], IMPOSTOR_GAIN = LEAF_GAIN, PLANT_GAIN = [1.62, 1.36, 1.6], GRASS_GAIN = [2.5, 2.45, 1.6];
 const TIME_WRAP = 20 * Math.PI; // wind frequencies are multiples of 0.1 so the wrap is seamless
 
 /** Per-quality settings. dist/lod0 are metres at drawScale 1; grass is the radius around the camera. */
 /** The farthest any class draws, as a multiple of dist (chunk-level early out). */
 let MAX_CULL = 1;
 const QUALITY = {
-  // grass blades ~ pi * grass^2 / spacing^2: low 0.8k, medium 3.4k, high 13k, ultra 29k
+  // grass tufts ~ pi * grass^2 / spacing^2: low 0.8k, medium 5k, high 23k, ultra 51k (fewer where the mask thins out)
   low: { dist: 70, lod0: 20, grass: 14, spacing: 0.86, shadow: false },
-  medium: { dist: 100, lod0: 28, grass: 24, spacing: 0.72, shadow: false },
-  high: { dist: 135, lod0: 36, grass: 36, spacing: 0.54, shadow: true },
-  ultra: { dist: 175, lod0: 48, grass: 46, spacing: 0.46, shadow: true },
+  medium: { dist: 100, lod0: 28, grass: 24, spacing: 0.62, shadow: false },
+  high: { dist: 135, lod0: 52, grass: 36, spacing: 0.42, shadow: true },
+  ultra: { dist: 175, lod0: 75, grass: 46, spacing: 0.36, shadow: true },
 };
 
 /** Draw / LOD0 distance multipliers per model class. */
@@ -393,6 +393,7 @@ function windMaterial(p) {
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uSelfLit;');
     }
   };
+  m.userData.lightThrough = p.twoSidedLight ? 0.45 : 0;   // see light_volume.js
   m.customProgramCacheKey = () => `foliage2-${p.amp}-${p.grass ? 'g' : 'f'}-${p.twoSidedLight ? 1 : 0}-${p.isBark ? 'b' : '0'}-${p.selfLit > 0 ? 1 : 0}`;
   return m;
 }
@@ -451,10 +452,9 @@ function modelFor(kind, x, z, tree) {
 /** Per-instance tint of the leaf / plant colour (the atlas supplies the real colour; this only varies it). */
 function tintFor(model, h1, h2, out) {
   const v = 0.88 + 0.22 * h1;
-  if (model.startsWith('birch')) { const bv = v * 0.88; out.r = bv * (1.0 + 0.06 * h2); out.g = bv * 0.97; out.b = bv * 0.93; }
-  else if (model.startsWith('maple')) { const mv = v * 0.72; out.r = mv * (1.06 + 0.16 * h2); out.g = mv * 0.86; out.b = mv * 0.8; }
-  else if (model.startsWith('pine')) { out.r = v * (1.06 + 0.12 * h2); out.g = v * 0.95; out.b = v * (0.68 + 0.08 * h2); }
-  else if (model.startsWith('spruce')) { out.r = v * (0.98 + 0.08 * h2); out.g = v * 0.95; out.b = v * (0.76 + 0.08 * h2); }
+  if (model.startsWith('birch')) { out.r = v * (1.0 + 0.1 * h2); out.g = v; out.b = v * 0.9; }
+  else if (model.startsWith('maple')) { out.r = v * (1.05 + 0.2 * h2); out.g = v * 0.98; out.b = v * 0.8; }
+  else if (model.startsWith('pine') || model.startsWith('spruce')) { out.r = v * (0.96 + 0.12 * h2); out.g = v; out.b = v * (0.92 + 0.1 * h1); }
   else if (model.startsWith('rock')) { out.r = out.g = out.b = 0.85 + 0.25 * h1; }
   else { out.r = v * (0.95 + 0.12 * h2); out.g = v; out.b = v * 0.93; }
 }
@@ -495,7 +495,7 @@ export async function buildFoliage({ foliage, heightAt, quality = 'medium', excl
         map, normalMap, normalScale: imp ? 0 : cls === 'tree' ? 1.15 : 0.85, side: rock ? THREE.FrontSide : THREE.DoubleSide,
         amp: c.amp, flutter: imp ? 0.02 : c.flutter, alphaTest: cls === 'tree' && !imp ? 0.48 : 0.45, roughness: rock ? 0.95 : 0.7, selfLit: rock ? 0 : 0.05, twoSidedLight: !rock, a2c: msaa,
       });
-      if (!rock) m.color.setRGB(...(imp ? IMPOSTOR_GAIN : LEAF_GAIN));
+      if (!rock) m.color.setRGB(...(imp ? IMPOSTOR_GAIN : atlas === 'pl' ? PLANT_GAIN : LEAF_GAIN));
       matCache.set(key, m);
     }
     return m;
@@ -651,9 +651,9 @@ export async function buildFoliage({ foliage, heightAt, quality = 'medium', excl
         if (dx * dx + dz * dz > jb.r2) continue;
         if (exclude && exclude(x, z)) continue;
         const d = sampleMask(x, z);
-        if (d < 0.03 || hash(i, j, 13) > Math.pow(d, 0.8)) continue;
+        if (d < 0.03 || hash(i, j, 13) > Math.sqrt(d)) continue;
         const h4 = hash(i, j, 14), h5 = hash(i, j, 15), h6 = hash(i, j, 16);
-        const sxz = (0.75 + 0.7 * h4) * (0.65 + 0.35 * d), sy = (0.7 + 0.6 * h5) * (0.7 + 0.3 * d);
+        const sxz = (0.7 + 0.55 * h4) * (0.7 + 0.3 * d), sy = (0.32 + 0.6 * h5 * h5) * (0.6 + 0.4 * d);
         const o = jb.count;
         writeMatrix(g.scratchM, o * 16, x, heightAt(x, z) - 0.03, z, h6 * 6.2831853, sxz, sy, sxz);
         const patch = 0.5 + 0.5 * Math.sin(x * 0.11 + 1.3) * Math.sin(z * 0.093 + 0.7); // dry patches

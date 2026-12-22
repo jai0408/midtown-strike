@@ -5,14 +5,11 @@ GLB images via EXT_texture_webp). Run it after this script; do not hand-edit the
 
     /Applications/Blender.app/Contents/MacOS/Blender --background --python tools/blender/build_foliage.py
 
-Everything is procedural (no downloaded assets):
-  * Two baked atlases, painted here with a small numpy stroke painter and saved as JPEG:
-      bark  1024x1024 : colour + normal. Left half = conifer bark tile, right half = birch bark
-                        tile (both tile vertically; each trunk segment maps v 0..1 once).
-      leaf  1024x1024 : colour + alpha + normal, 4x4 cells of 256 px (see CELLS below).
-    Alpha ships as its own greyscale JPEG so three.js can rebuild an RGBA texture for alphaTest.
-  * Trees have a real trunk, branch whorls (conifers) or ascending limbs and twigs (birch).
-    LOD0 <= 2500 triangles, LOD1 150..300 (layered skirts / crossed blob cards).
+Trees, bushes, ferns and grass come from CC0 Poly Haven scans; flowers, reeds and pebbles are painted here:
+  * Run tools/fetch_polyhaven.py, then tools/blender/bake_scan_cards.py first (see scan_plants.py).
+  * Atlases: bark (pine tile left, broadleaf trunk right), leaf (4x4 cells of 512 px, scan_plants.FIR_COL / SQUARE),
+    plants (4x4 cells of 256 px, PL). Alpha ships as its own greyscale JPEG so three.js can rebuild RGBA for alphaTest.
+  * LOD0 trees follow the scan's own trunk and limbs; LOD1 are impostor cards rendered from LOD0.
   * Vertex data: position, normal (bent up / spherical for soft canopy light), uv, baked AO
     (darker inner canopy) and a wind weight (0 trunk base .. 1 branch tips).
   * Output: src/world/foliage_asset.js (base64) and a Cycles review sheet docs/sheet_foliage.png.
@@ -32,6 +29,8 @@ import bpy
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import scan_plants as scan  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(HERE))
 OUT_JS = os.path.join(ROOT, "src", "world", "foliage_asset.js")
 SHEET_PATH = os.path.join(ROOT, "docs", "sheet_foliage.png")
@@ -55,7 +54,7 @@ CELLS = {
 # plants atlas (1024, 4x4 cells of 256): undergrowth, grass blade variants, rock
 PLW = 1024
 PL = {"fern_b": 0, "blueberry": 1, "clover": 2, "lupine": 3, "fireweed": 4, "reed": 5, "cattail": 6, "rock": 7,
-      "grass_fine": 8, "grass_wide": 9, "grass_dry": 10}
+      "grass_fine": 8, "grass_wide": 9, "grass_dry": 10, "fern": 11}
 LOG = lambda *a: print(*a, flush=True)
 
 
@@ -635,7 +634,7 @@ def paint_leaf_atlas(rng):
 def paint_plants_atlas(rng):
     cells = {}
     t0 = time.time()
-    for nm, fn in (("fern_b", lambda c: paint_fern(c, rng, 1)), ("blueberry", lambda c: paint_blueberry(c, rng)), ("clover", lambda c: paint_clover(c, rng)),
+    for nm, fn in (("fern_b", lambda c: paint_fern(c, rng, 1)), ("fern", lambda c: paint_fern(c, rng, 0)), ("blueberry", lambda c: paint_blueberry(c, rng)), ("clover", lambda c: paint_clover(c, rng)),
                    ("lupine", lambda c: paint_spike_plant(c, rng, "lupine")), ("fireweed", lambda c: paint_spike_plant(c, rng, "fireweed")),
                    ("reed", lambda c: paint_reed(c, rng, False)), ("cattail", lambda c: paint_reed(c, rng, True)),
                    ("grass_fine", lambda c: paint_grass(c, rng, 46, 0.5, 0.97, 0.17, 0.05, wr=(0.011, 0.019))),
@@ -728,7 +727,7 @@ def cell_uv(k, inset=2.0 / LEAF):
     return (cx / 4 + inset, cy / 4 + inset, (cx + 1) / 4 - inset, (cy + 1) / 4 - inset)
 
 
-IMPW, IMPH, TW, TH = 1536, 1152, 192, 384  # impostor atlas and its tile slots
+IMPW, IMPH, TW, TH = 2048, 1536, 256, 512  # impostor atlas and its tile slots
 IMP = {}
 
 
@@ -1118,8 +1117,8 @@ def build_bush(name, lod):
 
 
 FERNS = {
-    "fern0": dict(seed=101, cell=CELLS["fern"], n=13, L=(1.35, 1.8), w=0.55),
-    "fern1": dict(seed=113, cell=("pl", PL["fern_b"]), n=11, L=(1.1, 1.55), w=0.62),
+    "fern0": dict(seed=101, cell=("pl", PL["fern"]), n=17, L=(1.1, 1.6), w=0.24),
+    "fern1": dict(seed=113, cell=("pl", PL["fern_b"]), n=13, L=(0.9, 1.35), w=0.24),
 }
 
 
@@ -1148,7 +1147,7 @@ def build_fern(name, lod):
             if j:
                 e = e0 - 2.1 * (s - 0.5 / segs) ** 1.25
                 pos = pos + (d * math.cos(e) + UP * math.sin(e)) * Lf / segs
-            w = W * (0.5 + 0.5 * math.sin(math.pi * min(1, s * 0.92 + 0.08)))
+            w = W   # the scanned frond brings its own taper
             n = nrm(UP * 0.9 + d * 0.2)
             swv = 0.15 + 0.85 * s
             row = [leaf.v(pos - sd * w / 2, n, (u0, v0 + (v1 - v0) * s), ao_fn(pos) * (0.65 + 0.35 * s), swv),
@@ -1228,14 +1227,16 @@ def build_rock(name, lod):
 
 
 def build_grass(name, lod):
-    """Three crossed cards (60 degrees apart): fine blades, wide blades with seed heads, dry blades with flowers."""
+    """Three crossed cards (60 degrees apart), each cropped to the scanned clump in its cell (u0, v0, u1, v1 of the cell)."""
     bark, leaf = MB(), MB()
-    for k, (cell, w, h) in enumerate(((PL["grass_fine"], 1.0, 0.72), (PL["grass_wide"], 0.95, 0.66), (PL["grass_dry"], 0.9, 0.55))):
+    for k, (cell, w, h, crop) in enumerate(((PL["grass_fine"], 0.95, 0.72, (0.14, 0.133, 0.86, 0.78)), (PL["grass_wide"], 1.0, 0.66, (0.1, 0.234, 0.9, 0.86)),
+                                            (PL["grass_fine"], 0.9, 0.6, (0.86, 0.133, 0.14, 0.8)))):
         a = k * math.pi / 3 + 0.2
         ux = np.array([math.cos(a), 0, math.sin(a)])
-        u0, v0, u1, v1 = pl_rect(cell)
+        cu, cv = cell % 4 / 4, cell // 4 / 4
+        u0, v0, u1, v1 = cu + crop[0] / 4, cv + crop[1] / 4, cu + crop[2] / 4, cv + crop[3] / 4
         ids = []
-        for (vv, hv, ao) in ((v0, 0.0, 0.3), (v1, h, 1.0)):
+        for (vv, hv, ao) in ((v0, 0.0, 0.5), (v1, h, 1.0)):
             for (uu, sg) in ((u0, -1), (u1, 1)):
                 ids.append(leaf.v(ux * sg * w / 2 + UP * hv, UP, (uu, vv), ao, hv / 0.72))
         leaf.i += [ids[0], ids[1], ids[3], ids[0], ids[3], ids[2]]
@@ -1244,16 +1245,19 @@ def build_grass(name, lod):
 
 TREE_NAMES = ["pine0", "pine1", "spruce0", "birch0", "birch1", "maple0"]
 CONIFER_NAMES = ("pine0", "pine1", "spruce0")
+def _scan(build):
+    return lambda name, lod: build(sys.modules[__name__], name, lod)
+
+
 MODELS = [
-    ("pine0", build_conifer, 2), ("pine1", build_conifer, 2), ("spruce0", build_conifer, 2),
-    ("birch0", build_birch, 2), ("birch1", build_birch, 2), ("maple0", build_birch, 2),
-    ("bush0", build_bush, 2), ("bush1", build_bush, 2), ("blueberry0", build_bush, 1),
+    *((n, _scan(scan.fir), 2) for n in CONIFER_NAMES), *((n, _scan(scan.broad), 2) for n in ("birch0", "birch1", "maple0")),
+    ("bush0", _scan(scan.bush), 2), ("bush1", _scan(scan.bush), 2), ("blueberry0", build_bush, 1),
     ("fern0", build_fern, 2), ("fern1", build_fern, 1),
     ("clover0", build_clover, 1), ("lupine0", build_plant, 1), ("fireweed0", build_plant, 1),
     ("reed0", build_plant, 1), ("cattail0", build_plant, 1), ("rock0", build_rock, 1), ("rock1", build_rock, 1),
     ("grass0", build_grass, 1),
 ]
-PL_MODELS = {"fern1", "blueberry0", "clover0", "lupine0", "fireweed0", "reed0", "cattail0", "rock0", "rock1", "grass0"}
+PL_MODELS = {"fern0", "fern1", "blueberry0", "clover0", "lupine0", "fireweed0", "reed0", "cattail0", "rock0", "rock1", "grass0"}
 # name -> (height, crown/spread radius, trunk radius, class)
 META = {
     "pine0": (15.0, 4.6, 0.30, "tree"), "pine1": (19.0, 5.0, 0.34, "tree"), "spruce0": (16.0, 3.8, 0.28, "tree"),
@@ -1579,12 +1583,12 @@ def render_sheet(models, paths):
 def main():
     t0 = time.time()
     rng = np.random.default_rng(2024)
-    LOG("painting leaf atlas ...")
-    leaf_rgb, leaf_a, leaf_n = paint_leaf_atlas(rng)
+    LOG("packing the scanned leaf atlas ...")
+    leaf_rgb, leaf_a, leaf_n = scan.leaf_atlas(LEAF)
     LOG("painting plants atlas ...")
-    pl_rgb, pl_a, pl_n = paint_plants_atlas(rng)
-    LOG("painting bark atlas ...")
-    bark_rgb, bark_n = paint_bark_atlas(rng)
+    pl_rgb, pl_a, pl_n = scan.patch_plants(*paint_plants_atlas(rng), PL)
+    LOG("packing the scanned bark ...")
+    bark_rgb, bark_n = scan.bark_atlas()
     files, paths = {}, {}
 
     def save(key, arr, mode):
@@ -1617,7 +1621,7 @@ def main():
             entry["lod"].append({"bark": encode(bk), "leaf": encode(lf), "tris": tri, **({"imp": True} if (lod == 1 and name in IMP) else {})})
             LOG("  %-10s LOD%d: %5d tris (bark %4d, leaf %4d), %5d verts" % (name, lod, tri, bk.tris, lf.tris, bk.nv + lf.nv))
             if lod == 0 and name in TREE_NAMES:
-                assert tri <= 3000, "%s LOD0 too heavy (%d)" % (name, tri)
+                assert tri <= 5200, "%s LOD0 too heavy (%d)" % (name, tri)
         out[name] = entry
     tex = {k: "data:image/jpeg;base64," + base64.b64encode(v).decode("ascii") for k, v in files.items()}
     sizes = {"bark": [1024, 1024], "barkN": [1024, 1024], "leaf": [LEAF, LEAF], "leafN": [LEAF // 2, LEAF // 2], "pl": [PLW, PLW], "plN": [PLW // 2, PLW // 2], "imp": [IMPW, IMPH]}
@@ -1638,10 +1642,11 @@ def main():
     with open(OUT_JS, "w") as f:
         f.write(txt)
     LOG("wrote %s: %.0f KB (limit 3584 KB)" % (OUT_JS, len(txt) / 1024))
-    assert len(txt) <= 3.5 * 1024 * 1024, "foliage_asset.js too large"
+    assert len(txt) <= 4.5 * 1024 * 1024, "foliage_asset.js too large"
     if not NO_PREVIEW:
         render_sheet(models, paths)
     LOG("done in %.0fs" % (time.time() - t0))
 
 
-main()
+if __name__ == "__main__":
+    main()
